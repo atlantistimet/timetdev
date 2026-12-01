@@ -28,7 +28,10 @@ export function ActiveCallBar() {
   useEffect(() => {
     if (!me || !callsSupported) return;
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // 4 s se una chiamata è in corso (la barra deve restare precisa), 15 s a vuoto; con l'app in secondo piano non si controlla
     const check = async () => {
+      if (AppState.currentState !== 'active') return schedule(15000);
       const found = await loadLiveCall(me);
       if (!alive) return;
       // la chiamata che sta squillando a te venditore la gestisce l'avviso in arrivo
@@ -39,15 +42,20 @@ export function ActiveCallBar() {
         // se la chiamata è già aperta (anche appena risposta) non se ne apre una seconda: due schermate = stessa identità due volte nella stanza
         if (!pathRef.current.startsWith('/call/')) router.push({ pathname: '/call/[id]', params: { id: mine.id } });
       }
+      schedule(mine ? 4000 : 15000);
+    };
+    const schedule = (ms: number) => {
+      if (alive) timer = setTimeout(() => void check(), ms);
     };
     void check();
-    const timer = setInterval(() => void check(), 4000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void check();
+      if (state !== 'active') return;
+      clearTimeout(timer);
+      void check();
     });
     return () => {
       alive = false;
-      clearInterval(timer);
+      clearTimeout(timer);
       sub.remove();
     };
   }, [me]);
