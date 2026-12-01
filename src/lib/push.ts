@@ -43,8 +43,11 @@ async function ensureChannel(): Promise<void> {
   });
 }
 
+// ultimo token già legato all'utente: chiedere il token fa scattare il listener del token, che richiamerebbe questa funzione all'infinito
+let boundToken: string | null = null;
+
 /** Se il permesso c'è già, ottiene il token e lo lega all'utente connesso. Ritorna il token, o null. */
-export async function registerPushDevice(): Promise<string | null> {
+export async function registerPushDevice(force = false): Promise<string | null> {
   if (!PUSH_SUPPORTED) return null;
   try {
     if ((await AsyncStorage.getItem(OFF_KEY)) === '1') return null;
@@ -52,8 +55,10 @@ export async function registerPushDevice(): Promise<string | null> {
     await ensureChannel();
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    if (!force && token === boundToken) return token;
     const { error } = await supabase.rpc('register_push_device', { p_token: token, p_platform: Platform.OS });
     if (error) return null;
+    boundToken = token;
     await AsyncStorage.setItem(TOKEN_KEY, token);
     return token;
   } catch {
@@ -65,6 +70,7 @@ export async function registerPushDevice(): Promise<string | null> {
 /** Scollega il dispositivo dall'utente (disconnessione): da chiamare prima di chiudere la sessione. */
 export async function unregisterPushDevice(): Promise<void> {
   if (!PUSH_SUPPORTED) return;
+  boundToken = null;
   try {
     const token = await AsyncStorage.getItem(TOKEN_KEY);
     if (!token) return;
@@ -166,7 +172,7 @@ export function usePushSync(userId: string | null): void {
 
   useEffect(() => {
     if (!userId) return;
-    void registerPushDevice();
+    void registerPushDevice(true);
     // se il token cambia lo si ripete (qui non si chiede il token nativo, quindi niente cicli)
     const sub = Notifications.addPushTokenListener(() => void registerPushDevice());
     return () => sub.remove();
