@@ -284,37 +284,34 @@ export default function CallScreen() {
   }
 
   if (call.status === 'active') {
-    const blockedMin = held;
     const progress = coveredUntil && startedMs ? Math.min(1, Math.max(0, (now - startedMs) / (coveredUntil - startedMs))) : 0;
     const timerCard = (
-      <View style={[styles.minutes, { backgroundColor: theme.ink }]}>
-        <View style={styles.minutesRow}>
-          <View>
-            <Text style={[styles.timerSmall, { color: theme.inkMuted }]}>{t('calls.minutesLeft')}</Text>
-            <Text style={[styles.minutesBig, { color: theme.accent }]}>{mmss(secondsLeft ?? 0)}</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.minutesPrice}>{isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}</Text>
-            <Text style={[styles.timerSmall, { color: theme.inkMuted }]}>{t('calls.blockedMinutes', { minutes: blockedMin })}</Text>
-          </View>
+      <View style={styles.timerPill}>
+        <View style={styles.timerPillRow}>
+          <Text style={[styles.timerPillBig, { color: theme.accent }]}>{mmss(secondsLeft ?? 0)}</Text>
+          <Text style={styles.timerPillPrice}>{isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}</Text>
         </View>
-        <View style={[styles.track, { backgroundColor: theme.inkSurface2 }]}>
+        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
           <View style={[styles.fillBar, { width: `${Math.round((1 - progress) * 100)}%`, backgroundColor: theme.accent }]} />
         </View>
-        {secondsLeft !== null && secondsLeft < 180 ? <Text style={[styles.timerNote, { color: '#F97066', maxWidth: undefined }]}>{t(isClient && held < CALL_MAX_MIN ? 'calls.endingSoonAdd' : 'calls.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
+        {secondsLeft !== null && secondsLeft < 180 ? <Text style={styles.timerPillWarn}>{t(isClient && held < CALL_MAX_MIN ? 'calls.endingSoonAdd' : 'calls.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
       </View>
     );
     return (
-      <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]}>
-        <View style={[styles.frame, { paddingBottom: 12 }]}>
-          {!callsSupported ? <ErrorText>{t('calls.nativeNotReady')}</ErrorText> : null}
-          {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
+      <View style={[styles.fill, { backgroundColor: theme.ink }]}>
+        <View style={styles.live}>
           {room ? (
             <CallRoom serverUrl={room.url} token={room.token} onDisconnected={reconnect} onHangup={confirmHangup} name={otherName} avatarPath={other?.avatar} seed={seed} myName={myName} chat={otherId ? <CallChat me={me} otherId={otherId} /> : undefined} onAddMinutes={isClient && held < CALL_MAX_MIN ? () => setAddOpen(true) : undefined}>
               {timerCard}
             </CallRoom>
           ) : callsSupported && !errorKey ? (
             <LoadingView />
+          ) : null}
+          {!callsSupported || errorKey ? (
+            <View style={styles.liveErrors}>
+              {!callsSupported ? <ErrorText>{t('calls.nativeNotReady')}</ErrorText> : null}
+              {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
+            </View>
           ) : null}
         </View>
         <SheetModal visible={hangupOpen} onRequestClose={() => setHangupOpen(false)}>
@@ -353,7 +350,7 @@ export default function CallScreen() {
             </View>
           </View>
         </SheetModal>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -528,12 +525,15 @@ const styles = StyleSheet.create({
   answerRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 6 },
   answerBtn: { height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
   answerText: { fontFamily: fonts.semibold, fontSize: 17 },
-  minutes: { borderRadius: 34, padding: 18, paddingHorizontal: 20, gap: 12 },
-  minutesRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  minutesBig: { fontFamily: fonts.semibold, fontSize: 72, lineHeight: 68, letterSpacing: -4.3 },
-  minutesPrice: { color: '#FFFFFF', fontFamily: fonts.semibold, fontSize: 20 },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  fillBar: { height: '100%', borderRadius: 3 },
+  live: { flex: 1, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  liveErrors: { position: 'absolute', top: 64, left: 12, right: 12 },
+  timerPill: { alignSelf: 'flex-start', minWidth: 150, borderRadius: 22, paddingVertical: 8, paddingHorizontal: 14, gap: 6, backgroundColor: 'rgba(21,21,21,0.62)' },
+  timerPillRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  timerPillBig: { fontFamily: fonts.semibold, fontSize: 24, letterSpacing: -1 },
+  timerPillPrice: { color: '#FFFFFF', fontFamily: fonts.medium, fontSize: 13 },
+  timerPillWarn: { color: '#FDA29B', fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, maxWidth: 220 },
+  track: { height: 3, borderRadius: 2, overflow: 'hidden' },
+  fillBar: { height: '100%', borderRadius: 2 },
   doneWrap: { flex: 1, padding: 8, paddingBottom: 24, gap: 10, maxWidth: 440, width: '100%', alignSelf: 'center' },
   donePanel: { borderRadius: 38, padding: 20, paddingTop: 52, gap: 14 },
   doneTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },

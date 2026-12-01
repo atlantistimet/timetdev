@@ -56,9 +56,9 @@ supabase/functions/             funzioni server (Deno), vedi sotto
 supabase/migrations/            schema del database, numerate in ordine
 ```
 
-## Migrazioni (`supabase/migrations`, 0001–0040 e 0042–0044)
+## Migrazioni (`supabase/migrations`, 0001–0040 e 0042–0045)
 
-Si applicano in ordine dal SQL editor di Supabase o con la Supabase CLI (`supabase db push`). Le migrazioni non registrano il loro stato nel database quando si applicano dall'editor, quindi **questo README non può dire cosa è applicato sul progetto**: lo stato verificato è nel documento `timeet-stato-lavori`. Per verificare lo stato reale, incolla `supabase/checks/migrations_check.sql` nel SQL Editor di Supabase (sola lettura: dice per ogni migrazione 0026–0044 se i suoi oggetti esistono). Al 21 novembre 2026 risultano applicate in produzione tutte le migrazioni 0001–0039 (la 0026–0039 verificate con quella query, tutte ok); la **0040** è applicata il 21 novembre 2026, con le funzioni `booking-checkin-token`, `booking-checkin` e la nuova `cancel-booking` pubblicate e il segreto `CHECKIN_SECRET` creato. La **0042** (dispositivi push) e la **0043** (invio push, con la funzione `push-send` pubblicata) sono applicate il 25 novembre 2026, la **0044** (scelte per categoria) il 26 novembre 2026. La **0041** è riservata a `seller_fiscal`; la prossima libera dopo la 0044 è la **0045**.
+Si applicano in ordine dal SQL editor di Supabase o con la Supabase CLI (`supabase db push`). Le migrazioni non registrano il loro stato nel database quando si applicano dall'editor, quindi **questo README non può dire cosa è applicato sul progetto**: lo stato verificato è nel documento `timeet-stato-lavori`. Per verificare lo stato reale, incolla `supabase/checks/migrations_check.sql` nel SQL Editor di Supabase (sola lettura: dice per ogni migrazione 0026–0044 se i suoi oggetti esistono). Al 21 novembre 2026 risultano applicate in produzione tutte le migrazioni 0001–0039 (la 0026–0039 verificate con quella query, tutte ok); la **0040** è applicata il 21 novembre 2026, con le funzioni `booking-checkin-token`, `booking-checkin` e la nuova `cancel-booking` pubblicate e il segreto `CHECKIN_SECRET` creato. La **0042** (dispositivi push) e la **0043** (invio push, con la funzione `push-send` pubblicata) sono applicate il 25 novembre 2026, la **0044** (scelte per categoria) il 26 novembre 2026. La **0041** è riservata a `seller_fiscal`; la **0045** (lavori programmati più leggeri) è applicata il 26 novembre 2026; la prossima libera dopo la 0045 è la **0046**.
 
 | Migrazione | Contenuto |
 |---|---|
@@ -103,6 +103,7 @@ Si applicano in ordine dal SQL editor di Supabase o con la Supabase CLI (`supaba
 | 0042 `push_devices` | dispositivi per le notifiche push (`push_devices`, un token Expo per installazione; lettura solo dei propri; scrittura con `register_push_device` e `unregister_push_device`) |
 | 0043 `push_trigger` | invio delle notifiche push: il segreto condiviso `CRON_SECRET` si copia in Vault (`cron_secret`) dal job che già lo usa, la funzione `notif_send_push` chiama `push-send` con `pg_net`, trigger `notifications_push_insert` e `notifications_push_message` (un nuovo messaggio aggiorna la notifica non letta); l'invio non blocca mai la creazione della notifica |
 | 0044 `notification_prefs` | scelte sulle notifiche push per categoria (prenotazioni, messaggi, pagamenti e mance, chiamate perse, community, recensioni, disponibilità): tabella `notification_prefs` (lettura dei propri dati, senza riga la categoria è accesa) e funzione `set_push_category`; riguardano solo la push sul telefono, l'elenco Notifiche nell'app riceve sempre tutto |
+| 0045 `cron_light` | meno scritture su disco: `sweep-calls` chiama la funzione solo se c'è una chiamata viva o da sistemare (legge il comando già salvato, il segreto non sta nel repository) e pulizia giornaliera di `cron.job_run_details` (tiene un giorno) |
 
 ## Avvio
 
