@@ -189,3 +189,4 @@ I job che chiamano le funzioni contengono il segreto `CRON_SECRET` e per questo 
 - Ogni testo scritto dagli utenti porta la propria lingua; le traduzioni automatiche sono in cache nella tabella `content_versions`.
 - Non committare mai chiavi segrete (`.env` è ignorato). La service role key va solo nelle edge functions.
 - Prima di dichiarare finito un lavoro: `npx tsc --noEmit` e `npx eslint .` senza errori.
+- Commissioni, IVA e ritenuta si calcolano solo in `src/lib/pricing.ts` (nessuna importazione, numeri interi). La copia `supabase/functions/_shared/pricing.ts` deve restare identica: `npm test` esegue le prove (`scripts/pricing.test.mjs`) e controlla anche questo. Il fisso delle prenotazioni è a scaglioni sul prezzo esposto (fino a 5 € nulla, poi 0,50 / 1,00 / 1,50 €). Il motore è pronto ma non ancora collegato ai pagamenti: li calcola ancora `_shared/fees.ts`.
