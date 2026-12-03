@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
   try {
     const { data: existing } = await admin
       .from('stripe_accounts')
-      .select('stripe_account_id')
+      .select('stripe_account_id, details_submitted')
       .eq('seller_id', user.id)
       .maybeSingle();
     let accountId: string | null = existing?.stripe_account_id ?? null;
@@ -169,6 +169,24 @@ Deno.serve(async (req) => {
         { onConflict: 'seller_id' },
       );
       if (insertError) throw insertError;
+    } else if (!existing?.details_submitted) {
+      // Account creato prima del profilo fiscale e registrazione mai finita: gli diamo i dati già dati a Timeet.
+      // Paese e tipo "persona fisica" erano già fissati alla creazione; se Stripe rifiuta, il venditore compila su Stripe.
+      const [{ data: fiscal }, { data: tax }] = await Promise.all([
+        admin.from('profiles').select('seller_subject').eq('id', user.id).maybeSingle<FiscalRow>(),
+        admin.from('seller_tax_info').select('*').eq('seller_id', user.id).maybeSingle<TaxInfo>(),
+      ]);
+      const prefill = identityFrom(fiscal, tax);
+      if (prefill) {
+        const { country: _country, entity_type: entityType, ...rest } = prefill;
+        const identity = entityType === 'individual' ? rest : { entity_type: entityType, ...rest };
+        try {
+          await stripeV2('POST', `/v2/core/accounts/${accountId}`, { identity }, V);
+        } catch (error) {
+          if (!(error instanceof StripeError)) throw error;
+          console.error('Aggiornamento dei dati rifiutato da Stripe, si prosegue senza', JSON.stringify(error.body));
+        }
+      }
     }
 
     const returnUrl = Deno.env.get('ONBOARDING_RETURN_URL') ?? 'http://localhost:8081/onboarding-return';
