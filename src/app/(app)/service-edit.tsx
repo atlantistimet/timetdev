@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { AvailabilityPanel } from '@/components/AvailabilityPanel';
 import { Emoji } from '@/components/Emoji';
 import { PhotosSection } from '@/components/PhotosSection';
+import { PriceEditor } from '@/components/PriceEditor';
 import { useSpecificAvailability } from '@/components/SpecificAvailability';
 import { TierEditor, fromRows, rowsIncomplete, toRows, type TierRow } from '@/components/TierEditor';
 import { TierLines } from '@/components/TierLines';
@@ -23,6 +24,9 @@ import { attachDraftPhotos } from '@/lib/service-media';
 import { loadCategories, type Category } from '@/lib/explore';
 import { shareText } from '@/lib/slot-links';
 import { fonts, useTheme } from '@/theme';
+
+// Aliquota IVA del venditore per il riquadro prezzo: arriverà dal profilo fiscale; finché non c'è, conto senza IVA.
+const SELLER_VAT_RATE_PCT = 0;
 
 type Kind = 'slot' | 'package' | 'per_minute';
 type Step = 'type' | 'details' | 'category' | 'price' | 'where' | 'rules' | 'when' | 'include';
@@ -389,15 +393,16 @@ export default function ServiceEditScreen() {
                   {stepperBtns(maxDur, setMaxDur, 15, 15, 480, `${maxDur}'`)}
                 </View>
               ) : null}
-              <View style={[styles.tile, { backgroundColor: theme.accent }]}>
-                <Text style={[styles.label, { color: theme.onAccent }]}>{t(kind === 'package' ? 'svc.fieldPackagePrice' : timed ? 'svc.fieldHourly' : 'svc.fieldBlockPrice')}</Text>
-                <View style={styles.priceRow}>
-                  <TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" style={[styles.priceInput, { color: theme.onAccent }]} placeholder="0" placeholderTextColor={theme.onAccent} />
-                  <Text style={[styles.priceInput, { color: theme.onAccent }]}>{timed ? '€/h' : '€'}</Text>
-                </View>
-                {kind === 'slot' && !timed && priceCents && duration ? <Text style={[styles.rowSub, { color: theme.onAccent }]}>{t('svc.perHourHint', { price: euro(Math.round((priceCents * 60) / duration)) })}</Text> : null}
-                {perSession ? <Text style={[styles.rowSub, { color: theme.onAccent }]}>{t('svc.perSessionHint', { price: euro(perSession) })}</Text> : null}
-              </View>
+              <PriceEditor
+                value={price}
+                onChange={setPrice}
+                vatRatePct={SELLER_VAT_RATE_PCT}
+                kind={kind === 'package' ? 'package' : 'booking'}
+                label={t(kind === 'package' ? 'svc.fieldPackagePrice' : timed ? 'svc.fieldHourly' : 'svc.fieldBlockPrice')}
+                perHour={timed}
+              />
+              {kind === 'slot' && !timed && priceCents && duration ? <Text style={[styles.rowSub, { color: theme.muted, marginHorizontal: 6 }]}>{t('svc.perHourHint', { price: euro(Math.round((priceCents * 60) / duration)) })}</Text> : null}
+              {perSession ? <Text style={[styles.rowSub, { color: theme.muted, marginHorizontal: 6 }]}>{t('svc.perSessionHint', { price: euro(perSession) })}</Text> : null}
               {kind === 'slot' && !timed ? (
                 <View style={[styles.tile, { backgroundColor: theme.surface }]}>
                   <Text style={[styles.label, { color: theme.muted }]}>{t('svc.fieldMaxBlocks')}</Text>
