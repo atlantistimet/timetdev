@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feeBreakdown, fixedFeeCents, priceForNet } from '../src/lib/pricing.ts';
+import { feeBreakdown, fixedFeeCents, priceForNet, priceForReceived } from '../src/lib/pricing.ts';
 
 test('scaglioni del fisso: i confini stanno nello scaglione più basso', () => {
   const at = (c) => fixedFeeCents(c);
@@ -24,6 +24,19 @@ test('prezzo 100 € con IVA 22%: imponibile 81,97, IVA 18,03, commissione 6,50,
   assert.deepEqual([b.taxableCents, b.vatOnPriceCents], [8197, 1803]);
   assert.deepEqual([b.sellerFixedCents, b.sellerPercentCents, b.sellerVatOnFeeCents, b.sellerFeeCents], [150, 410, 90, 650]);
   assert.equal(b.netToSellerCents, 7547);
+});
+
+test('importo incassato: con IVA 22% 93,50 = imponibile 76,64 + IVA da versare 16,86 (si detrae l\'IVA sulla commissione, 1,17)', () => {
+  const b = feeBreakdown({ priceCents: 10000, vatRatePct: 22 });
+  assert.equal(b.sellerReceivesCents, 9350);
+  assert.equal(b.sellerFeeVatCents, 117);
+  assert.deepEqual([b.vatToPayCents, b.taxableAfterFeeCents], [1686, 7664]);
+  assert.equal(b.taxableAfterFeeCents + b.vatToPayCents, b.sellerReceivesCents);
+});
+
+test('importo incassato senza IVA: 92,40 tutto imponibile, la commissione non si detrae', () => {
+  const b = feeBreakdown({ priceCents: 10000, vatRatePct: 0 });
+  assert.deepEqual([b.vatDeductible, b.vatToPayCents, b.taxableAfterFeeCents, b.sellerReceivesCents], [false, 0, 9240, 9240]);
 });
 
 test('ritenuta: professionista ordinario, prezzo 122 €, cliente azienda: paga 103,50, al venditore 94,40, gli resta 72,40', () => {
@@ -78,4 +91,15 @@ test('la copia per le funzioni del server è identica a quella dell’app', () =
   const app = readFileSync(new URL('../src/lib/pricing.ts', import.meta.url), 'utf8');
   const server = readFileSync(new URL('../supabase/functions/_shared/pricing.ts', import.meta.url), 'utf8');
   assert.equal(server, app);
+});
+
+test('«Voglio incassare»: il prezzo più basso che porta almeno quell\'importo incassato', () => {
+  assert.equal(priceForReceived(9350, 22), 10000);
+  assert.equal(priceForReceived(9240, 0), 10000);
+  assert.equal(priceForReceived(10000, 22), 10684);
+  for (const [t, r] of [[1, 0], [473, 22], [1999, 10], [25000, 4]]) {
+    const p = priceForReceived(t, r);
+    assert.ok(feeBreakdown({ priceCents: p, vatRatePct: r }).sellerReceivesCents >= t);
+    assert.ok(feeBreakdown({ priceCents: p - 1, vatRatePct: r }).sellerReceivesCents < t || p === 1);
+  }
 });

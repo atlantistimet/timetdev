@@ -63,6 +63,14 @@ export type FeeBreakdown = {
   sellerReceivesCents: number;
   /** «Ti resta»: imponibile − commissione venditore (IVA esclusa, prima della ritenuta). */
   netToSellerCents: number;
+  /** IVA contenuta nella commissione del venditore (quella sul 5% più quella nel fisso). */
+  sellerFeeVatCents: number;
+  /** Il venditore che applica IVA la detrae dall'IVA sulle sue vendite; forfettari, occasionali ed esenti no. */
+  vatDeductible: boolean;
+  /** IVA che il venditore deve versare: IVA sul prezzo − IVA detraibile sulla commissione. */
+  vatToPayCents: number;
+  /** «di cui imponibile» dell'importo incassato: quanto resta al venditore senza l'IVA da versare. */
+  taxableAfterFeeCents: number;
   /** Come sopra, meno la ritenuta che il cliente versa all'erario al posto del venditore. */
   netAfterWithholdingCents: number;
 };
@@ -107,6 +115,10 @@ export function feeBreakdown(input: FeeInput): FeeBreakdown {
   const applicationFee = fixed.client + sellerFee;
   const netToSeller = taxable - sellerFee;
   const vatIn = (f: number) => roundDiv(f * FEE_VAT_RATE, 100 + FEE_VAT_RATE);
+  const sellerFeeVat = vatOnFee + vatIn(fixed.seller);
+  const vatDeductible = r > 0;
+  const vatToPay = vatOnPrice - (vatDeductible ? sellerFeeVat : 0);
+  const sellerReceives = totalCharge - applicationFee;
 
   return {
     priceCents: p,
@@ -124,8 +136,12 @@ export function feeBreakdown(input: FeeInput): FeeBreakdown {
     withholdingCents: withholding,
     totalChargeCents: totalCharge,
     applicationFeeCents: applicationFee,
-    sellerReceivesCents: totalCharge - applicationFee,
+    sellerReceivesCents: sellerReceives,
     netToSellerCents: netToSeller,
+    sellerFeeVatCents: sellerFeeVat,
+    vatDeductible,
+    vatToPayCents: vatToPay,
+    taxableAfterFeeCents: sellerReceives - vatToPay,
     netAfterWithholdingCents: netToSeller - withholding,
   };
 }
@@ -155,4 +171,21 @@ export function priceForNet(netCents: number, vatRatePct: number, opts: { isPro?
     }
   }
   return best;
+}
+
+/**
+ * Calcolo inverso sull'«Importo incassato» (quello del riquadro verde, IVA da versare compresa):
+ * il prezzo esposto più basso con cui al venditore arrivano almeno `receiveCents`. Null se non si trova.
+ */
+export function priceForReceived(receiveCents: number, vatRatePct: number, opts: { isPro?: boolean; kind?: FeeKind } = {}): number | null {
+  if (receiveCents <= 0) return null;
+  const kind = opts.kind ?? 'booking';
+  const isPro = opts.isPro ?? false;
+  // incassato ≈ P − F − 6,1% dell'imponibile: si parte dalla stima con il fisso più alto, un po' sotto, e si sale
+  const keep = 100 + vatRatePct - PERCENT_FEE * (100 + FEE_VAT_RATE) / 100; // in centesimi di punto
+  let price = Math.max(1, Math.floor(((receiveCents + (isPro ? 0 : 150)) * (100 + vatRatePct)) / keep) - 400);
+  for (let guard = 0; guard < 1000; guard++, price += 1) {
+    if (feeBreakdown({ priceCents: price, vatRatePct, isPro, kind }).sellerReceivesCents >= receiveCents) return price;
+  }
+  return null;
 }
