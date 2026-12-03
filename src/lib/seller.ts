@@ -34,6 +34,7 @@ async function callFunction<T>(action: 'onboard' | 'refresh'): Promise<{ data: T
   if (error instanceof FunctionsHttpError) {
     const body = (await error.context.json().catch(() => null)) as { error?: string } | null;
     if (body?.error === 'adult_required') return { data: null, errorKey: 'errors.adultRequired' };
+    if (body?.error === 'fiscal_required') return { data: null, errorKey: 'fiscal.required' };
   }
   return { data: null, errorKey: 'errors.generic' };
 }

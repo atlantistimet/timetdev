@@ -20,6 +20,7 @@ const MENU: { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: strin
   { key: 'avail', icon: 'calendar-outline', labelKey: 'availability.link', href: '/availability' },
   { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },
   { key: 'profile', icon: 'person-outline', labelKey: 'profileEdit.link', href: '/profile-edit' },
+  { key: 'fiscal', icon: 'document-text-outline', labelKey: 'fiscal.menu', href: '/fiscal-profile' },
 ];
 
 const minutesOf = (b: MyBooking) => Math.max(0, Math.round((new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime()) / 60000));
@@ -82,11 +83,18 @@ export default function SellerScreen() {
   const start = useCallback(async () => {
     setStarting(true);
     setStartErrorKey(null);
+    // senza account Stripe si parte dal profilo fiscale, che alla fine apre Stripe con i dati già compilati
+    if (sellerState(account?.account ?? null) === 'none') {
+      setStarting(false);
+      router.push('/fiscal-profile');
+      return;
+    }
     const { url, errorKey } = await requestOnboardingUrl();
     if (url) openStripeOnboarding(url);
+    else if (errorKey === 'fiscal.required') router.push('/fiscal-profile');
     else setStartErrorKey(errorKey);
     setStarting(false);
-  }, []);
+  }, [account]);
 
   const summary = useMemo(() => {
     const d = new Date(nowMs);

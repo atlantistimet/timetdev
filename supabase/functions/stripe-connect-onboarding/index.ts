@@ -7,6 +7,10 @@
 // Configurazione dell'account (decisa il 12 ottobre 2026, addebiti diretti), Accounts v2:
 //  dashboard Express; commissioni Stripe a carico del venditore; saldi negativi a carico di Stripe;
 //  verifica d'identità raccolta da Stripe; paese Italia; capability card_payments.
+// Dal profilo fiscale (migrazione 0041): l'account si crea solo a profilo completo e nasce precompilato con i dati
+// già dati a Timeet (nome, nascita, codice fiscale, indirizzo, telefono, partita IVA; denominazione per società ed enti).
+// Il venditore su Stripe li controlla, aggiunge documento e IBAN e accetta le condizioni. Se Stripe rifiuta un campo
+// precompilato, l'account si crea comunque come prima (senza precompilazione) e il venditore compila tutto su Stripe.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { syncAccountStatus } from '../_shared/account-sync.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
@@ -17,6 +21,44 @@ const V = { version: PREVIEW_API_VERSION };
 
 type V2Account = { id: string };
 type V2AccountLink = { url: string; expires_at: string };
+type TaxInfo = Record<string, string | null>;
+type FiscalRow = { seller_subject: string | null };
+
+/** Dati per `identity` dell'account Stripe v2, dal profilo fiscale. Null se non c'è il profilo. */
+function identityFrom(fiscal: FiscalRow | null, t: TaxInfo | null): Record<string, unknown> | null {
+  if (!fiscal?.seller_subject || !t) return null;
+  const phone = t.phone ? (t.phone.trim().startsWith('+') ? `+${t.phone.replace(/\D/g, '')}` : `+39${t.phone.replace(/\D/g, '')}`) : undefined;
+  const address = {
+    country: 'it',
+    line1: t.address_line1 ?? undefined,
+    city: t.address_city ?? undefined,
+    postal_code: t.address_postal_code ?? undefined,
+    state: t.address_province ?? undefined,
+  };
+  const vat = t.vat_number ? [{ type: 'it_vat', value: t.vat_number }] : undefined;
+  if (fiscal.seller_subject === 'societa' || fiscal.seller_subject === 'associazione') {
+    return {
+      country: 'it',
+      entity_type: fiscal.seller_subject === 'societa' ? 'company' : 'non_profit',
+      business_details: { registered_name: t.legal_name ?? undefined, address, phone, ...(vat ? { id_numbers: vat } : {}) },
+    };
+  }
+  const dob = t.birth_date ? t.birth_date.split('-').map(Number) : null;
+  return {
+    country: 'it',
+    entity_type: 'individual',
+    individual: {
+      given_name: t.first_name ?? undefined,
+      surname: t.last_name ?? undefined,
+      ...(dob ? { date_of_birth: { year: dob[0], month: dob[1], day: dob[2] } } : {}),
+      phone,
+      address,
+      ...(t.tax_code ? { id_numbers: [{ type: 'it_cf', value: t.tax_code }] } : {}),
+    },
+    ...(vat ? { business_details: { id_numbers: vat } } : {}),
+  };
+}
+
 type V2AccountDefaults = { defaults?: { responsibilities?: { fees_collector?: string; losses_collector?: string } } };
 
 Deno.serve(async (req) => {
@@ -68,18 +110,24 @@ Deno.serve(async (req) => {
     }
 
     if (!accountId) {
-      const account = await stripeV2<V2Account>(
-        'POST',
-        '/v2/core/accounts',
-        {
+      // Prima di Stripe serve il profilo fiscale completo (la funzione esiste dalla migrazione 0041).
+      const { data: complete, error: completeError } = await admin.rpc('seller_fiscal_complete', { p_seller: user.id });
+      if (!completeError && complete !== true) return json({ error: 'fiscal_required' }, 409);
+      const [{ data: fiscal }, { data: tax }] = await Promise.all([
+        admin.from('profiles').select('seller_subject').eq('id', user.id).maybeSingle<FiscalRow>(),
+        admin.from('seller_tax_info').select('*').eq('seller_id', user.id).maybeSingle<TaxInfo>(),
+      ]);
+      const prefill = completeError ? null : identityFrom(fiscal, tax);
+      const baseBody = {
           contact_email: user.email,
-          display_name: profile.full_name || user.email,
+          display_name: tax?.legal_name || profile.full_name || user.email,
           dashboard: 'express',
           // Dati noti a priori: Stripe non li richiede più al venditore.
-          // Tipo "persona fisica", categoria "servizi personali vari" (MCC 7299), contatto di assistenza.
+          // Tipo di soggetto (persona fisica, società o ente, dal profilo fiscale), categoria "servizi personali vari"
+          // (MCC 7299), contatto di assistenza.
           identity: {
             country: 'it',
-            entity_type: 'individual',
+            entity_type: (prefill?.entity_type as string | undefined) ?? 'individual',
           },
           configuration: {
             merchant: {
@@ -98,9 +146,17 @@ Deno.serve(async (req) => {
             locales: [profile.preferred_lang === 'en' ? 'en-IT' : 'it-IT'],
           },
           metadata: { timeet_user_id: user.id },
-        },
-        { idempotencyKey: `timeet-account-${user.id}`, ...V },
-      );
+      };
+      let account: V2Account | null = null;
+      if (prefill) {
+        try {
+          account = await stripeV2<V2Account>('POST', '/v2/core/accounts', { ...baseBody, identity: { ...baseBody.identity, ...prefill } }, { idempotencyKey: `timeet-account-${user.id}-fiscal`, ...V });
+        } catch (error) {
+          if (!(error instanceof StripeError)) throw error;
+          console.error('Precompilazione rifiutata da Stripe, account senza precompilazione', JSON.stringify(error.body));
+        }
+      }
+      account ??= await stripeV2<V2Account>('POST', '/v2/core/accounts', baseBody, { idempotencyKey: `timeet-account-${user.id}`, ...V });
       accountId = account.id;
       const { error: insertError } = await admin.from('stripe_accounts').upsert(
         {

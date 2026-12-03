@@ -45,6 +45,7 @@ export default function EarningsScreen() {
     setOpenError(null);
     const { url, errorKey } = await requestOnboardingUrl();
     if (url) openStripeOnboarding(url);
+    else if (errorKey === 'fiscal.required') router.push('/fiscal-profile');
     else setOpenError(errorKey);
     setOpening(false);
   }, []);

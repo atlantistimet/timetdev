@@ -62,6 +62,11 @@ export function centsToEuroText(cents: number): string {
 
 export const MIN_PRICE_CENTS = 100;
 
+/** Errore del database → chiave di testo: senza profilo fiscale completo non si pubblica (migrazione 0041). */
+function serviceErrorKey(error: { message?: string } | null): string {
+  return error?.message?.includes('fiscal_profile_required') ? 'fiscal.required' : 'errors.generic';
+}
+
 export async function saveService(input: {
   id: string | null;
   sellerId: string;
@@ -90,7 +95,7 @@ export async function saveService(input: {
     const { data, error } = input.id
       ? await supabase.from('services').update(perMinute).eq('id', input.id).select('id').single()
       : await supabase.from('services').insert({ ...perMinute, seller_id: input.sellerId, kind: 'per_minute' }).select('id').single();
-    return error || !data ? { errorKey: 'errors.generic', id: null } : { errorKey: null, id: data.id as string };
+    return error || !data ? { errorKey: serviceErrorKey(error), id: null } : { errorKey: null, id: data.id as string };
   }
   const row = {
     title: input.title.trim(),
@@ -111,7 +116,7 @@ export async function saveService(input: {
   const { data, error } = input.id
     ? await supabase.from('services').update(row).eq('id', input.id).select('id').single()
     : await supabase.from('services').insert({ ...row, seller_id: input.sellerId, kind: input.kind ?? 'slot' }).select('id').single();
-  return error || !data ? { errorKey: 'errors.generic', id: null } : { errorKey: null, id: data.id as string };
+  return error || !data ? { errorKey: serviceErrorKey(error), id: null } : { errorKey: null, id: data.id as string };
 }
 
 /** Crea al volo un servizio a slot (da offerta o da link): solo titolo, prezzo, durata e luoghi; il resto si completa dopo da "I miei servizi". */
@@ -135,7 +140,7 @@ export async function createQuickService(input: {
     })
     .select(COLUMNS)
     .single();
-  if (error || !data) return { service: null, errorKey: 'errors.generic' };
+  if (error || !data) return { service: null, errorKey: serviceErrorKey(error) };
   return { service: data as unknown as MyService, errorKey: null };
 }
 
@@ -163,7 +168,7 @@ export async function createLinkOnlyService(input: {
     })
     .select(COLUMNS)
     .single();
-  if (error || !data) return { service: null, errorKey: 'errors.generic' };
+  if (error || !data) return { service: null, errorKey: serviceErrorKey(error) };
   return { service: data as unknown as MyService, errorKey: null };
 }
 

@@ -22,11 +22,9 @@ import { type ScheduleDraft, loadSchedule, toMinutes } from '@/lib/availability'
 import { type MediaItem } from '@/lib/media';
 import { attachDraftPhotos } from '@/lib/service-media';
 import { loadCategories, type Category } from '@/lib/explore';
+import { loadVatRate } from '@/lib/fiscal';
 import { shareText } from '@/lib/slot-links';
 import { fonts, useTheme } from '@/theme';
-
-// Aliquota IVA del venditore per il riquadro prezzo: arriverà dal profilo fiscale; finché non c'è, conto senza IVA.
-const SELLER_VAT_RATE_PCT = 0;
 
 type Kind = 'slot' | 'package' | 'per_minute';
 type Step = 'type' | 'details' | 'category' | 'price' | 'where' | 'rules' | 'when' | 'include';
@@ -66,6 +64,8 @@ export default function ServiceEditScreen() {
   const [general, setGeneral] = useState<ScheduleDraft | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryKey, setCategoryKey] = useState<string | null>(null);
+  // aliquota IVA dal profilo fiscale (0 se il venditore non applica IVA o non ha ancora il profilo)
+  const [vatRate, setVatRate] = useState(0);
   const [done, setDone] = useState<{ id: string; note: string | null } | null>(null);
   const doneId = done?.id ?? null;
   // appena pubblicato il servizio, se serve, si propone di attivare le notifiche
@@ -78,8 +78,9 @@ export default function ServiceEditScreen() {
     if (!userId) return;
     let alive = true;
     (async () => {
-      const [list, service, gen] = await Promise.all([listPolicies(userId), id ? loadMyService(id) : Promise.resolve(null), loadSchedule(userId, 'general', null)]);
+      const [list, service, gen, vat] = await Promise.all([listPolicies(userId), id ? loadMyService(id) : Promise.resolve(null), loadSchedule(userId, 'general', null), loadVatRate(userId)]);
       if (!alive) return;
+      setVatRate(vat);
       setGeneral(gen);
       setCategories(await loadCategories(i18n.language, true));
       if (!alive) return;
@@ -175,6 +176,8 @@ export default function ServiceEditScreen() {
     }
     if (result.errorKey || !result.id) {
       setSaving(false);
+      // senza profilo fiscale completo il servizio non si pubblica: si apre il percorso «Prima di vendere»
+      if (result.errorKey === 'fiscal.required') router.push('/fiscal-profile');
       return setErrorKey(result.errorKey ?? 'errors.generic');
     }
     const availFailure = kind === 'per_minute' ? null : await availability.persist(result.id);
@@ -396,7 +399,7 @@ export default function ServiceEditScreen() {
               <PriceEditor
                 value={price}
                 onChange={setPrice}
-                vatRatePct={SELLER_VAT_RATE_PCT}
+                vatRatePct={vatRate}
                 kind={kind === 'package' ? 'package' : 'booking'}
                 label={t(kind === 'package' ? 'svc.fieldPackagePrice' : timed ? 'svc.fieldHourly' : 'svc.fieldBlockPrice')}
                 perHour={timed}
