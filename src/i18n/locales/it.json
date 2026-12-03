@@ -134,10 +134,12 @@
     "state": {
       "none": "Per vendere il tuo tempo serve registrarsi su Stripe: è Stripe a verificare i tuoi dati e a pagarti.",
       "pending": "Registrazione in corso: completa i dati su Stripe per poter ricevere pagamenti.",
-      "ready": "Tutto pronto: puoi ricevere pagamenti."
+      "ready": "Tutto pronto: puoi ricevere pagamenti.",
+      "fiscal": "Per vendere il tuo tempo servono prima i tuoi dati fiscali: poi passi a Stripe, che verifica la tua identità e ti paga."
     },
     "start": "Inizia la registrazione",
     "continue": "Continua la registrazione",
+    "fiscalStart": "Inserisci i dati fiscali",
     "returnTitle": "Registrazione venditore",
     "goToSeller": "Vai all'area venditore",
     "panel": {

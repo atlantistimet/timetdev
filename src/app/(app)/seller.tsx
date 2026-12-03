@@ -10,6 +10,7 @@ import { Button, ErrorText, LoadingView, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { cleanTitle, formatEuro, listMyBookings, type MyBooking } from '@/lib/booking';
 import { loadSellerStats, setAvailableNow } from '@/lib/explore';
+import { isFiscalComplete } from '@/lib/fiscal';
 import { loadSellerAccount, openStripeOnboarding, requestOnboardingUrl, sellerState, type SellerAccount } from '@/lib/seller';
 import { supabase } from '@/lib/supabase';
 import { fonts, useTheme } from '@/theme';
@@ -31,6 +32,7 @@ export default function SellerScreen() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const [account, setAccount] = useState<{ account: SellerAccount | null; errorKey: string | null } | null>(null);
+  const [fiscalOk, setFiscalOk] = useState(false);
   const [bookings, setBookings] = useState<MyBooking[]>([]);
   const [rating, setRating] = useState<{ avg: number | null; count: number }>({ avg: null, count: 0 });
   const [until, setUntil] = useState<string | null>(null);
@@ -41,13 +43,14 @@ export default function SellerScreen() {
   const [startErrorKey, setStartErrorKey] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
-    const [acc, list, stats, prof] = await Promise.all([
+    const [acc, list, stats, prof, fiscal] = await Promise.all([
       loadSellerAccount(userId ?? ''),
       listMyBookings(),
       loadSellerStats([userId ?? '']),
       supabase.from('profiles').select('available_until').eq('id', userId ?? '').maybeSingle(),
+      isFiscalComplete(userId ?? ''),
     ]);
-    return { acc, list, stats, prof };
+    return { acc, list, stats, prof, fiscal };
   }, [userId]);
   type Loaded = Awaited<ReturnType<typeof fetchAll>>;
 
@@ -55,6 +58,7 @@ export default function SellerScreen() {
     (r: Loaded) => {
       if (!userId) return;
       setAccount(r.acc);
+      setFiscalOk(r.fiscal);
       setBookings(r.list.bookings.filter((b) => b.seller_id === userId));
       setRating({ avg: r.stats[userId]?.rating_avg ?? null, count: r.stats[userId]?.reviews_count ?? 0 });
       setUntil((r.prof.data as { available_until: string | null } | null)?.available_until ?? null);
@@ -83,8 +87,8 @@ export default function SellerScreen() {
   const start = useCallback(async () => {
     setStarting(true);
     setStartErrorKey(null);
-    // senza account Stripe si parte dal profilo fiscale, che alla fine apre Stripe con i dati già compilati
-    if (sellerState(account?.account ?? null) === 'none') {
+    // prima i dati fiscali (anche con un account Stripe creato in passato e mai completato), poi Stripe con i dati già compilati
+    if (!fiscalOk) {
       setStarting(false);
       router.push('/fiscal-profile');
       return;
@@ -94,7 +98,7 @@ export default function SellerScreen() {
     else if (errorKey === 'fiscal.required') router.push('/fiscal-profile');
     else setStartErrorKey(errorKey);
     setStarting(false);
-  }, [account]);
+  }, [fiscalOk]);
 
   const summary = useMemo(() => {
     const d = new Date(nowMs);
@@ -178,8 +182,8 @@ export default function SellerScreen() {
 
       {state !== 'ready' ? (
         <View style={[styles.stripe, { backgroundColor: theme.accent }]}>
-          <Text style={[styles.stripeText, { color: theme.onAccent }]}>{t(`seller.state.${state}`)}</Text>
-          <Button title={t(state === 'none' ? 'seller.start' : 'seller.continue')} onPress={() => void start()} loading={starting} />
+          <Text style={[styles.stripeText, { color: theme.onAccent }]}>{t(fiscalOk ? `seller.state.${state}` : 'seller.state.fiscal')}</Text>
+          <Button title={t(!fiscalOk ? 'seller.fiscalStart' : state === 'none' ? 'seller.start' : 'seller.continue')} onPress={() => void start()} loading={starting} />
           {startErrorKey ? <ErrorText>{t(startErrorKey)}</ErrorText> : null}
         </View>
       ) : null}

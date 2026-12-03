@@ -134,10 +134,12 @@
     "state": {
       "none": "To sell your time you need to sign up with Stripe: Stripe verifies your details and pays you.",
       "pending": "Sign-up in progress: complete your details on Stripe to start receiving payments.",
-      "ready": "All set: you can receive payments."
+      "ready": "All set: you can receive payments.",
+      "fiscal": "To sell your time we first need your tax details: then you move on to Stripe, which verifies your identity and pays you."
     },
     "start": "Start sign-up",
     "continue": "Continue sign-up",
+    "fiscalStart": "Add your tax details",
     "returnTitle": "Seller sign-up",
     "goToSeller": "Go to the seller area",
     "panel": {

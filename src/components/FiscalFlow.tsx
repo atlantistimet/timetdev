@@ -34,7 +34,8 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [form, setForm] = useState<FiscalForm | null>(null);
-  const [hasAccount, setHasAccount] = useState(false);
+  // registrazione su Stripe finita (i dati sono stati inviati): solo allora l'ultimo passo salva e basta
+  const [stripeDone, setStripeDone] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -46,7 +47,7 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
     void Promise.all([loadFiscal(userId), loadSellerAccount(userId)]).then(([f, a]) => {
       if (!alive) return;
       setForm(f.form ?? EMPTY_FORM);
-      setHasAccount(!!a.account);
+      setStripeDone(!!a.account?.details_submitted);
       if (f.errorKey) setErrorKey(f.errorKey);
     });
     return () => {
@@ -100,7 +101,7 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
       setBusy(false);
       return setErrorKey(saveError);
     }
-    if (hasAccount) {
+    if (stripeDone) {
       setBusy(false);
       if (router.canGoBack()) router.back();
       else router.replace('/seller');
@@ -122,12 +123,12 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
         accessibilityRole="button"
         disabled={busy}
         onPress={() => void next()}
-        style={[styles.cta, { backgroundColor: step === 'summary' && !hasAccount ? theme.accent : theme.ink, opacity: busy ? 0.6 : 1 }]}
+        style={[styles.cta, { backgroundColor: step === 'summary' && !stripeDone ? theme.accent : theme.ink, opacity: busy ? 0.6 : 1 }]}
       >
-        <Text style={[styles.ctaText, { color: step === 'summary' && !hasAccount ? theme.onAccent : theme.inkOn }]}>
-          {step !== 'summary' ? t('fiscal.continue') : hasAccount ? t('fiscal.save') : t('fiscal.openStripe')}
+        <Text style={[styles.ctaText, { color: step === 'summary' && !stripeDone ? theme.onAccent : theme.inkOn }]}>
+          {step !== 'summary' ? t('fiscal.continue') : stripeDone ? t('fiscal.save') : t('fiscal.openStripe')}
         </Text>
-        {step === 'summary' && !hasAccount ? <Ionicons name="open-outline" size={18} color={theme.onAccent} /> : null}
+        {step === 'summary' && !stripeDone ? <Ionicons name="open-outline" size={18} color={theme.onAccent} /> : null}
       </Pressable>
     </View>
   );
@@ -304,7 +305,7 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
                 <SummaryRow theme={theme} label={t('fiscal.sum.invoices')} value={form.invoiceBy === 'sdi' ? form.sdiCode.toUpperCase() : form.pec} line />
               ) : null}
             </View>
-            {!hasAccount ? (
+            {!stripeDone ? (
               <View style={[styles.card, { backgroundColor: theme.surface }]}>
                 <Text style={[styles.label, { color: theme.muted }]}>{t('fiscal.stripeLeft')}</Text>
                 <Todo theme={theme} icon="id-card-outline" text={t('fiscal.stripeId')} />
