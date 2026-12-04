@@ -440,7 +440,10 @@
     "pastCount": "Past · {{count}}",
     "newOffer": "New offer",
     "newSlot": "Single slot",
-    "hub": "Services, offers and links"
+    "hub": "Services, offers and links",
+    "shareShort": "Share",
+    "offerHint": "Discount and validity",
+    "offerHintTimed": "Discount on the hourly rate"
   },
   "offers": {
     "title": "My offers",

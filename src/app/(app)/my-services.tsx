@@ -149,10 +149,23 @@ export default function MyServicesScreen() {
   const offer = target?.tab === 'offers' ? loaded.offers.find((o) => o.id === target.id) : undefined;
   const link = target?.tab === 'links' ? loaded.links.find((l) => l.id === target.id) : undefined;
 
+  // menu dal basso (ipotesi B, 5 dicembre 2026): azione principale su nero, le altre in pillole affiancate, Elimina in rosso
   const action = (icon: keyof typeof Ionicons.glyphMap, label: string, onPress: () => void) => (
     <Pressable key={label} accessibilityRole="button" onPress={onPress} style={[styles.act, { backgroundColor: theme.surface }]}>
-      <Ionicons name={icon} size={22} color={theme.ink} />
-      <Text style={[styles.actText, { color: theme.text }]}>{label}</Text>
+      <Ionicons name={icon} size={20} color={theme.ink} />
+      <Text numberOfLines={1} style={[styles.actText, { color: theme.text }]}>{label}</Text>
+    </Pressable>
+  );
+  const hero = (icon: keyof typeof Ionicons.glyphMap, label: string, sub: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.hero, { backgroundColor: theme.ink }]}>
+      <View style={[styles.heroIcon, { backgroundColor: theme.accent }]}>
+        <Ionicons name={icon} size={22} color={theme.onAccent} />
+      </View>
+      <View style={styles.heroText}>
+        <Text style={[styles.heroLabel, { color: theme.inkOn }]}>{label}</Text>
+        <Text style={[styles.heroSub, { color: theme.inkMuted }]}>{sub}</Text>
+      </View>
+      <Ionicons name="arrow-forward" size={22} color={theme.accent} />
     </Pressable>
   );
 
@@ -205,32 +218,40 @@ export default function MyServicesScreen() {
           <Text numberOfLines={1} style={[styles.sheetTitle, { color: theme.text }]}>{service?.title ?? offer?.service_title ?? link?.service_title ?? ''}</Text>
           {service ? (
             <>
-              {action('create-outline', t('myServices.edit'), () => { setMenu(null); router.push({ pathname: '/service-edit', params: { id: service.id } }); })}
-              {action('share-outline', t('slotLinks.share'), () => {
-                setMenu(null);
-                void shareText(`${service.title}\nhttps://timeet.world/service/${service.id}`).then((r) => setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null));
-              })}
-              {service.kind === 'slot' ? action('pricetag-outline', t('myServices.createOffer'), () => { setMenu(null); router.push({ pathname: '/offer-edit', params: { serviceId: service.id } }); }) : null}
-              <DeleteButton label={t('myServices.delete')} warning={t('myServices.deleteWarning')} loadCount={() => countFutureBookings('service_id', service.id)} onConfirm={async () => { await deleteService(service.id); reload(); }} />
+              {service.kind === 'slot'
+                ? hero('pricetag-outline', t('myServices.createOffer'), t(service.pricing === 'timed' ? 'myServices.offerHintTimed' : 'myServices.offerHint'), () => { setMenu(null); router.push({ pathname: '/offer-edit', params: { serviceId: service.id } }); })
+                : null}
+              <View style={styles.acts}>
+                {action('create-outline', t('myServices.edit'), () => { setMenu(null); router.push({ pathname: '/service-edit', params: { id: service.id } }); })}
+                {action('share-outline', t('myServices.shareShort'), () => {
+                  setMenu(null);
+                  void shareText(`${service.title}\nhttps://timeet.world/service/${service.id}`).then((r) => setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null));
+                })}
+              </View>
+              <DeleteButton quiet label={t('myServices.delete')} warning={t('myServices.deleteWarning')} loadCount={() => countFutureBookings('service_id', service.id)} onConfirm={async () => { await deleteService(service.id); reload(); }} />
             </>
           ) : null}
           {offer ? (
             <>
-              {action('create-outline', t('offers.edit'), () => { setMenu(null); router.push({ pathname: '/offer-edit', params: { id: offer.id } }); })}
-              {action('share-outline', t('slotLinks.share'), () => {
-                setMenu(null);
-                void shareText(`${offer.service_title}\nhttps://timeet.world/o/${offer.id}`).then((r) => setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null));
-              })}
-              <DeleteButton label={t('offers.delete')} warning={t('offers.deleteWarning')} loadCount={() => countFutureBookings('offer_id', offer.id)} onConfirm={async () => { await deleteOffer(offer.id); reload(); }} />
+              <View style={styles.acts}>
+                {action('create-outline', t('offers.edit'), () => { setMenu(null); router.push({ pathname: '/offer-edit', params: { id: offer.id } }); })}
+                {action('share-outline', t('myServices.shareShort'), () => {
+                  setMenu(null);
+                  void shareText(`${offer.service_title}\nhttps://timeet.world/o/${offer.id}`).then((r) => setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null));
+                })}
+              </View>
+              <DeleteButton quiet label={t('offers.delete')} warning={t('offers.deleteWarning')} loadCount={() => countFutureBookings('offer_id', offer.id)} onConfirm={async () => { await deleteOffer(offer.id); reload(); }} />
             </>
           ) : null}
           {link ? (
             <>
-              {action('share-outline', t('slotLinks.share'), () => {
-                setMenu(null);
-                void shareText(`${link.message ? `${link.message}\n` : ''}${linkUrl(link.code)}`).then((r) => setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null));
-              })}
-              <DeleteButton label={t('slotLinks.delete')} warning={t('slotLinks.deleteWarning')} loadCount={() => countFutureBookings('slot_link_id', link.id)} onConfirm={async () => { await deleteLink(link.id); reload(); }} />
+              <View style={styles.acts}>
+                {action('share-outline', t('slotLinks.share'), () => {
+                  setMenu(null);
+                  void shareText(`${link.message ? `${link.message}\n` : ''}${linkUrl(link.code)}`).then((r) => setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null));
+                })}
+              </View>
+              <DeleteButton quiet label={t('slotLinks.delete')} warning={t('slotLinks.deleteWarning')} loadCount={() => countFutureBookings('slot_link_id', link.id)} onConfirm={async () => { await deleteLink(link.id); reload(); }} />
             </>
           ) : null}
         </View>
@@ -265,6 +286,12 @@ const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 36, borderTopRightRadius: 36, padding: 16, paddingBottom: 34, gap: 10 },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3 },
   sheetTitle: { fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.5 },
-  act: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, borderRadius: 999, paddingHorizontal: 20 },
-  actText: { fontFamily: fonts.semibold, fontSize: 16 },
+  acts: { flexDirection: 'row', gap: 8 },
+  act: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: 999, paddingHorizontal: 14 },
+  actText: { fontFamily: fonts.semibold, fontSize: 16, flexShrink: 1 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 28, padding: 16 },
+  heroIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  heroText: { flex: 1, gap: 2 },
+  heroLabel: { fontFamily: fonts.semibold, fontSize: 17 },
+  heroSub: { fontFamily: fonts.regular, fontSize: 14 },
 });

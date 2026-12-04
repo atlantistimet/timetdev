@@ -440,7 +440,10 @@
     "pastCount": "Passati · {{count}}",
     "newOffer": "Nuova offerta",
     "newSlot": "Slot singolo",
-    "hub": "Servizi, offerte e link"
+    "hub": "Servizi, offerte e link",
+    "shareShort": "Condividi",
+    "offerHint": "Sconto e validità",
+    "offerHintTimed": "Sconto sulla tariffa oraria"
   },
   "offers": {
     "title": "Le mie offerte",
