@@ -5,17 +5,24 @@
       {
         "appIDs": ["4S9758D224.world.timeet.dev"],
         "components": [
+          { "/": "/", "exclude": true, "comment": "Home del sito" },
+          { "/": "/legal/*", "exclude": true, "comment": "Documenti legali: si leggono nel browser" },
+          { "/": "/stripe-return.html", "exclude": true, "comment": "Ritorno da Stripe: la pagina riapre l'app da sola" },
+          { "/": "/_expo/*", "exclude": true, "comment": "File del sito" },
+          { "/": "/assets/*", "exclude": true, "comment": "File del sito" },
+          { "/": "/favicon.ico", "exclude": true },
           { "/": "/checkin/*", "comment": "QR del check-in: /checkin/<prenotazione>/<token>" },
           { "/": "/s/*", "comment": "Slot singolo" },
-          { "/": "/u/*", "comment": "Profilo pubblico" },
+          { "/": "/u/*", "comment": "Vecchio indirizzo del profilo, rimanda a /<handle>" },
           { "/": "/o/*", "comment": "Offerta" },
           { "/": "/p/*", "comment": "Post" },
-          { "/": "/service/*", "comment": "Servizio" }
+          { "/": "/service/*", "comment": "Servizio" },
+          { "/": "/?*", "comment": "Profilo pubblico /<handle>; prende anche le altre pagine, che l app sa aprire" }
         ]
       },
       {
         "appID": "4S9758D224.world.timeet.dev",
-        "paths": ["/checkin/*", "/s/*", "/u/*", "/o/*", "/p/*", "/service/*"]
+        "paths": ["NOT /", "NOT /legal/*", "NOT /stripe-return.html", "NOT /_expo/*", "NOT /assets/*", "NOT /favicon.ico", "/checkin/*", "/s/*", "/u/*", "/o/*", "/p/*", "/service/*", "/?*"]
       }
     ]
   }

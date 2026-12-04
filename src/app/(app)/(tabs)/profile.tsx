@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { profileUrl } from '@/lib/handles';
 import { StyleSheet, Text, View } from 'react-native';
 import { SheetModal } from '@/components/SheetModal';
 import { Pressable } from '@/components/Pressable';
@@ -52,7 +53,7 @@ export default function ProfileScreen() {
 
   const share = async () => {
     if (!handle) return router.push('/profile-edit');
-    const r = await shareText(`https://timeet.world/u/${handle}`);
+    const r = await shareText(profileUrl(handle));
     setNote(r === 'copied' ? t('slotLinks.copied') : r === 'failed' ? t('errors.generic') : null);
   };
 
@@ -112,7 +113,7 @@ export default function ProfileScreen() {
       </View>
       <View style={styles.who}>
         <Text style={[styles.name, { color: theme.text }]}>{name || first}</Text>
-        <Text style={[styles.handle, { color: theme.muted }]}>{handle ? `timeet.world/u/${handle}` : t('publicProfile.needHandle')}</Text>
+        <Text style={[styles.handle, { color: theme.muted }]}>{handle ? `timeet.world/${handle}` : t('publicProfile.needHandle')}</Text>
       </View>
       <View style={styles.btns}>
         <Pressable accessibilityRole="button" onPress={() => router.push('/profile-edit')} style={[styles.btn, { backgroundColor: theme.surface, flex: 1 }]}>
@@ -121,7 +122,7 @@ export default function ProfileScreen() {
         <Pressable accessibilityRole="button" onPress={() => void share()} style={[styles.btn, { backgroundColor: theme.surface, flex: 1 }]}>
           <Text style={[styles.btnText, { color: theme.text }]}>{t('profile.share')}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('profile.preview')} onPress={() => (handle ? router.push({ pathname: '/u/[handle]', params: { handle } }) : router.push('/profile-edit'))} style={[styles.btn, { backgroundColor: theme.surface, width: 44 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('profile.preview')} onPress={() => (handle ? router.push({ pathname: '/[handle]', params: { handle } }) : router.push('/profile-edit'))} style={[styles.btn, { backgroundColor: theme.surface, width: 44 }]}>
           <Ionicons name="eye-outline" size={20} color={theme.text} />
         </Pressable>
       </View>

@@ -85,7 +85,7 @@ export default function SessionScreen() {
   const paidByClient = s.price_cents + s.extra_cents + s.client_fee_cents;
   const sellerNet = s.price_cents + s.extra_cents - s.seller_fee_cents;
   const placeText = t(`bookings.place.${s.place}`) + (s.place === 'domicilio' && s.client_address ? ` · ${s.client_address}` : '');
-  const openPerson = (handle: string | null) => handle && router.push({ pathname: '/u/[handle]', params: { handle } });
+  const openPerson = (handle: string | null) => handle && router.push({ pathname: '/[handle]', params: { handle } });
 
   const summaryLines = () => [
     `${t('session.service')}: ${s.service_title}`,

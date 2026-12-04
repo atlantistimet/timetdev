@@ -139,7 +139,7 @@ export default function ServicesScreen() {
   const firstName = (profile?.full_name ?? '').split(/\s+/)[0] ?? '';
   const openSeller = (sellerId: string) => {
     const handle = result.sellers[sellerId]?.handle;
-    if (handle) router.push({ pathname: '/u/[handle]', params: { handle } });
+    if (handle) router.push({ pathname: '/[handle]', params: { handle } });
   };
   const priceLine = (service: SlotService) =>
     service.kind === 'per_minute' && service.rate_cents_per_min

@@ -91,6 +91,10 @@ function RootNavigator() {
       </Stack.Protected>
       {/* I documenti si leggono anche prima di registrarsi. */}
       <Stack.Screen name="legal/[doc]" />
+      {/* Profilo pubblico (timeet.world/<handle>): chi non è entrato lo vede in sola lettura. */}
+      <Stack.Screen name="[handle]" />
+      {/* Vecchio indirizzo del profilo: rimanda a timeet.world/<handle>. */}
+      <Stack.Screen name="u/[handle]" />
     </Stack>
   );
 }

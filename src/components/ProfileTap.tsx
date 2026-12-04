@@ -11,7 +11,7 @@ export async function openProfile(userId: string, handle?: string | null): Promi
     const { data } = await supabase.from('profiles').select('handle').eq('id', userId).maybeSingle();
     h = (data?.handle as string | null) ?? null;
   }
-  if (h) router.push({ pathname: '/u/[handle]', params: { handle: h } });
+  if (h) router.push({ pathname: '/[handle]', params: { handle: h } });
 }
 
 /** Rende cliccabile (avatar, nome…) il rimando al profilo della persona. */

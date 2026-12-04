@@ -55,7 +55,7 @@ export async function openNotification(n: Notif): Promise<boolean> {
       return true;
     case 'review_reply':
     case 'follow':
-      if (p.handle) router.push({ pathname: '/u/[handle]', params: { handle: p.handle } });
+      if (p.handle) router.push({ pathname: '/[handle]', params: { handle: p.handle } });
       return true;
     case 'availability_expiring':
       router.push('/availability');

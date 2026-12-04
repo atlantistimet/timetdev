@@ -115,7 +115,7 @@ export default function Home() {
             <Text numberOfLines={1} style={[styles.personName, { color: theme.text }]}>{t('feed.create')}</Text>
           </Pressable>
           {people.map((p) => (
-            <Pressable key={p.id} accessibilityRole="button" onPress={() => p.handle && router.push({ pathname: '/u/[handle]', params: { handle: p.handle } })} style={styles.person}>
+            <Pressable key={p.id} accessibilityRole="button" onPress={() => p.handle && router.push({ pathname: '/[handle]', params: { handle: p.handle } })} style={styles.person}>
               <View style={[styles.ring, p.live && { borderColor: theme.ink }]}>
                 <Avatar name={p.name} seed={p.id} size={58} path={p.path} />
               </View>

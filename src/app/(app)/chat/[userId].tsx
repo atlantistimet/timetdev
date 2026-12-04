@@ -473,7 +473,7 @@ export default function ChatScreen() {
             if (m.card?.kind === 'profile') {
               const c = m.card;
               return (
-                <Pressable accessibilityRole="button" onPress={() => c.handle && router.push({ pathname: '/u/[handle]', params: { handle: c.handle } })} style={cardStyles.mini}>
+                <Pressable accessibilityRole="button" onPress={() => c.handle && router.push({ pathname: '/[handle]', params: { handle: c.handle } })} style={cardStyles.mini}>
                   <Avatar name={c.name} seed={c.id} size={44} path={c.avatar} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ color: mine ? '#FFFFFF' : theme.text, fontFamily: fonts.semibold, fontSize: 15 }}>{c.name}</Text>

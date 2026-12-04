@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
@@ -19,6 +19,8 @@ import { cleanTitle, formatEuro, listSellerServices, type SlotService } from '@/
 import { finalPriceCents, listSellerOffers, validityText, type Offer } from '@/lib/offers';
 import { loadReviews, type Review, type ReviewSummary } from '@/lib/reviews';
 import { shareText } from '@/lib/slot-links';
+import { isReservedHandle, profileUrl } from '@/lib/handles';
+import { GuestSheet, type GuestAction } from '@/components/GuestSheet';
 import { loadProfileByHandle, loadProfileLink, type PublicProfile } from '@/lib/public-profile';
 import { loadCategories, loadSellerStats, loadSellers, type Category, type Seller, type SellerStats } from '@/lib/explore';
 import { fonts, radius, useTheme } from '@/theme';
@@ -28,6 +30,11 @@ const GREEN = '#34C759';
 type Follow = { following: boolean; followers: number; followingCount: number };
 type Loaded = { link: string | null; profile: PublicProfile; seller: Seller | null; stats: SellerStats | null; categories: Category[]; services: SlotService[]; covers: Record<string, MediaItem>; offers: Offer[]; posts: Post[]; reviews: Review[]; summary: ReviewSummary; follow: Follow; nowMs: number } | 'missing';
 
+/**
+ * Profilo pubblico (timeet.world/<handle>). Chi è entrato lo vede dentro l'app; chi non è entrato lo vede in sola lettura:
+ * in alto «Accedi», e Prenota, Scrivi, Segui, servizi, offerte, post e segnalazioni aprono il foglio che chiede di entrare
+ * (poi si torna qui). Decisione di Nicolò del 4 dicembre 2026, ipotesi A.
+ */
 export default function PublicProfileScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -38,8 +45,10 @@ export default function PublicProfileScreen() {
   const [following, setFollowing] = useState<boolean | null>(null);
   const [safety, setSafety] = useState<null | { type: 'profile' | 'review'; id: string; userId: string | null; name: string; start: 'menu' | 'report' }>(null);
   const [tab, setTab] = useState<'services' | 'offers' | 'posts' | 'reviews'>('services');
+  const [gate, setGate] = useState<GuestAction | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const tabsY = useRef(0);
+  const guest = !session;
 
   useEffect(() => {
     let alive = true;
@@ -66,13 +75,15 @@ export default function PublicProfileScreen() {
     };
   }, [handle, session?.user.id, reloadKey, i18n.language]);
 
+  // da non entrati un indirizzo come /seller o /login non è un profilo: si va al benvenuto
+  if (guest && handle && isReservedHandle(handle)) return <Redirect href="/welcome" />;
   if (!loaded) return <LoadingView />;
   if (loaded === 'missing') {
     return (
       <Screen>
         <Title>{t('publicProfile.notFound')}</Title>
         <Spacer />
-        <Button title={t('common.back')} variant="ghost" onPress={() => router.replace('/services')} />
+        <Button title={t(guest ? 'publicProfile.guest.discover' : 'common.back')} variant="ghost" onPress={() => router.replace(guest ? '/welcome' : '/services')} />
       </Screen>
     );
   }
@@ -117,7 +128,9 @@ export default function PublicProfileScreen() {
     else void Linking.openURL(url);
   };
   const dist = [5, 4, 3, 2, 1].map((n) => reviews.filter((r) => Math.round(r.rating) === n).length);
-  const shareProfile = () => void shareText(`https://timeet.world/u/${profile.handle ?? handle}`);
+  const shareProfile = () => void shareText(profileUrl(profile.handle ?? handle));
+  // da non entrati ogni azione apre il foglio «Entra su Timeet»
+  const gated = (action: GuestAction, run: () => void) => () => (guest ? setGate(action) : run());
   const toggleFollow = async () => {
     const next = !isFollowing;
     setFollowing(next);
@@ -129,6 +142,14 @@ export default function PublicProfileScreen() {
   return (
     <Screen bare scrollRef={scrollRef}>
       <View style={styles.body}>
+        {guest ? (
+          <View style={styles.topRow}>
+            <Text style={[styles.brand, { color: theme.text }]}>timeet</Text>
+            <Pressable accessibilityRole="button" onPress={() => setGate('other')} style={[styles.signIn, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.signInText, { color: theme.text }]}>{t('publicProfile.guest.signIn')}</Text>
+            </Pressable>
+          </View>
+        ) : (
         <View style={styles.topRow}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('publicProfile.back')} onPress={goBack} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={26} color={theme.text} />
@@ -145,6 +166,7 @@ export default function PublicProfileScreen() {
             </Pressable>
           </View>
         </View>
+        )}
 
         <View style={styles.head}>
           <View style={[styles.ring, callableNow && { borderColor: GREEN }]}>
@@ -182,14 +204,14 @@ export default function PublicProfileScreen() {
             <Text style={[styles.placesLine, { color: theme.muted }]}>{where.map((p) => (p === 'sede' && profile.place_type ? profile.place_type : t(`places.${p}`))).join(' · ')}</Text>
           ) : null}
           <View style={styles.followLine}>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/connections', params: { id: profile.id, tab: 'followers', name: profile.full_name } })}>
+            <Pressable accessibilityRole="button" onPress={gated('other', () => router.push({ pathname: '/connections', params: { id: profile.id, tab: 'followers', name: profile.full_name } }))}>
               <Text style={[styles.placesLine, { color: theme.muted }]}>
                 <Text style={{ color: theme.text, fontFamily: fonts.semibold }}>{follow.followers + (following === null || following === follow.following ? 0 : following ? 1 : -1)}</Text>
                 {` ${t('publicProfile.followers')}`}
               </Text>
             </Pressable>
             <Text style={[styles.placesLine, { color: theme.muted }]}>·</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/connections', params: { id: profile.id, tab: 'following', name: profile.full_name } })}>
+            <Pressable accessibilityRole="button" onPress={gated('other', () => router.push({ pathname: '/connections', params: { id: profile.id, tab: 'following', name: profile.full_name } }))}>
               <Text style={[styles.placesLine, { color: theme.muted }]}>
                 <Text style={{ color: theme.text, fontFamily: fonts.semibold }}>{follow.followingCount}</Text>
                 {` ${t('publicProfile.followingLabel')}`}
@@ -211,25 +233,25 @@ export default function PublicProfileScreen() {
           ) : (
             <>
               {bookable.length > 0 ? (
-                <Pressable accessibilityRole="button" onPress={onBook} style={[styles.action, { backgroundColor: theme.accent, flex: 1.5 }]}>
+                <Pressable accessibilityRole="button" onPress={gated('book', onBook)} style={[styles.action, { backgroundColor: theme.accent, flex: 1.5 }]}>
                   <Text style={[styles.actionText, { color: theme.onAccent }]}>{t('publicProfile.book')}</Text>
                 </Pressable>
               ) : rateService ? (
                 <Pressable
                   accessibilityRole="button"
                   disabled={!callableNow}
-                  onPress={() => router.push({ pathname: '/call-start', params: { serviceId: rateService.id } })}
+                  onPress={gated('book', () => router.push({ pathname: '/call-start', params: { serviceId: rateService.id } }))}
                   style={[styles.action, { backgroundColor: theme.accent, flex: 1.5, opacity: callableNow ? 1 : 0.5 }]}>
                   <Text style={[styles.actionText, { color: theme.onAccent }]}>{callableNow ? t('publicProfile.callWithRate', { rate: rateText }) : t('publicProfile.callUnavailable')}</Text>
                 </Pressable>
               ) : null}
-              <Pressable accessibilityRole="button" onPress={goChat} style={[styles.action, { backgroundColor: theme.ink, flex: 1 }]}>
+              <Pressable accessibilityRole="button" onPress={gated('write', goChat)} style={[styles.action, { backgroundColor: theme.ink, flex: 1 }]}>
                 <Text style={[styles.actionText, { color: theme.inkOn }]}>{t('publicProfile.write')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t(isFollowing ? 'publicProfile.unfollow' : 'publicProfile.follow')}
-                onPress={() => void toggleFollow()}
+                onPress={gated('follow', () => void toggleFollow())}
                 style={[styles.action, { backgroundColor: isFollowing ? theme.accent : theme.surface, width: 48 }]}>
                 <Ionicons name={isFollowing ? 'checkmark' : 'person-add-outline'} size={21} color={isFollowing ? theme.onAccent : theme.text} />
               </Pressable>
@@ -248,9 +270,18 @@ export default function PublicProfileScreen() {
         {tab === 'posts' ? (
           <>
             {posts.length === 0 ? <Body muted>{t('publicProfile.noPosts')}</Body> : null}
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} userId={session?.user.id ?? ''} nowMs={nowMs} onDeleted={() => setReloadKey((k) => k + 1)} />
-            ))}
+            {posts.map((post) =>
+              guest ? (
+                // in sola lettura: il post si vede, ma un tocco (mi piace, commenti, tag) chiede di entrare
+                <Pressable key={post.id} accessibilityRole="button" onPress={() => setGate('other')}>
+                  <View pointerEvents="none">
+                    <PostCard post={post} userId="" nowMs={nowMs} onDeleted={() => setReloadKey((k) => k + 1)} />
+                  </View>
+                </Pressable>
+              ) : (
+                <PostCard key={post.id} post={post} userId={session?.user.id ?? ''} nowMs={nowMs} onDeleted={() => setReloadKey((k) => k + 1)} />
+              ),
+            )}
           </>
         ) : tab === 'services' ? (
           <>
@@ -263,7 +294,7 @@ export default function PublicProfileScreen() {
             {services.length === 0 ? <Body muted>{t('publicProfile.noServices')}</Body> : null}
             <View style={styles.grid}>
               {services.map((s) => (
-                <ServiceCard key={s.id} id={s.id} title={cleanTitle(s.title)} price={priceText(s)} meta={metaText(s)} cover={covers[s.id]} emoji={profileEmoji} liveLabel={t('explore.nowShort')} onPress={() => router.push({ pathname: '/service/[id]', params: { id: s.id } })} />
+                <ServiceCard key={s.id} id={s.id} title={cleanTitle(s.title)} price={priceText(s)} meta={metaText(s)} cover={covers[s.id]} emoji={profileEmoji} liveLabel={t('explore.nowShort')} onPress={gated('book', () => router.push({ pathname: '/service/[id]', params: { id: s.id } }))} />
               ))}
             </View>
           </>
@@ -300,7 +331,7 @@ export default function PublicProfileScreen() {
                   </View>
                   <Text style={[styles.reviewStars, { color: theme.text }]}>{'★'.repeat(Math.round(r.rating))}</Text>
                   {!mine ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel={t('safety.report')} hitSlop={8} onPress={() => setSafety({ type: 'review', id: r.id, userId: null, name: r.author_name, start: 'report' })}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('safety.report')} hitSlop={8} onPress={gated('other', () => setSafety({ type: 'review', id: r.id, userId: null, name: r.author_name, start: 'report' }))}>
                       <Ionicons name="flag-outline" size={16} color={theme.muted} />
                     </Pressable>
                   ) : null}
@@ -315,19 +346,23 @@ export default function PublicProfileScreen() {
             {offers.length === 0 ? <Body muted>{t('publicProfile.noOffers')}</Body> : null}
             <View style={styles.grid}>
               {offers.map((o) => (
-                <ServiceCard key={o.id} id={o.service_id} title={cleanTitle(o.service_title)} price={formatEuro(finalPriceCents(o), i18n.language)} meta={validityText(o.validity, i18n.language, t)} cover={covers[o.service_id]} emoji={profileEmoji} badge={o.discount_pct ? `−${o.discount_pct}%` : null} liveLabel={t('explore.nowShort')} onPress={() => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } })} />
+                <ServiceCard key={o.id} id={o.service_id} title={cleanTitle(o.service_title)} price={formatEuro(finalPriceCents(o), i18n.language)} meta={validityText(o.validity, i18n.language, t)} cover={covers[o.service_id]} emoji={profileEmoji} badge={o.discount_pct ? `−${o.discount_pct}%` : null} liveLabel={t('explore.nowShort')} onPress={gated('book', () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }))} />
               ))}
             </View>
           </>
         )}
         <View style={{ height: 120 }} />
       </View>
+      <GuestSheet action={gate} name={profile.full_name} returnPath={`/${profile.handle ?? handle}`} onClose={() => setGate(null)} />
       {safety ? <SafetySheet visible onClose={() => setSafety(null)} entityType={safety.type} entityId={safety.id} userId={safety.userId} name={safety.name} start={safety.start} onDone={(w) => w === 'blocked' && router.back()} /> : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  brand: { fontFamily: fonts.semibold, fontSize: 24, letterSpacing: -1, paddingLeft: 4 },
+  signIn: { height: 36, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  signInText: { fontFamily: fonts.semibold, fontSize: 15 },
   followLine: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   body: { paddingHorizontal: 16, paddingTop: 4, gap: 10 },

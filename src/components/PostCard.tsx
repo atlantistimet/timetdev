@@ -39,7 +39,7 @@ function BodyText({ text, color, linkColor }: { text: string; color: string; lin
         const tail = part.slice(1 + handle.length);
         return (
           <Text key={i}>
-            <Text onPress={() => router.push({ pathname: '/u/[handle]', params: { handle } })} style={{ color: linkColor, fontFamily: fonts.semibold }}>{`@${handle}`}</Text>
+            <Text onPress={() => router.push({ pathname: '/[handle]', params: { handle } })} style={{ color: linkColor, fontFamily: fonts.semibold }}>{`@${handle}`}</Text>
             {tail}
           </Text>
         );
@@ -91,7 +91,7 @@ export function PostCard({ post, userId, nowMs, onDeleted, openComments = false,
     const result = await shareLink(text, postUrl(post.id));
     setShareNote(result === 'copied' ? t('feed.linkCopied') : null);
   };
-  const openAuthor = () => post.author.handle && router.push({ pathname: '/u/[handle]', params: { handle: post.author.handle } });
+  const openAuthor = () => post.author.handle && router.push({ pathname: '/[handle]', params: { handle: post.author.handle } });
 
   const availableNow = !!post.author.available_until && new Date(post.author.available_until).getTime() > nowMs;
   const expired = !!post.link?.expires_at && new Date(post.link.expires_at).getTime() < nowMs;
@@ -174,7 +174,7 @@ export function PostCard({ post, userId, nowMs, onDeleted, openComments = false,
         <Text style={[styles.pad, { color: theme.muted, fontSize: 13, fontFamily: fonts.medium }]}>
           {t('feed.with')}{' '}
           {visibleTags.map((x, i) => (
-            <Text key={x.tagged_id} onPress={() => x.handle && router.push({ pathname: '/u/[handle]', params: { handle: x.handle } })} style={{ color: theme.text, fontFamily: fonts.semibold }}>
+            <Text key={x.tagged_id} onPress={() => x.handle && router.push({ pathname: '/[handle]', params: { handle: x.handle } })} style={{ color: theme.text, fontFamily: fonts.semibold }}>
               {x.full_name}
               {i < visibleTags.length - 1 ? ', ' : ''}
             </Text>
