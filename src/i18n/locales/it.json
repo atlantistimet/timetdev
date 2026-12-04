@@ -591,7 +591,8 @@
     "errors": {
       "handle": "Nome utente non valido.",
       "handleTaken": "Nome utente già in uso.",
-      "travel": "Costo di trasferta non valido."
+      "travel": "Costo di trasferta non valido.",
+      "handleReserved": "Questo nome è riservato a una pagina di Timeet: scegline un altro."
     },
     "photoAdd": "Aggiungi foto",
     "photoChange": "Cambia foto",
@@ -728,7 +729,18 @@
     "reviewsTitle": "Recensioni",
     "reviewsCount_one": "{{count}} recensione",
     "reviewsCount_other": "{{count}} recensioni",
-    "replyBy": "Risposta di {{name}}"
+    "replyBy": "Risposta di {{name}}",
+    "guest": {
+      "signIn": "Accedi",
+      "titleBook": "Entra per prenotare con {{name}}",
+      "titleWrite": "Entra per scrivere a {{name}}",
+      "titleFollow": "Entra per seguire {{name}}",
+      "titleOther": "Entra su Timeet",
+      "body": "Ci vuole un minuto, poi torni qui.",
+      "create": "Crea un account",
+      "haveAccount": "Hai già un account?",
+      "discover": "Scopri Timeet"
+    }
   },
   "serviceDetail": {
     "mine": "È un tuo servizio: lo vedono così i clienti."

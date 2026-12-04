@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { parseEuroToCents } from '@/lib/my-services';
+import { isReservedHandle } from '@/lib/handles';
 
 export type MyProfile = {
   handle: string | null;
@@ -38,6 +39,7 @@ export type ProfileInput = {
 export async function saveMyProfile(userId: string, input: ProfileInput): Promise<string | null> {
   const handle = input.handle.trim().toLowerCase();
   if (handle && !HANDLE_RE.test(handle)) return 'profileEdit.errors.handle';
+  if (handle && isReservedHandle(handle)) return 'profileEdit.errors.handleReserved';
   const travel = input.travelFee.trim() ? parseEuroToCents(input.travelFee) : 0;
   if (travel === null || travel > 100_000) return 'profileEdit.errors.travel';
   const orNull = (v: string) => (v.trim() ? v.trim() : null);
@@ -54,7 +56,7 @@ export async function saveMyProfile(userId: string, input: ProfileInput): Promis
       travel_fee_cents: travel,
     })
     .eq('id', userId);
-  if (error) return error.code === '23505' ? 'profileEdit.errors.handleTaken' : 'errors.generic';
+  if (error) return error.code === '23505' ? 'profileEdit.errors.handleTaken' : error.code === '23514' && error.message.includes('handle') ? 'profileEdit.errors.handleReserved' : 'errors.generic';
   return null;
 }
 

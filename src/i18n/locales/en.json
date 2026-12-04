@@ -591,7 +591,8 @@
     "errors": {
       "handle": "Invalid username.",
       "handleTaken": "Username already taken.",
-      "travel": "Invalid travel fee."
+      "travel": "Invalid travel fee.",
+      "handleReserved": "This name is reserved for a Timeet page: pick another one."
     },
     "photoAdd": "Add photo",
     "photoChange": "Change photo",
@@ -728,7 +729,18 @@
     "reviewsTitle": "Reviews",
     "reviewsCount_one": "{{count}} review",
     "reviewsCount_other": "{{count}} reviews",
-    "replyBy": "Reply from {{name}}"
+    "replyBy": "Reply from {{name}}",
+    "guest": {
+      "signIn": "Log in",
+      "titleBook": "Join to book with {{name}}",
+      "titleWrite": "Join to message {{name}}",
+      "titleFollow": "Join to follow {{name}}",
+      "titleOther": "Join Timeet",
+      "body": "It takes a minute, then you're back here.",
+      "create": "Create an account",
+      "haveAccount": "Already have an account?",
+      "discover": "Discover Timeet"
+    }
   },
   "serviceDetail": {
     "mine": "This is your service: clients see it like this."
