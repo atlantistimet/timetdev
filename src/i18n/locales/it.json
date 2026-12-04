@@ -504,7 +504,10 @@
     "hourlyHint": "Tariffa piena all’ora: lo sconto si applica sopra. Minimo 1 €.",
     "perHour": "/ora",
     "whoPays": "Chi prenota paga",
-    "timedNote": "La durata la sceglie chi prenota, come nel servizio."
+    "timedNote": "La durata la sceglie chi prenota, come nel servizio.",
+    "heroDiscount": "Offerta −{{pct}}%",
+    "instead": "invece di {{price}}",
+    "noDiscount": "Nessuno"
   },
   "availability": {
     "title": "Disponibilità",

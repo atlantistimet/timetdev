@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Emoji } from '@/components/Emoji';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { MediaPicker } from '@/components/MediaView';
 import { NewServiceFields } from '@/components/NewServiceFields';
 import { PolicySection } from '@/components/PolicySection';
@@ -22,6 +22,14 @@ import { SpecificAvailabilityPicker, useSpecificAvailability } from '@/component
 
 const DISCOUNTS = [0, 10, 20, 30];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
+
+/** «45'», «1 h», «1 h 30»: le durate nei tondi di «Chi prenota paga». */
+function hoursText(min: number): string {
+  if (min < 60) return `${min}'`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m}` : `${h} h`;
+}
 
 /** Durate da mostrare nella tabella «Chi prenota paga»: dal minimo al massimo del servizio, ogni 30 minuti, più il massimo. */
 function timedTable(min: number, max: number): number[] {
@@ -208,21 +216,25 @@ export default function OfferEditScreen() {
           <View style={{ width: 74 }} />
         </View>
 
-        <View style={[styles.hero, { backgroundColor: theme.accent }]}>
+        {/* ipotesi B (5 dicembre 2026): cartellino nero, prezzo in lime */}
+        <View style={[styles.hero, { backgroundColor: theme.ink }]}>
           <View style={styles.heroTitleRow}>
-            <Emoji name="party_popper" size={28} />
-            <Text numberOfLines={1} style={[styles.heroService, { color: theme.onAccent }]}>{svcTitle}</Text>
-          </View>
-          <View style={styles.heroPriceRow}>
-            <Text style={[styles.heroPrice, { color: theme.onAccent }]}>
-              {euro0(shownFinal)}
-              {timed ? <Text style={styles.heroUnit}>{` ${t('offers.perHour')}`}</Text> : null}
+            <Ionicons name="flame" size={18} color={theme.accent} />
+            <Text numberOfLines={1} style={[styles.heroService, { color: theme.accent }]}>
+              {discount > 0 ? t('offers.heroDiscount', { pct: discount }) : svcTitle}
             </Text>
-            {discount > 0 && priceCents !== null ? <Text style={[styles.heroOld, { color: theme.onAccent }]}>{euro0(priceCents)}</Text> : null}
+          </View>
+          <View>
+            <Text style={[styles.heroPrice, { color: theme.accent }]}>
+              {euro0(shownFinal)}
+              {timed ? <Text style={[styles.heroUnit, { color: theme.inkOn }]}>{` ${t('offers.perHour')}`}</Text> : null}
+            </Text>
             {discount > 0 ? (
-              <View style={[styles.heroPill, { backgroundColor: theme.ink }]}>
-                <Text style={styles.heroPillText}>{`−${discount}%`}</Text>
-              </View>
+              <Text numberOfLines={1} style={[styles.heroSub, { color: theme.inkMuted }]}>
+                {t('offers.instead', { price: '' })}
+                <Text style={styles.heroOld}>{priceCents !== null ? euro0(priceCents) : ''}</Text>
+                {svcTitle ? ` · ${svcTitle}` : ''}
+              </Text>
             ) : null}
           </View>
         </View>
@@ -247,28 +259,45 @@ export default function OfferEditScreen() {
             hint={t(timed ? 'offers.hourlyHint' : 'offers.priceHint')}
           />
           <Text style={[styles.label, { color: theme.text }]}>{t('offers.discount')}</Text>
-          <ChipRow>
-            {DISCOUNTS.map((d) => (
-              <Chip key={d} label={d ? `−${d}%` : t('offers.fullPrice')} selected={discount === d} onPress={() => setDiscount(d)} />
-            ))}
-          </ChipRow>
+          <View style={styles.discounts}>
+            {DISCOUNTS.map((d) => {
+              const on = discount === d;
+              return (
+                <Pressable
+                  key={d}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setDiscount(d)}
+                  style={[styles.discount, { backgroundColor: on ? theme.ink : theme.fill }]}>
+                  <Text style={[styles.discountText, { color: on ? theme.accent : theme.text }]}>{d ? `−${d}%` : t('offers.noDiscount')}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           {timed ? (
             <>
               <Text style={[styles.label, { color: theme.text }]}>{t('offers.whoPays')}</Text>
-              <View style={[styles.table, { backgroundColor: theme.bg }]}>
+              <View>
                 {timedRows.map((d, i) => {
                   const full = priceCents === null ? null : Math.round((priceCents * d) / 60);
                   const paid = finalCents === null ? null : Math.round((finalCents * d) / 60);
+                  const last = i === timedRows.length - 1;
                   return (
-                    <View key={d} style={[styles.tableRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.fill }]}>
-                      <Text style={[styles.tableDur, { color: theme.text }]}>{t('explore.minutes', { n: d })}</Text>
-                      {discount > 0 && full !== null ? <Text style={[styles.tableOld, { color: theme.muted }]}>{formatEuro(full, i18n.language)}</Text> : null}
-                      <Text style={[styles.tablePrice, { color: theme.text }]}>{paid === null ? '—' : formatEuro(paid, i18n.language)}</Text>
+                    <View key={d} style={styles.durRow}>
+                      <View style={[styles.durDot, { backgroundColor: last ? theme.ink : theme.bg }]}>
+                        <Text style={[styles.durDotText, { color: last ? theme.accent : theme.text }]}>{hoursText(d)}</Text>
+                      </View>
+                      <Text style={[styles.durPrice, { color: theme.text }]}>{paid === null ? '—' : formatEuro(paid, i18n.language)}</Text>
+                      {discount > 0 && full !== null && paid !== null ? (
+                        <View style={[styles.savePill, { backgroundColor: theme.accent }]}>
+                          <Text style={[styles.saveText, { color: theme.onAccent }]}>{`−${euro0(full - paid)}`}</Text>
+                        </View>
+                      ) : null}
                     </View>
                   );
                 })}
               </View>
-              <Text style={[styles.hint, { color: theme.muted }]}>{t('offers.timedNote')}</Text>
+              <Text style={[styles.hint, { color: theme.muted, marginBottom: 8 }]}>{t('offers.timedNote')}</Text>
             </>
           ) : (
             <>
@@ -325,17 +354,19 @@ const styles = StyleSheet.create({
   hero: { borderRadius: 34, paddingVertical: 16, paddingHorizontal: 18, gap: 18 },
   heroTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroService: { flex: 1, fontFamily: fonts.semibold, fontSize: 15 },
-  heroPriceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   heroPrice: { fontFamily: fonts.semibold, fontSize: 64, letterSpacing: -3.8, lineHeight: 64 },
-  heroOld: { fontFamily: fonts.medium, fontSize: 20, textDecorationLine: 'line-through', paddingBottom: 6 },
-  heroPill: { marginLeft: 'auto', height: 34, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center' },
+  heroOld: { textDecorationLine: 'line-through' },
+  heroSub: { fontFamily: fonts.regular, fontSize: 14, marginTop: 6 },
+  discounts: { flexDirection: 'row', gap: 6 },
+  discount: { flex: 1, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  discountText: { fontFamily: fonts.semibold, fontSize: 15 },
+  durRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  durDot: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  durDotText: { fontFamily: fonts.semibold, fontSize: 12 },
+  durPrice: { flex: 1, fontFamily: fonts.semibold, fontSize: 18, letterSpacing: -0.3 },
+  savePill: { height: 28, paddingHorizontal: 10, borderRadius: 999, justifyContent: 'center' },
+  saveText: { fontFamily: fonts.semibold, fontSize: 13 },
   heroUnit: { fontFamily: fonts.medium, fontSize: 22, letterSpacing: -0.5 },
-  table: { borderRadius: 18, paddingHorizontal: 14 },
-  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },
-  tableDur: { flex: 1, fontFamily: fonts.medium, fontSize: 15 },
-  tableOld: { fontFamily: fonts.regular, fontSize: 14, textDecorationLine: 'line-through' },
-  tablePrice: { fontFamily: fonts.semibold, fontSize: 15, minWidth: 70, textAlign: 'right' },
-  heroPillText: { color: '#FFFFFF', fontFamily: fonts.semibold, fontSize: 14 },
   label: { fontFamily: fonts.semibold, fontSize: 14 },
   hint: { fontFamily: fonts.regular, fontSize: 13 },
   cta: { height: 60, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },

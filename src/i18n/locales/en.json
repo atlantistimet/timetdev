@@ -504,7 +504,10 @@
     "hourlyHint": "Full hourly rate: the discount applies on top. Minimum €1.",
     "perHour": "/hr",
     "whoPays": "What the client pays",
-    "timedNote": "The client picks the length, as in the service."
+    "timedNote": "The client picks the length, as in the service.",
+    "heroDiscount": "{{pct}}% off",
+    "instead": "instead of {{price}}",
+    "noDiscount": "None"
   },
   "availability": {
     "title": "Availability",
