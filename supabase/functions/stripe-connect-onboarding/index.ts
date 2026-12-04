@@ -14,7 +14,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { syncAccountStatus } from '../_shared/account-sync.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
-import { PREVIEW_API_VERSION, stripeV2, StripeError } from '../_shared/stripe.ts';
+import { PREVIEW_API_VERSION, stripeRequest, stripeV2, StripeError } from '../_shared/stripe.ts';
 
 // Express + saldi negativi a carico di Stripe è disponibile solo nella versione API di anteprima.
 const V = { version: PREVIEW_API_VERSION };
@@ -24,10 +24,17 @@ type V2AccountLink = { url: string; expires_at: string };
 type TaxInfo = Record<string, string | null>;
 type FiscalRow = { seller_subject: string | null };
 
+/** Telefono nel formato internazionale che Stripe vuole (+39… se manca il prefisso). */
+function phoneE164(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const digits = raw.replace(/\D/g, '');
+  return raw.trim().startsWith('+') ? `+${digits}` : `+39${digits}`;
+}
+
 /** Dati per `identity` dell'account Stripe v2, dal profilo fiscale. Null se non c'è il profilo. */
 function identityFrom(fiscal: FiscalRow | null, t: TaxInfo | null): Record<string, unknown> | null {
   if (!fiscal?.seller_subject || !t) return null;
-  const phone = t.phone ? (t.phone.trim().startsWith('+') ? `+${t.phone.replace(/\D/g, '')}` : `+39${t.phone.replace(/\D/g, '')}`) : undefined;
+  const phone = phoneE164(t.phone);
   const address = {
     country: 'it',
     line1: t.address_line1 ?? undefined,
@@ -94,7 +101,7 @@ Deno.serve(async (req) => {
   try {
     const { data: existing } = await admin
       .from('stripe_accounts')
-      .select('stripe_account_id, details_submitted')
+      .select('stripe_account_id')
       .eq('seller_id', user.id)
       .maybeSingle();
     let accountId: string | null = existing?.stripe_account_id ?? null;
@@ -118,6 +125,8 @@ Deno.serve(async (req) => {
         admin.from('seller_tax_info').select('*').eq('seller_id', user.id).maybeSingle<TaxInfo>(),
       ]);
       const prefill = completeError ? null : identityFrom(fiscal, tax);
+      const site = profile.handle ? `${Deno.env.get('PUBLIC_PROFILE_BASE_URL') ?? 'https://timeet.world'}/${profile.handle}` : null;
+      const supportPhone = prefill ? phoneE164(tax?.phone) : undefined;
       const baseBody = {
           contact_email: user.email,
           display_name: tax?.legal_name || profile.full_name || user.email,
@@ -135,7 +144,7 @@ Deno.serve(async (req) => {
               support: {
                 email: user.email,
                 // Il profilo pubblico Timeet fa da sito del venditore (se ha già scelto un handle).
-                ...(profile.handle ? { url: `${Deno.env.get('PUBLIC_PROFILE_BASE_URL') ?? 'https://timeet.world'}/${profile.handle}` } : {}),
+                ...(site ? { url: site } : {}),
               },
               capabilities: { card_payments: { requested: true } },
             },
@@ -150,7 +159,14 @@ Deno.serve(async (req) => {
       let account: V2Account | null = null;
       if (prefill) {
         try {
-          account = await stripeV2<V2Account>('POST', '/v2/core/accounts', { ...baseBody, identity: { ...baseBody.identity, ...prefill } }, { idempotencyKey: `timeet-account-${user.id}-fiscal`, ...V });
+          // con il profilo fiscale anche il telefono dell'assistenza clienti (lo stesso dato dal venditore)
+          const merchant = { ...baseBody.configuration.merchant, support: { ...baseBody.configuration.merchant.support, ...(supportPhone ? { phone: supportPhone } : {}) } };
+          account = await stripeV2<V2Account>(
+            'POST',
+            '/v2/core/accounts',
+            { ...baseBody, identity: { ...baseBody.identity, ...prefill }, configuration: { merchant } },
+            { idempotencyKey: `timeet-account-${user.id}-fiscal-v2`, ...V },
+          );
         } catch (error) {
           if (!(error instanceof StripeError)) throw error;
           console.error('Precompilazione rifiutata da Stripe, account senza precompilazione', JSON.stringify(error.body));
@@ -169,25 +185,20 @@ Deno.serve(async (req) => {
         { onConflict: 'seller_id' },
       );
       if (insertError) throw insertError;
-    } else if (!existing?.details_submitted) {
-      // Account creato prima del profilo fiscale e registrazione mai finita: gli diamo i dati già dati a Timeet.
-      // Paese e tipo "persona fisica" erano già fissati alla creazione; se Stripe rifiuta, il venditore compila su Stripe.
-      const [{ data: fiscal }, { data: tax }] = await Promise.all([
-        admin.from('profiles').select('seller_subject').eq('id', user.id).maybeSingle<FiscalRow>(),
-        admin.from('seller_tax_info').select('*').eq('seller_id', user.id).maybeSingle<TaxInfo>(),
-      ]);
-      const prefill = identityFrom(fiscal, tax);
-      if (prefill) {
-        const { country: _country, entity_type: entityType, ...rest } = prefill;
-        const identity = entityType === 'individual' ? rest : { entity_type: entityType, ...rest };
+
+      // Sito dell'attività: il profilo pubblico Timeet. Accounts v2 non ha un campo per crearlo, quindi si scrive con
+      // l'API v1 subito dopo, prima del link (dopo il link Stripe non lascia più scrivere). Se Stripe rifiuta, lo chiede lui.
+      if (site) {
         try {
-          await stripeV2('POST', `/v2/core/accounts/${accountId}`, { identity }, V);
+          await stripeRequest('POST', `/v1/accounts/${accountId}`, { business_profile: { url: site } }, V);
         } catch (error) {
           if (!(error instanceof StripeError)) throw error;
-          console.error('Aggiornamento dei dati rifiutato da Stripe, si prosegue senza', JSON.stringify(error.body));
+          console.error('Sito non accettato da Stripe, lo chiederà al venditore', JSON.stringify(error.body));
         }
       }
     }
+    // Account già aperti con un link di Stripe: i dati personali non si possono più scrivere (regola di Stripe,
+    // provata il 3 dicembre 2026), quindi il venditore li compila su Stripe.
 
     const returnUrl = Deno.env.get('ONBOARDING_RETURN_URL') ?? 'http://localhost:8081/onboarding-return';
     const refreshUrl = Deno.env.get('ONBOARDING_REFRESH_URL') ?? 'http://localhost:8081/onboarding-refresh';
