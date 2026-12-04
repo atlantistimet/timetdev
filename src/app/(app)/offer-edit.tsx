@@ -23,6 +23,14 @@ import { SpecificAvailabilityPicker, useSpecificAvailability } from '@/component
 const DISCOUNTS = [0, 10, 20, 30];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 
+/** Durate da mostrare nella tabella «Chi prenota paga»: dal minimo al massimo del servizio, ogni 30 minuti, più il massimo. */
+function timedTable(min: number, max: number): number[] {
+  const out: number[] = [];
+  for (let d = min; d < max; d += 30) out.push(d);
+  out.push(max);
+  return out;
+}
+
 export default function OfferEditScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -53,9 +61,9 @@ export default function OfferEditScreen() {
     if (!userId) return;
     let alive = true;
     (async () => {
-      const [svc, pol, offer] = await Promise.all([listMyServices(userId), listPolicies(userId), id ? loadOffer(id) : Promise.resolve(null)]);
+      const [svc, pol, offer] = await Promise.all([listMyServices(userId, ['slot'], true), listPolicies(userId), id ? loadOffer(id) : Promise.resolve(null)]);
       if (!alive) return;
-      const slotServices = svc.services.filter((s) => s.active);
+      const slotServices = svc.services.filter((s) => s.active); // anche quelli a tempo: lo sconto vale sulla tariffa oraria
       setServices(slotServices);
       if (slotServices.length === 0 && !offer) setCreating(true); // senza servizi si parte creandone uno
       setPolicies(pol.policies);
@@ -96,6 +104,9 @@ export default function OfferEditScreen() {
       ? t('myServices.policyDefaultNamed', { name: defaultPolicy.name })
       : t('myServices.policyDefaultStandard');
 
+  // servizio a tempo: il prezzo è la tariffa oraria e la durata la sceglie chi prenota, nell'intervallo del servizio
+  const timed = !creating && service?.pricing === 'timed';
+  const timedRows = timed && service ? timedTable(service.duration_min, service.max_duration_min ?? service.duration_min) : [];
   const priceCents = parseEuroToCents(price);
   const finalCents = priceCents === null ? null : discountedCents(priceCents, discount);
 
@@ -108,7 +119,7 @@ export default function OfferEditScreen() {
 
   const save = async () => {
     if (!userId) return;
-    const durationMin = Number(duration);
+    const durationMin = timed && service ? service.duration_min : Number(duration);
     if (!serviceId && !creating) return setErrorKey('offers.errors.service');
     if (creating && !newTitle.trim()) return setErrorKey('newService.errors.title');
     if (creating && newPlaces.length === 0) return setErrorKey('myServices.errors.places');
@@ -203,7 +214,10 @@ export default function OfferEditScreen() {
             <Text numberOfLines={1} style={[styles.heroService, { color: theme.onAccent }]}>{svcTitle}</Text>
           </View>
           <View style={styles.heroPriceRow}>
-            <Text style={[styles.heroPrice, { color: theme.onAccent }]}>{euro0(shownFinal)}</Text>
+            <Text style={[styles.heroPrice, { color: theme.onAccent }]}>
+              {euro0(shownFinal)}
+              {timed ? <Text style={styles.heroUnit}>{` ${t('offers.perHour')}`}</Text> : null}
+            </Text>
             {discount > 0 && priceCents !== null ? <Text style={[styles.heroOld, { color: theme.onAccent }]}>{euro0(priceCents)}</Text> : null}
             {discount > 0 ? (
               <View style={[styles.heroPill, { backgroundColor: theme.ink }]}>
@@ -225,19 +239,47 @@ export default function OfferEditScreen() {
         </View>
 
         <View style={section}>
-          <TextField label={t('myServices.fieldPrice')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" hint={t('offers.priceHint')} />
+          <TextField
+            label={t(timed ? 'offers.hourlyRate' : 'myServices.fieldPrice')}
+            value={price}
+            onChangeText={setPrice}
+            keyboardType="decimal-pad"
+            hint={t(timed ? 'offers.hourlyHint' : 'offers.priceHint')}
+          />
           <Text style={[styles.label, { color: theme.text }]}>{t('offers.discount')}</Text>
           <ChipRow>
             {DISCOUNTS.map((d) => (
               <Chip key={d} label={d ? `−${d}%` : t('offers.fullPrice')} selected={discount === d} onPress={() => setDiscount(d)} />
             ))}
           </ChipRow>
-          <Text style={[styles.label, { color: theme.text }]}>{t('offers.duration')}</Text>
-          <ChipRow>
-            {[...new Set([...DURATIONS, Number(duration) || 0].filter(Boolean))].sort((a, b) => a - b).map((d) => (
-              <Chip key={d} label={`${d} min`} selected={Number(duration) === d} onPress={() => setDuration(String(d))} />
-            ))}
-          </ChipRow>
+          {timed ? (
+            <>
+              <Text style={[styles.label, { color: theme.text }]}>{t('offers.whoPays')}</Text>
+              <View style={[styles.table, { backgroundColor: theme.bg }]}>
+                {timedRows.map((d, i) => {
+                  const full = priceCents === null ? null : Math.round((priceCents * d) / 60);
+                  const paid = finalCents === null ? null : Math.round((finalCents * d) / 60);
+                  return (
+                    <View key={d} style={[styles.tableRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.fill }]}>
+                      <Text style={[styles.tableDur, { color: theme.text }]}>{t('explore.minutes', { n: d })}</Text>
+                      {discount > 0 && full !== null ? <Text style={[styles.tableOld, { color: theme.muted }]}>{formatEuro(full, i18n.language)}</Text> : null}
+                      <Text style={[styles.tablePrice, { color: theme.text }]}>{paid === null ? '—' : formatEuro(paid, i18n.language)}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text style={[styles.hint, { color: theme.muted }]}>{t('offers.timedNote')}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.label, { color: theme.text }]}>{t('offers.duration')}</Text>
+              <ChipRow>
+                {[...new Set([...DURATIONS, Number(duration) || 0].filter(Boolean))].sort((a, b) => a - b).map((d) => (
+                  <Chip key={d} label={`${d} min`} selected={Number(duration) === d} onPress={() => setDuration(String(d))} />
+                ))}
+              </ChipRow>
+            </>
+          )}
           <TextField label={t('offers.message')} value={message} onChangeText={setMessage} multiline maxLength={280} placeholder={t('offers.messagePlaceholder')} />
         </View>
 
@@ -287,6 +329,12 @@ const styles = StyleSheet.create({
   heroPrice: { fontFamily: fonts.semibold, fontSize: 64, letterSpacing: -3.8, lineHeight: 64 },
   heroOld: { fontFamily: fonts.medium, fontSize: 20, textDecorationLine: 'line-through', paddingBottom: 6 },
   heroPill: { marginLeft: 'auto', height: 34, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center' },
+  heroUnit: { fontFamily: fonts.medium, fontSize: 22, letterSpacing: -0.5 },
+  table: { borderRadius: 18, paddingHorizontal: 14 },
+  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },
+  tableDur: { flex: 1, fontFamily: fonts.medium, fontSize: 15 },
+  tableOld: { fontFamily: fonts.regular, fontSize: 14, textDecorationLine: 'line-through' },
+  tablePrice: { fontFamily: fonts.semibold, fontSize: 15, minWidth: 70, textAlign: 'right' },
   heroPillText: { color: '#FFFFFF', fontFamily: fonts.semibold, fontSize: 14 },
   label: { fontFamily: fonts.semibold, fontSize: 14 },
   hint: { fontFamily: fonts.regular, fontSize: 13 },

@@ -115,9 +115,12 @@ export default function BookScreen() {
     if (!loaded || loaded === 'missing' || units === null) return;
     const s = loaded.service;
     const dur = isTimed(s) ? units : s.duration_min * units;
+    // con un'offerta a tempo la durata cambia ma restano la sua disponibilità e la sua validità
+    const offer = loaded.offer;
     let alive = true;
     (async () => {
-      const list = await loadOpenSlots(s.seller_id, s.id, null, dur);
+      const open = await loadOpenSlots(s.seller_id, s.id, offer?.id ?? null, dur);
+      const list = offer ? open.filter((x) => offerApplies(offer.validity, new Date(x.starts_at), new Date(new Date(x.starts_at).getTime() + dur * 60_000))) : open;
       if (alive) setAltSlots({ units, list });
     })();
     return () => {
@@ -147,20 +150,23 @@ export default function BookScreen() {
   const isPackage = service.kind === 'package';
   const timed = isTimed(service);
   const blocksMax = service.max_consecutive ?? 1;
-  // servizi a tempo o con più blocchi di fila: il cliente sceglie quanto prenotare (non vale per offerte, link e chiamate immediate)
-  const flexible = !link && !offer && !isInstant && service.kind === 'slot' && (timed || blocksMax > 1);
+  // servizi a tempo o con più blocchi di fila: il cliente sceglie quanto prenotare (non vale per link e chiamate immediate;
+  // con un'offerta solo se il servizio è a tempo, e lo sconto si applica alla tariffa oraria)
+  const timedOffer = !!offer && timed;
+  const flexible = !link && (!offer || timedOffer) && !isInstant && service.kind === 'slot' && (timed || blocksMax > 1);
   const options = timed ? timedOptions(service) : Array.from({ length: blocksMax }, (_, i) => i + 1);
   const u = flexible ? (units !== null && options.includes(units) ? units : options[0]) : 1;
   const slots = !flexible || u === options[0] ? baseSlots : altSlots?.units === u ? altSlots.list : [];
-  const priceCents = link ? discountedCents(link.price_cents, link.discount_pct) : offer ? finalPriceCents(offer) : flexible ? priceFor(service, u) : service.price_cents;
-  const durationMin = link?.duration_min ?? offer?.duration_min ?? (flexible ? (timed ? u : service.duration_min * u) : service.duration_min);
+  const hourly = (cents: number) => Math.round((cents * u) / 60); // stesso calcolo del server
+  const priceCents = link ? discountedCents(link.price_cents, link.discount_pct) : timedOffer ? hourly(finalPriceCents(offer)) : offer ? finalPriceCents(offer) : flexible ? priceFor(service, u) : service.price_cents;
+  const durationMin = link ? link.duration_min : flexible ? (timed ? u : service.duration_min * u) : (offer?.duration_min ?? service.duration_min);
   const fmtDur = (m: number) => (m < 60 ? `${m}'` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}'` : ''}`);
   const pickUnits = (next: number) => {
     setUnits(next);
     setSlotId(null);
   };
   const discountPct = (link ?? offer)?.discount_pct ?? 0;
-  const baseCents = link ? link.price_cents : offer ? offer.price_cents : flexible ? priceFor(service, u) : service.price_cents;
+  const baseCents = link ? link.price_cents : timedOffer ? hourly(offer.price_cents) : offer ? offer.price_cents : flexible ? priceFor(service, u) : service.price_cents;
   const sessions = service.sessions ?? 1;
   const pickedMs = picked.map((iso) => new Date(iso).getTime()).sort((a, b) => a - b);
   const clashes = (iso: string) => {
@@ -456,7 +462,7 @@ export default function BookScreen() {
                 </View>
                 <Text style={[styles.amountNote, { color: theme.muted }]}>
                   {timed
-                    ? t('book.timedNote', { min: options[0], max: options[options.length - 1], rate: formatEuro(service.price_cents, i18n.language) })
+                    ? t('book.timedNote', { min: options[0], max: options[options.length - 1], rate: formatEuro(timedOffer ? finalPriceCents(offer) : service.price_cents, i18n.language) })
                     : t('book.blocksNote', { minutes: durationMin, max: blocksMax })}
                 </Text>
               </View>

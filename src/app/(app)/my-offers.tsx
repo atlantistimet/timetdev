@@ -3,11 +3,10 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Body, Button, Card, ErrorText, LoadingView, Screen, Spacer, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { formatEuro } from '@/lib/booking';
 import { listSpecificIds } from '@/lib/availability';
 import { DeleteButton } from '@/components/DeleteButton';
 import { countFutureBookings } from '@/lib/my-services';
-import { deleteOffer, finalPriceCents, listMyOffers, listPastOffers, validityText, type Offer } from '@/lib/offers';
+import { deleteOffer, listMyOffers, offerDurationText, offerPriceText, listPastOffers, validityText, type Offer } from '@/lib/offers';
 
 export default function MyOffersScreen() {
   const { t, i18n } = useTranslation();
@@ -45,7 +44,7 @@ export default function MyOffersScreen() {
             {offer.active ? '' : ` · ${t('offers.paused')}`}
           </Body>
           <Body muted>
-            {formatEuro(finalPriceCents(offer), i18n.language)} · {offer.duration_min} min
+            {offerPriceText(offer, i18n.language, t)} · {offerDurationText(offer, t)}
           </Body>
           <Body muted>{validityText(offer.validity, i18n.language, t)}</Body>
           {loaded.specific.has(offer.id) ? <Body muted>{t('availability.specificTag')}</Body> : null}

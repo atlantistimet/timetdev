@@ -20,13 +20,14 @@ export type Post = {
   liked: boolean;
   comments: number;
   review_id: string | null;
-  offer: { price_cents: number; discount_pct: number; duration_min: number; service_id: string; service_title: string } | null;
+  offer: { price_cents: number; discount_pct: number; duration_min: number; service_id: string; service_title: string; timed: boolean; max_duration_min: number | null } | null;
   service: { id: string; title: string; kind: 'slot' | 'package' | 'per_minute'; price_cents: number | null; rate_cents_per_min: number | null; duration_min: number | null } | null;
   link: { code: string; price_cents: number; discount_pct: number; duration_min: number; days: string[]; expires_at: string | null; deleted: boolean; preview: MediaItem | null; service_title: string } | null;
   /** Recensione ricondivisa: per chi la scrive vale la scelta fatta (anonimo finché non risponde). */
   review: { id: string; rating: number; body: string | null; author_name: string; author_avatar: string | null; public: boolean } | null;
 };
 
+type OfferServiceBits = { title: string; pricing: string | null; max_duration_min: number | null };
 type Row = {
   id: string;
   author_id: string;
@@ -44,7 +45,7 @@ type Row = {
   post_tags: { role: 'mention' | 'collab'; tagged_id: string; status: PostTag['status']; profiles: { full_name: string; handle: string | null } | { full_name: string; handle: string | null }[] | null }[] | null;
   post_likes: { count: number }[] | null;
   post_comments: { count: number }[] | null;
-  offers: { price_cents: number; discount_pct: number; duration_min: number; service_id: string; services: { title: string } | { title: string }[] | null } | null;
+  offers: { price_cents: number; discount_pct: number; duration_min: number; service_id: string; services: OfferServiceBits | OfferServiceBits[] | null } | null;
   slot_links: {
     code: string; price_cents: number; discount_pct: number; duration_min: number; days: string[]; expires_at: string | null; deleted_at: string | null;
     preview_path: string | null; preview_type: 'image' | 'video' | null; services: { title: string } | { title: string }[] | null;
@@ -61,7 +62,7 @@ const SELECT = `id, author_id, kind, body, created_at, offer_id, service_id, slo
   post_tags(role, tagged_id, status, profiles!post_tags_tagged_id_fkey(full_name, handle)),
   post_likes(count),
   post_comments(count),
-  offers(price_cents, discount_pct, duration_min, service_id, services(title)),
+  offers(price_cents, discount_pct, duration_min, service_id, services(title, pricing, max_duration_min)),
   slot_links(code, price_cents, discount_pct, duration_min, days, expires_at, deleted_at, preview_path, preview_type, services(title))`;
 
 async function hydrate(rows: Row[], userId: string): Promise<Post[]> {
@@ -93,7 +94,13 @@ async function hydrate(rows: Row[], userId: string): Promise<Post[]> {
     likes: r.post_likes?.[0]?.count ?? 0,
     liked: likedSet.has(r.id),
     comments: r.post_comments?.[0]?.count ?? 0,
-    offer: r.offers ? { ...r.offers, service_title: first(r.offers.services)?.title ?? '' } : null,
+    offer: r.offers
+      ? (() => {
+          const sv = first(r.offers.services);
+          const timed = sv?.pricing === 'timed';
+          return { ...r.offers, service_title: sv?.title ?? '', timed, max_duration_min: timed ? (sv?.max_duration_min ?? null) : null };
+        })()
+      : null,
     link: r.slot_links
       ? {
           code: r.slot_links.code, price_cents: r.slot_links.price_cents, discount_pct: r.slot_links.discount_pct,

@@ -20,6 +20,7 @@ import { initials } from '@/lib/public-profile';
 import { stars } from '@/lib/reviews';
 import { postUrl, shareLink } from '@/lib/share';
 import { discountedCents } from '@/lib/validity';
+import { offerDurationText } from '@/lib/offers';
 import { fonts, radius, useTheme } from '@/theme';
 
 /** "Marco Rossi" → "Marco R." */
@@ -102,7 +103,7 @@ export function PostCard({ post, userId, nowMs, onDeleted, openComments = false,
   let banner: Banner | null = null;
   if (post.offer_id) {
     banner = post.offer
-      ? { emoji: 'party_popper', title: post.offer.service_title, sub: `${offerPrice} · ${post.offer.duration_min} min${post.offer.discount_pct ? ` · -${post.offer.discount_pct}%` : ''}`, cta: `${t('book.reserve')}`, go: () => router.push({ pathname: '/book', params: { serviceId: post.offer!.service_id, offerId: post.offer_id! } }), unavailable: false }
+      ? { emoji: 'party_popper', title: post.offer.service_title, sub: `${post.offer.timed ? t('explore.perHour', { price: offerPrice }) : offerPrice} · ${offerDurationText(post.offer, t)}${post.offer.discount_pct ? ` · -${post.offer.discount_pct}%` : ''}`, cta: `${t('book.reserve')}`, go: () => router.push({ pathname: '/book', params: { serviceId: post.offer!.service_id, offerId: post.offer_id! } }), unavailable: false }
       : { emoji: 'party_popper', title: t('feed.offerGone'), sub: '', cta: null, go: null, unavailable: true };
   } else if (post.slot_link_id) {
     banner = post.link && !expired && !post.link.deleted

@@ -131,7 +131,7 @@ export default function MyServicesScreen() {
   };
 
   const offerRow = (o: Offer, faded?: boolean) =>
-    row(o.id, 'pricetag-outline', o.id, o.service_title, validityText(o.validity, i18n.language, t), faded ? t('delete.deletedOn', { date: dateOf(o.deleted_at ?? null) }) : (loaded.counts.offers[o.id] ?? 0) > 0 ? t('myServices.statBookings', { count: loaded.counts.offers[o.id] }) : o.active ? null : t('offers.paused'), `${o.discount_pct ? `−${o.discount_pct}% · ` : ''}${money(finalPriceCents(o))}`, () => setMenu({ tab: 'offers', id: o.id }), faded);
+    row(o.id, 'pricetag-outline', o.id, o.service_title, validityText(o.validity, i18n.language, t), faded ? t('delete.deletedOn', { date: dateOf(o.deleted_at ?? null) }) : (loaded.counts.offers[o.id] ?? 0) > 0 ? t('myServices.statBookings', { count: loaded.counts.offers[o.id] }) : o.active ? null : t('offers.paused'), `${o.discount_pct ? `−${o.discount_pct}% · ` : ''}${o.timed ? t('explore.perHour', { price: money(finalPriceCents(o)) }) : money(finalPriceCents(o))}`, () => setMenu({ tab: 'offers', id: o.id }), faded);
 
   const linkRow = (l: SlotLink, faded?: boolean) => {
     const when = l.starts_at

@@ -16,7 +16,7 @@ import { ReviewReply } from '@/components/ReviewReply';
 import { useAuth } from '@/lib/auth';
 import { followInfo, loadPosts, setFollow, type Post } from '@/lib/feed';
 import { cleanTitle, formatEuro, listSellerServices, type SlotService } from '@/lib/booking';
-import { finalPriceCents, listSellerOffers, validityText, type Offer } from '@/lib/offers';
+import { listSellerOffers, offerPriceText, validityText, type Offer } from '@/lib/offers';
 import { loadReviews, type Review, type ReviewSummary } from '@/lib/reviews';
 import { shareText } from '@/lib/slot-links';
 import { isReservedHandle, profileUrl } from '@/lib/handles';
@@ -287,7 +287,7 @@ export default function PublicProfileScreen() {
           <>
             {topOffer ? (
               <Pressable accessibilityRole="button" onPress={() => setTab('offers')} style={[styles.offerBanner, { backgroundColor: theme.accent }]}>
-                <Text numberOfLines={1} style={[styles.offerTitle, { color: theme.onAccent }]}>{t('publicProfile.offerBanner', { title: topOffer.service_title, price: formatEuro(finalPriceCents(topOffer), i18n.language) })}</Text>
+                <Text numberOfLines={1} style={[styles.offerTitle, { color: theme.onAccent }]}>{t('publicProfile.offerBanner', { title: topOffer.service_title, price: offerPriceText(topOffer, i18n.language, t) })}</Text>
                 <Ionicons name="chevron-forward" size={18} color={theme.onAccent} />
               </Pressable>
             ) : null}
@@ -346,7 +346,7 @@ export default function PublicProfileScreen() {
             {offers.length === 0 ? <Body muted>{t('publicProfile.noOffers')}</Body> : null}
             <View style={styles.grid}>
               {offers.map((o) => (
-                <ServiceCard key={o.id} id={o.service_id} title={cleanTitle(o.service_title)} price={formatEuro(finalPriceCents(o), i18n.language)} meta={validityText(o.validity, i18n.language, t)} cover={covers[o.service_id]} emoji={profileEmoji} badge={o.discount_pct ? `−${o.discount_pct}%` : null} liveLabel={t('explore.nowShort')} onPress={gated('book', () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }))} />
+                <ServiceCard key={o.id} id={o.service_id} title={cleanTitle(o.service_title)} price={offerPriceText(o, i18n.language, t)} meta={validityText(o.validity, i18n.language, t)} cover={covers[o.service_id]} emoji={profileEmoji} badge={o.discount_pct ? `−${o.discount_pct}%` : null} liveLabel={t('explore.nowShort')} onPress={gated('book', () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }))} />
               ))}
             </View>
           </>

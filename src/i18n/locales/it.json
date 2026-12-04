@@ -499,7 +499,12 @@
     "pastTitle": "Offerte passate",
     "pastHelp": "Offerte eliminate: le prenotazioni già fatte restano valide.",
     "publishCta": "Pubblica l'offerta",
-    "messagePlaceholder": "Solo per i primi 5 di novembre"
+    "messagePlaceholder": "Solo per i primi 5 di novembre",
+    "hourlyRate": "Tariffa oraria",
+    "hourlyHint": "Tariffa piena all’ora: lo sconto si applica sopra. Minimo 1 €.",
+    "perHour": "/ora",
+    "whoPays": "Chi prenota paga",
+    "timedNote": "La durata la sceglie chi prenota, come nel servizio."
   },
   "availability": {
     "title": "Disponibilità",

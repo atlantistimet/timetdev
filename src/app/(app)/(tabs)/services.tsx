@@ -21,7 +21,7 @@ import {
   type ServiceRating,
 } from '@/lib/explore';
 import { type MediaItem } from '@/lib/media';
-import { finalPriceCents, listPublicOffers, type Offer } from '@/lib/offers';
+import { finalPriceCents, listPublicOffers, offerDurationText, offerPriceText, type Offer } from '@/lib/offers';
 import { loadBlockedIds } from '@/lib/safety';
 import { listCovers } from '@/lib/service-media';
 import { type Place } from '@/lib/my-services';
@@ -160,10 +160,10 @@ export default function ServicesScreen() {
       sellerId: o.seller_id,
       serviceId: o.service_id,
       title: cleanTitle(o.service_title),
-      meta: `${t('explore.minutes', { n: o.duration_min })}`,
-      price: formatEuro(finalPriceCents(o), i18n.language),
+      meta: offerDurationText(o, t),
+      price: offerPriceText(o, i18n.language, t),
       badge: o.discount_pct ? `−${o.discount_pct}%` : null,
-      durationLabel: t('explore.minutes', { n: o.duration_min }),
+      durationLabel: offerDurationText(o, t),
       onPress: () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }),
     })),
     ...filtered.services.map((s) => ({

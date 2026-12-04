@@ -1,4 +1,5 @@
 import { type Tier } from '@/lib/cancel-policy';
+import { formatEuro } from '@/lib/booking';
 import { supabase } from '@/lib/supabase';
 import { discountedCents, type Validity } from '@/lib/validity';
 
@@ -15,17 +16,33 @@ export type Offer = {
   deleted_at?: string | null;
   cancel_tiers: Tier[] | null;
   service_title: string;
+  /** Servizio a tempo: price_cents è la tariffa oraria e la durata la sceglie chi prenota (duration_min = minimo del servizio). */
+  timed: boolean;
+  /** Durata massima del servizio a tempo (null per gli altri). */
+  max_duration_min: number | null;
 };
 
-const COLUMNS = 'id, service_id, seller_id, price_cents, duration_min, discount_pct, validity, message, active, cancel_tiers, deleted_at, services(title)';
+const COLUMNS = 'id, service_id, seller_id, price_cents, duration_min, discount_pct, validity, message, active, cancel_tiers, deleted_at, services(title, pricing, max_duration_min)';
 
-type Row = Omit<Offer, 'service_title'> & { services: { title: string } | { title: string }[] | null };
+type ServiceBits = { title: string; pricing?: string | null; max_duration_min?: number | null };
+type Row = Omit<Offer, 'service_title' | 'timed' | 'max_duration_min'> & { services: ServiceBits | ServiceBits[] | null };
 
 const toOffer = (row: Row): Offer => {
   const { services, ...rest } = row;
   const service = Array.isArray(services) ? services[0] : services;
-  return { ...rest, service_title: service?.title ?? '' };
+  return { ...rest, service_title: service?.title ?? '', timed: service?.pricing === 'timed', max_duration_min: service?.pricing === 'timed' ? (service.max_duration_min ?? null) : null };
 };
+
+/** Prezzo dell'offerta come testo: «56 €» o, per i servizi a tempo, «56 €/h» (tariffa oraria scontata). */
+export function offerPriceText(offer: Pick<Offer, 'price_cents' | 'discount_pct' | 'timed'>, lang: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  const price = formatEuro(finalPriceCents(offer), lang);
+  return offer.timed ? t('explore.perHour', { price }) : price;
+}
+
+/** Durata dell'offerta come testo: «60 min» o, per i servizi a tempo, l'intervallo «60–120 min». */
+export function offerDurationText(offer: Pick<Offer, 'duration_min' | 'timed' | 'max_duration_min'>, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  return offer.timed ? t('explore.timedRange', { min: offer.duration_min, max: offer.max_duration_min ?? offer.duration_min }) : t('explore.minutes', { n: offer.duration_min });
+}
 
 export const finalPriceCents = (offer: Pick<Offer, 'price_cents' | 'discount_pct'>) => discountedCents(offer.price_cents, offer.discount_pct);
 
@@ -44,7 +61,7 @@ export async function loadOffer(id: string): Promise<Offer | null> {
 export async function listPublicOffers(userId: string): Promise<{ offers: Offer[]; errorKey: string | null }> {
   const { data, error } = await supabase
     .from('offers')
-    .select(`${COLUMNS.replace('services(title)', 'services!inner(title, active)')}`)
+    .select(`${COLUMNS.replace('services(title, pricing, max_duration_min)', 'services!inner(title, pricing, max_duration_min, active)')}`)
     .eq('active', true)
     .eq('services.active', true)
     .neq('seller_id', userId)
@@ -58,7 +75,7 @@ export async function listPublicOffers(userId: string): Promise<{ offers: Offer[
 export async function listSellerOffers(sellerId: string): Promise<Offer[]> {
   const { data } = await supabase
     .from('offers')
-    .select(`${COLUMNS.replace('services(title)', 'services!inner(title, active)')}`)
+    .select(`${COLUMNS.replace('services(title, pricing, max_duration_min)', 'services!inner(title, pricing, max_duration_min, active)')}`)
     .eq('seller_id', sellerId)
     .eq('active', true)
     .eq('services.active', true)

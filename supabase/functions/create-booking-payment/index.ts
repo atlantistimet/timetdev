@@ -75,7 +75,8 @@ Deno.serve(async (req) => {
   let durationMin = service.duration_min!;
   // Più blocchi di fila (pricing 'slot') o durata scelta (pricing 'timed'): prezzo e durata li calcola sempre il server.
   const extended = service.pricing === 'timed' || (body.slots ?? 1) > 1;
-  if (extended && (link || body.offer_id || instant)) return json({ error: 'bad_request' }, 400);
+  // un'offerta vale anche su un servizio a tempo (lo sconto va sulla tariffa oraria), non su più blocchi di fila
+  if (extended && (link || instant || (body.offer_id && service.pricing !== 'timed'))) return json({ error: 'bad_request' }, 400);
   if (service.pricing === 'timed') {
     const d = body.duration_min;
     if (!Number.isInteger(d) || d! < service.duration_min! || d! > (service.max_duration_min ?? 0)) return json({ error: 'bad_request' }, 400);
@@ -97,10 +98,15 @@ Deno.serve(async (req) => {
     if (!offer || !offer.active || offer.service_id !== service.id || offer.seller_id !== service.seller_id) {
       return json({ error: 'offer_not_found' }, 404);
     }
-    const offerEnd = new Date(startsAt.getTime() + offer.duration_min * 60_000);
+    if (service.pricing === 'timed') {
+      // offerta a tempo: price_cents è la tariffa oraria, la durata resta quella scelta (già controllata sopra)
+      priceCents = Math.round((discountedCents(offer.price_cents, offer.discount_pct) * durationMin) / 60);
+    } else {
+      priceCents = discountedCents(offer.price_cents, offer.discount_pct);
+      durationMin = offer.duration_min;
+    }
+    const offerEnd = new Date(startsAt.getTime() + durationMin * 60_000);
     if (!offerApplies(offer.validity as Validity, startsAt, offerEnd)) return json({ error: 'offer_not_valid' }, 409);
-    priceCents = discountedCents(offer.price_cents, offer.discount_pct);
-    durationMin = offer.duration_min;
     offerTiers = offer.cancel_tiers;
   }
 
