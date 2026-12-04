@@ -1503,7 +1503,8 @@
   },
   "terms": {
     "updateTitle": "We’ve updated our terms",
-    "updateBody": "To keep using Timeet, read and accept version {{v}} (effective {{date}}).",
+    "versionTag": "Version {{v}} · from {{date}}",
+    "updateLead": "To keep using Timeet, read and accept these three documents.",
     "read_terms": "Read the Terms of service",
     "read_community": "Read the Community rules",
     "read_privacy": "Read the Privacy policy",

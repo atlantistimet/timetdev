@@ -21,7 +21,8 @@ export const COMPANY = {
 
 export type LegalKey = 'terms' | 'privacy' | 'community' | 'seller' | 'info';
 export type LegalSection = { title: L; body: L };
-export type LegalDoc = { key: LegalKey; title: L; summary: L; sections: LegalSection[] };
+/** short: una riga per l'elenco della schermata dei termini aggiornati (facoltativa, altrimenti summary). */
+export type LegalDoc = { key: LegalKey; title: L; summary: L; short?: L; sections: LegalSection[] };
 
 const c = COMPANY;
 
@@ -32,6 +33,10 @@ export const legalDocs: LegalDoc[] = [
     summary: {
       it: 'Timeet è un marketplace per prenotare il tempo delle persone. Serve avere almeno 18 anni. Chi vende è responsabile del proprio servizio, Timeet gestisce piattaforma, pagamenti e assistenza.',
       en: 'Timeet is a marketplace for booking people’s time. You must be at least 18. Sellers are responsible for their own service; Timeet runs the platform, payments and support.',
+    },
+    short: {
+      it: 'Serve avere almeno 18 anni. Chi vende è responsabile del servizio, Timeet gestisce pagamenti e assistenza.',
+      en: 'You must be at least 18. Sellers are responsible for their service; Timeet handles payments and support.',
     },
     sections: [
       {
@@ -92,6 +97,10 @@ export const legalDocs: LegalDoc[] = [
       it: 'Usiamo i tuoi dati per far funzionare Timeet: account, prenotazioni, pagamenti, chat e chiamate. Non vendiamo i tuoi dati. Puoi scaricarli o cancellarli quando vuoi.',
       en: 'We use your data to run Timeet: account, bookings, payments, chat and calls. We do not sell your data. You can download or delete it at any time.',
     },
+    short: {
+      it: 'Non vendiamo i tuoi dati. Puoi scaricarli o cancellarli quando vuoi.',
+      en: 'We do not sell your data. You can download or delete it at any time.',
+    },
     sections: [
       {
         title: { it: '1. Titolare del trattamento', en: '1. Data controller' },
@@ -150,6 +159,10 @@ export const legalDocs: LegalDoc[] = [
     summary: {
       it: 'Rispetto, onestà e sicurezza. Timeet è per vendere e comprare tempo: niente servizi sessuali, niente molestie, niente raggiri. Se qualcosa non va, segnalalo.',
       en: 'Respect, honesty and safety. Timeet is for buying and selling time: no sexual services, no harassment, no scams. If something is wrong, report it.',
+    },
+    short: {
+      it: 'Rispetto, onestà e sicurezza. Niente servizi sessuali, molestie o raggiri.',
+      en: 'Respect, honesty and safety. No sexual services, harassment or scams.',
     },
     sections: [
       {
