@@ -249,11 +249,11 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
             )}
             <Text style={[styles.section, { color: theme.muted }]}>{isEntity(form.subject) ? t('fiscal.seatTitle') : t('fiscal.residenceTitle')}</Text>
             <View style={[styles.card, styles.fields, { backgroundColor: theme.surface }]}>
-              <Field theme={theme} label={t('fiscal.f.line1')} value={form.line1} onChangeText={(v) => set({ line1: v })} error={err('line1')} autoComplete="street-address" />
-              <Field theme={theme} label={t('fiscal.f.city')} value={form.city} onChangeText={(v) => set({ city: v })} error={err('city')} />
+              <Field theme={theme} label={t('fiscal.f.line1')} value={form.line1} onChangeText={(v) => set({ line1: v })} error={err('line1')} autoComplete="address-line1" textContentType="streetAddressLine1" />
+              <Field theme={theme} label={t('fiscal.f.city')} value={form.city} onChangeText={(v) => set({ city: v })} error={err('city')} autoComplete="postal-address-locality" textContentType="addressCity" />
               <View style={styles.two}>
-                <Field half theme={theme} label={t('fiscal.f.postalCode')} value={form.postalCode} onChangeText={(v) => set({ postalCode: v })} error={err('postalCode')} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" />
-                <Field half theme={theme} label={t('fiscal.f.province')} value={form.province} onChangeText={(v) => set({ province: v })} error={err('province')} autoCapitalize="characters" maxLength={2} />
+                <Field half theme={theme} label={t('fiscal.f.postalCode')} value={form.postalCode} onChangeText={(v) => set({ postalCode: v })} error={err('postalCode')} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" textContentType="postalCode" />
+                <Field half theme={theme} label={t('fiscal.f.province')} value={form.province} onChangeText={(v) => set({ province: v })} error={err('province')} autoCapitalize="characters" maxLength={2} autoComplete="postal-address-region" textContentType="addressState" />
               </View>
               <Field theme={theme} label={t('fiscal.f.phone')} value={form.phone} onChangeText={(v) => set({ phone: v })} error={err('phone')} keyboardType="phone-pad" autoComplete="tel" placeholder="+39" last />
             </View>
@@ -348,7 +348,7 @@ function Chip({ theme, on, label, onPress }: { theme: Theme; on: boolean; label:
   );
 }
 
-type FieldProps = { theme: Theme; label: string; value: string; onChangeText: (v: string) => void; error?: string | null; last?: boolean; half?: boolean; keyboardType?: KeyboardTypeOptions } & Pick<TextInputProps, 'autoCapitalize' | 'autoComplete' | 'maxLength' | 'placeholder'>;
+type FieldProps = { theme: Theme; label: string; value: string; onChangeText: (v: string) => void; error?: string | null; last?: boolean; half?: boolean; keyboardType?: KeyboardTypeOptions } & Pick<TextInputProps, 'autoCapitalize' | 'autoComplete' | 'textContentType' | 'maxLength' | 'placeholder'>;
 
 function Field({ theme, label, value, onChangeText, error, last, half, ...rest }: FieldProps) {
   return (
@@ -371,6 +371,24 @@ function toIso(text: string): string {
   return `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
 
+/**
+ * Data scritta solo con le cifre: le barre si mettono da sole (GG/MM/AAAA). Cancellando subito dopo una barra
+ * si toglie anche la cifra prima, così il campo non resta bloccato. Una data incollata con altri separatori va bene.
+ */
+function maskDate(next: string, prev: string): string {
+  const pasted = next.trim().match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{4})$/);
+  if (pasted) return `${pasted[1].padStart(2, '0')}/${pasted[2].padStart(2, '0')}/${pasted[3]}`;
+  let digits = next.replace(/\D/g, '');
+  if (next.length < prev.length && prev.endsWith('/') && digits === prev.replace(/\D/g, '')) digits = digits.slice(0, -1);
+  digits = digits.slice(0, 8);
+  if (digits.length <= 2) return digits.length === 2 && next.length > prev.length ? `${digits}/` : digits;
+  if (digits.length <= 4) {
+    const out = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    return digits.length === 4 && next.length > prev.length ? `${out}/` : out;
+  }
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 function DateInput({ theme, label, iso, onChange, error }: { theme: Theme; label: string; iso: string; onChange: (iso: string) => void; error?: string | null }) {
   const [text, setText] = useState(() => toDisplay(iso));
   return (
@@ -379,12 +397,15 @@ function DateInput({ theme, label, iso, onChange, error }: { theme: Theme; label
       label={label}
       value={text}
       onChangeText={(v) => {
-        setText(v);
-        onChange(toIso(v));
+        const masked = maskDate(v, text);
+        setText(masked);
+        onChange(toIso(masked));
       }}
       error={error}
       placeholder="GG/MM/AAAA"
-      keyboardType="numbers-and-punctuation"
+      keyboardType="number-pad"
+      autoComplete="birthdate-full"
+      textContentType="birthdate"
       maxLength={10}
     />
   );
