@@ -1795,5 +1795,20 @@
       "sdiCode": "Codice di 6 o 7 caratteri",
       "pec": "Indirizzo PEC non valido"
     }
+  },
+  "sellStart": {
+    "eyebrow": "Inizia a vendere",
+    "title": "Cosa offri e a chi?",
+    "sub": "Due o tre frasi: cosa fai, per chi, come lavori.",
+    "placeholder": "Insegno chitarra acustica a principianti e adulti che vogliono ripartire. Lezioni da un'ora, dal vivo a Milano o in videochiamata.",
+    "usesTitle": "Con questa frase",
+    "useBio": "ti proponiamo una bio",
+    "useServices": "suggeriamo i primi servizi",
+    "useStripe": "la passiamo a Stripe come descrizione della tua attività",
+    "soon": "Presto",
+    "next": "Poi: dati fiscali e Stripe",
+    "cta": "Inizia",
+    "errShort": "Scrivi almeno 20 caratteri: cosa fai e per chi.",
+    "errLong": "Massimo 500 caratteri."
   }
 }

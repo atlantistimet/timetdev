@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
   // Vendere richiede la maggiore età dichiarata (controllo lato server).
   const { data: profile } = await admin
     .from('profiles')
-    .select('adult_confirmed_at, full_name, preferred_lang, handle')
+    .select('adult_confirmed_at, full_name, preferred_lang, handle, seller_offer')
     .eq('id', user.id)
     .maybeSingle();
   if (!profile?.adult_confirmed_at) return json({ error: 'adult_required' }, 403);
@@ -186,14 +186,19 @@ Deno.serve(async (req) => {
       );
       if (insertError) throw insertError;
 
-      // Sito dell'attività: il profilo pubblico Timeet. Accounts v2 non ha un campo per crearlo, quindi si scrive con
-      // l'API v1 subito dopo, prima del link (dopo il link Stripe non lascia più scrivere). Se Stripe rifiuta, lo chiede lui.
-      if (site) {
+      // Sito dell'attività (il profilo pubblico Timeet) e descrizione («Cosa offri e a chi?», migrazione 0046).
+      // Accounts v2 non ha questi campi alla creazione, quindi si scrivono con l'API v1 subito dopo, prima del link
+      // (dopo il link Stripe non lascia più scrivere). Se Stripe rifiuta, li chiede lui al venditore.
+      const businessProfile = {
+        ...(site ? { url: site } : {}),
+        ...(profile.seller_offer ? { product_description: profile.seller_offer } : {}),
+      };
+      if (Object.keys(businessProfile).length) {
         try {
-          await stripeRequest('POST', `/v1/accounts/${accountId}`, { business_profile: { url: site } }, V);
+          await stripeRequest('POST', `/v1/accounts/${accountId}`, { business_profile: businessProfile }, V);
         } catch (error) {
           if (!(error instanceof StripeError)) throw error;
-          console.error('Sito non accettato da Stripe, lo chiederà al venditore', JSON.stringify(error.body));
+          console.error('Sito o descrizione non accettati da Stripe, li chiederà al venditore', JSON.stringify(error.body));
         }
       }
     }

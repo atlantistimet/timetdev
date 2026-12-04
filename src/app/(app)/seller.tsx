@@ -33,6 +33,7 @@ export default function SellerScreen() {
   const userId = session?.user.id ?? null;
   const [account, setAccount] = useState<{ account: SellerAccount | null; errorKey: string | null } | null>(null);
   const [fiscalOk, setFiscalOk] = useState(false);
+  const [hasOffer, setHasOffer] = useState(false);
   const [bookings, setBookings] = useState<MyBooking[]>([]);
   const [rating, setRating] = useState<{ avg: number | null; count: number }>({ avg: null, count: 0 });
   const [until, setUntil] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export default function SellerScreen() {
       loadSellerAccount(userId ?? ''),
       listMyBookings(),
       loadSellerStats([userId ?? '']),
-      supabase.from('profiles').select('available_until').eq('id', userId ?? '').maybeSingle(),
+      supabase.from('profiles').select('available_until, seller_offer').eq('id', userId ?? '').maybeSingle(),
       isFiscalComplete(userId ?? ''),
     ]);
     return { acc, list, stats, prof, fiscal };
@@ -59,6 +60,7 @@ export default function SellerScreen() {
       if (!userId) return;
       setAccount(r.acc);
       setFiscalOk(r.fiscal);
+      setHasOffer(!!(r.prof.data as { seller_offer: string | null } | null)?.seller_offer);
       setBookings(r.list.bookings.filter((b) => b.seller_id === userId));
       setRating({ avg: r.stats[userId]?.rating_avg ?? null, count: r.stats[userId]?.reviews_count ?? 0 });
       setUntil((r.prof.data as { available_until: string | null } | null)?.available_until ?? null);
@@ -87,10 +89,11 @@ export default function SellerScreen() {
   const start = useCallback(async () => {
     setStarting(true);
     setStartErrorKey(null);
-    // prima i dati fiscali (anche con un account Stripe creato in passato e mai completato), poi Stripe con i dati già compilati
+    // prima «Cosa offri e a chi?» e i dati fiscali (anche con un account Stripe creato in passato e mai completato),
+    // poi Stripe con i dati già compilati
     if (!fiscalOk) {
       setStarting(false);
-      router.push('/fiscal-profile');
+      router.push(hasOffer ? '/fiscal-profile' : '/sell-start');
       return;
     }
     const { url, errorKey } = await requestOnboardingUrl();
@@ -98,7 +101,7 @@ export default function SellerScreen() {
     else if (errorKey === 'fiscal.required') router.push('/fiscal-profile');
     else setStartErrorKey(errorKey);
     setStarting(false);
-  }, [fiscalOk]);
+  }, [fiscalOk, hasOffer]);
 
   const summary = useMemo(() => {
     const d = new Date(nowMs);

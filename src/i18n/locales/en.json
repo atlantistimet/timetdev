@@ -1795,5 +1795,20 @@
       "sdiCode": "6 or 7 characters",
       "pec": "Invalid PEC address"
     }
+  },
+  "sellStart": {
+    "eyebrow": "Start selling",
+    "title": "What do you offer, and to whom?",
+    "sub": "Two or three sentences: what you do, for whom, how you work.",
+    "placeholder": "I teach acoustic guitar to beginners and adults who want to start again. One-hour lessons, in person in Milan or by video call.",
+    "usesTitle": "With this sentence",
+    "useBio": "we suggest a bio",
+    "useServices": "we suggest your first services",
+    "useStripe": "we pass it to Stripe as your business description",
+    "soon": "Soon",
+    "next": "Next: tax details and Stripe",
+    "cta": "Start",
+    "errShort": "Write at least 20 characters: what you do and for whom.",
+    "errLong": "500 characters at most."
   }
 }
