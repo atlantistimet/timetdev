@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Timeet</title>
+<!-- Ritorno da Stripe per l'app (vedi stripe-connect-onboarding): riapre Timeet con il link timeet:// -->
+<style>
+  html, body { margin: 0; height: 100%; background: #F2F2EF; color: #151515; font-family: -apple-system, system-ui, sans-serif; }
+  main { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 20px; max-width: 440px; margin: 0 auto; }
+  h1 { font-size: 32px; line-height: 1.05; letter-spacing: -1.2px; margin: 0; font-weight: 650; }
+  p { font-size: 16px; line-height: 1.4; color: #6A6A65; margin: 0 0 12px; }
+  a { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 999px; background: #E7FF67; color: #151515; text-decoration: none; font-size: 17px; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="t">Torna su Timeet</h1>
+  <p id="s">Stiamo riaprendo l'app. Se non si apre, tocca il pulsante.</p>
+  <a id="b" href="timeet://onboarding-return">Apri Timeet</a>
+</main>
+<script>
+  (function () {
+    var to = new URLSearchParams(location.search).get('to');
+    var path = to === 'refresh' ? 'onboarding-refresh' : 'onboarding-return';
+    var target = 'timeet://' + path;
+    if (!/^it\b/i.test(navigator.language || '')) {
+      document.documentElement.lang = 'en';
+      document.getElementById('t').textContent = 'Back to Timeet';
+      document.getElementById('s').textContent = "We're reopening the app. If it doesn't open, tap the button.";
+      document.getElementById('b').textContent = 'Open Timeet';
+    }
+    document.getElementById('b').setAttribute('href', target);
+    location.replace(target);
+  })();
+</script>
+</body>
+</html>

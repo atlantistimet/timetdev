@@ -29,7 +29,9 @@ export async function loadSellerAccount(userId: string): Promise<{ account: Sell
 }
 
 async function callFunction<T>(action: 'onboard' | 'refresh'): Promise<{ data: T | null; errorKey: string | null }> {
-  const { data, error } = await supabase.functions.invoke<T>(FUNCTION_NAME, { body: { action } });
+  // client: dall'app Stripe rientra passando da una pagina di timeet.world che riapre l'app; dal web torna alla pagina web
+  const client = Platform.OS === 'web' ? 'web' : 'app';
+  const { data, error } = await supabase.functions.invoke<T>(FUNCTION_NAME, { body: { action, client } });
   if (!error) return { data, errorKey: null };
   if (error instanceof FunctionsHttpError) {
     const body = (await error.context.json().catch(() => null)) as { error?: string } | null;

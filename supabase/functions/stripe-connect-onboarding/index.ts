@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return json({ error: 'unauthorized' }, 401);
   const user = userData.user;
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; client?: string };
   const action = body.action ?? 'onboard';
   if (action !== 'onboard' && action !== 'refresh') return json({ error: 'bad_action' }, 400);
 
@@ -205,8 +205,17 @@ Deno.serve(async (req) => {
     // Account già aperti con un link di Stripe: i dati personali non si possono più scrivere (regola di Stripe,
     // provata il 3 dicembre 2026), quindi il venditore li compila su Stripe.
 
-    const returnUrl = Deno.env.get('ONBOARDING_RETURN_URL') ?? 'http://localhost:8081/onboarding-return';
-    const refreshUrl = Deno.env.get('ONBOARDING_REFRESH_URL') ?? 'http://localhost:8081/onboarding-refresh';
+    // Ritorno da Stripe. Dall'app (iPhone, Android): una pagina fissa di timeet.world (`public/stripe-return.html`) che
+    // riapre l'app con il link timeet://; Stripe vuole indirizzi web, e localhost sul telefono non esiste.
+    // Dal web: la pagina dell'app web (ONBOARDING_*_URL solo per lo sviluppo, per esempio localhost:8081).
+    const publicBase = Deno.env.get('PUBLIC_PROFILE_BASE_URL') ?? 'https://timeet.world';
+    const fromApp = body.client === 'app';
+    const returnUrl = fromApp
+      ? `${publicBase}/stripe-return.html?to=return`
+      : (Deno.env.get('ONBOARDING_RETURN_URL') ?? `${publicBase}/onboarding-return`);
+    const refreshUrl = fromApp
+      ? `${publicBase}/stripe-return.html?to=refresh`
+      : (Deno.env.get('ONBOARDING_REFRESH_URL') ?? `${publicBase}/onboarding-refresh`);
     const link = await stripeV2<V2AccountLink>('POST', '/v2/core/account_links', {
       account: accountId,
       use_case: {
