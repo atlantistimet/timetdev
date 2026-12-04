@@ -78,7 +78,7 @@ export default function ServiceEditScreen() {
     if (!userId) return;
     let alive = true;
     (async () => {
-      const [list, service, gen, vat] = await Promise.all([listPolicies(userId), id ? loadMyService(id) : Promise.resolve(null), loadSchedule(userId, 'general', null), loadVatRate(userId)]);
+      const [list, service, gen, vat] = await Promise.all([listPolicies(userId), id ? loadMyService(id) : Promise.resolve(null), loadSchedule(userId, 'general', null), loadVatRate()]);
       if (!alive) return;
       setVatRate(vat);
       setGeneral(gen);

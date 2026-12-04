@@ -14,6 +14,7 @@ import i18n, { supportedLanguages } from '@/i18n';
 import { forgetPushDevice } from '@/lib/push';
 import { authErrorKey } from '@/lib/auth-errors';
 import { supabase } from '@/lib/supabase';
+import { loadMyPrivate } from '@/lib/my-private';
 import { LEGAL_VERSION } from '@/content/legal';
 import { acceptLegal, lastAcceptedVersion, setConsent } from '@/lib/consents';
 
@@ -25,7 +26,8 @@ export type Profile = {
   is_seller: boolean;
 };
 
-const PROFILE_COLUMNS = 'id, full_name, preferred_lang, adult_confirmed_at, is_seller';
+// lingua e conferma dei 18 anni sono colonne private: arrivano da my_profile_private() (migrazioni 0048-0049)
+const PROFILE_COLUMNS = 'id, full_name, is_seller';
 
 type SignUpInput = { fullName: string; email: string; password: string; marketing?: boolean };
 type SignUpResult = { errorKey: string | null; needsEmailConfirmation: boolean };
@@ -96,17 +98,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!sessionLoaded || !userId) return;
     let active = true;
     (async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select(PROFILE_COLUMNS)
-        .eq('id', userId)
-        .maybeSingle();
+      const [{ data, error }, mine] = await Promise.all([
+        supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
+        loadMyPrivate(),
+      ]);
       if (!active) return;
-      if (error || !data) {
+      if (error || !data || mine.error || !mine.data) {
         setLoaded({ userId, profile: null, error: true });
         return;
       }
-      let next = data as Profile;
+      const base = data as Pick<Profile, 'id' | 'full_name' | 'is_seller'>;
+      let next: Profile = { ...base, preferred_lang: mine.data.preferred_lang ?? 'it', adult_confirmed_at: mine.data.adult_confirmed_at };
       // Chi ha spuntato il 18+ alla registrazione non deve ripeterlo al primo accesso
       // (succede quando la conferma email è attiva e la sessione nasce dopo).
       if (!next.adult_confirmed_at && adultDeclaredAtSignUp) {

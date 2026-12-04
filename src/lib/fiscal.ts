@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { loadMyPrivate } from '@/lib/my-private';
 
 // Profilo fiscale del venditore (migrazione 0041). Le scelte stanno su `profiles`, i dati personali su `seller_tax_info`
 // (letti e scritti solo dal venditore). Il database rifiuta le combinazioni sbagliate: qui le stesse regole servono
@@ -184,12 +185,10 @@ type ProfileRow = {
 const s = (v: string | null | undefined) => v ?? '';
 
 export async function loadFiscal(userId: string): Promise<{ form: FiscalForm | null; errorKey: string | null }> {
-  const [p, t] = await Promise.all([
-    supabase.from('profiles').select('seller_subject, tax_regime, vat_rate, vat_nature, sanitary_to_individuals, entity_kind').eq('id', userId).maybeSingle<ProfileRow>(),
-    supabase.from('seller_tax_info').select('*').eq('seller_id', userId).maybeSingle(),
-  ]);
+  // le scelte fiscali sono colonne private del profilo: si leggono con my_profile_private() (solo le proprie)
+  const [p, t] = await Promise.all([loadMyPrivate(), supabase.from('seller_tax_info').select('*').eq('seller_id', userId).maybeSingle()]);
   if (p.error || t.error) return { form: null, errorKey: 'errors.generic' };
-  const pr = p.data;
+  const pr = p.data as ProfileRow | null;
   const ti = (t.data ?? {}) as Record<string, string | null>;
   return {
     form: {
@@ -211,10 +210,11 @@ export async function loadFiscal(userId: string): Promise<{ form: FiscalForm | n
   };
 }
 
-/** Aliquota IVA del venditore per il riquadro prezzo (0 senza profilo o senza IVA). */
-export async function loadVatRate(userId: string): Promise<number> {
-  const { data } = await supabase.from('profiles').select('tax_regime, vat_rate').eq('id', userId).maybeSingle<{ tax_regime: TaxRegime | null; vat_rate: number | string | null }>();
-  return vatRateForPricing({ regime: data?.tax_regime ?? null, vatRate: data?.vat_rate === null || data?.vat_rate === undefined ? null : Number(data.vat_rate) });
+/** Aliquota IVA di chi è entrato (il venditore), per il riquadro prezzo (0 senza profilo o senza IVA). */
+export async function loadVatRate(): Promise<number> {
+  const { data } = await loadMyPrivate();
+  const regime = (data?.tax_regime ?? null) as TaxRegime | null;
+  return vatRateForPricing({ regime, vatRate: data?.vat_rate === null || data?.vat_rate === undefined ? null : Number(data.vat_rate) });
 }
 
 export async function isFiscalComplete(userId: string): Promise<boolean> {

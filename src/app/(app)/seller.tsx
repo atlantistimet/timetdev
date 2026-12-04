@@ -13,6 +13,7 @@ import { loadSellerStats, setAvailableNow } from '@/lib/explore';
 import { isFiscalComplete } from '@/lib/fiscal';
 import { loadSellerAccount, openStripeOnboarding, requestOnboardingUrl, sellerState, type SellerAccount } from '@/lib/seller';
 import { supabase } from '@/lib/supabase';
+import { loadMyPrivate } from '@/lib/my-private';
 import { fonts, useTheme } from '@/theme';
 
 const MENU: { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: string; href: string }[] = [
@@ -44,14 +45,15 @@ export default function SellerScreen() {
   const [startErrorKey, setStartErrorKey] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
-    const [acc, list, stats, prof, fiscal] = await Promise.all([
+    const [acc, list, stats, prof, mine, fiscal] = await Promise.all([
       loadSellerAccount(userId ?? ''),
       listMyBookings(),
       loadSellerStats([userId ?? '']),
-      supabase.from('profiles').select('available_until, seller_offer').eq('id', userId ?? '').maybeSingle(),
+      supabase.from('profiles').select('available_until').eq('id', userId ?? '').maybeSingle(),
+      loadMyPrivate(),
       isFiscalComplete(userId ?? ''),
     ]);
-    return { acc, list, stats, prof, fiscal };
+    return { acc, list, stats, prof, mine, fiscal };
   }, [userId]);
   type Loaded = Awaited<ReturnType<typeof fetchAll>>;
 
@@ -60,7 +62,7 @@ export default function SellerScreen() {
       if (!userId) return;
       setAccount(r.acc);
       setFiscalOk(r.fiscal);
-      setHasOffer(!!(r.prof.data as { seller_offer: string | null } | null)?.seller_offer);
+      setHasOffer(!!r.mine.data?.seller_offer);
       setBookings(r.list.bookings.filter((b) => b.seller_id === userId));
       setRating({ avg: r.stats[userId]?.rating_avg ?? null, count: r.stats[userId]?.reviews_count ?? 0 });
       setUntil((r.prof.data as { available_until: string | null } | null)?.available_until ?? null);

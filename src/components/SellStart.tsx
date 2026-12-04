@@ -19,7 +19,7 @@ export function SellStart({ userId }: { userId: string | null }) {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
-    void loadSellerOffer(userId).then((r) => {
+    void loadSellerOffer().then((r) => {
       if (!alive) return;
       setOffer(r.offer);
       if (r.errorKey) setErrorKey(r.errorKey);

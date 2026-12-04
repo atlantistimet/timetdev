@@ -26,10 +26,11 @@ Lo stato dei lavori, le decisioni e le specifiche (strategia, fiscale, Team, che
 
 ## Database e segreti
 - **Mai committare segreti** (il repository è pubblico). `.env` è ignorato; la service role key sta solo nelle edge functions.
-- Le migrazioni stanno in `supabase/migrations`, numerate; la prossima libera è la **0048**. Prima di scriverne una, verifica il numero con `ls supabase/migrations`.
+- Le migrazioni stanno in `supabase/migrations`, numerate; la prossima libera è la **0050**. Prima di scriverne una, verifica il numero con `ls supabase/migrations`.
 - **Applicare una migrazione in produzione solo dopo l'OK esplicito di Nicolò**, ogni volta. Per il token Supabase (`sbp_…`): chiedi il permesso ogni volta prima di usarlo, passalo solo come variabile d'ambiente, non stamparlo e non ripeterlo in chat né nei commit. Ricorda a Nicolò di revocarlo a fine lavoro.
 - Applicazione via API di gestione: `POST https://api.supabase.com/v1/projects/eyhloxoknuqezjhbkzst/database/query` con `{"query": "..."}` e `Authorization: Bearer $TOKEN` (aggiungi un `User-Agent`).
 - Stato verificato delle migrazioni: `supabase/checks/migrations_check.sql` (sola lettura, da incollare nel SQL Editor).
+- Da `profiles` chiunque legge solo le colonne pubbliche (0049): una colonna nuova è privata finché non si fa `grant select (colonna) on profiles to anon, authenticated`; le proprie colonne private si leggono con `loadMyPrivate()` (`my_profile_private()`), mai con `select` sulla tabella.
 - Importi sempre in centesimi (integer); date sempre `timestamptz` (UTC). Le scritture di denaro passano solo dal server con service role.
 
 ## Trappole già incontrate

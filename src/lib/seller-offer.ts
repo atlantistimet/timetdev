@@ -1,14 +1,15 @@
 import { supabase } from '@/lib/supabase';
+import { loadMyPrivate } from '@/lib/my-private';
 
 /** Lunghezza ammessa di «Cosa offri e a chi?» (la stessa del vincolo nel database, migrazione 0046). */
 export const OFFER_MIN = 20;
 export const OFFER_MAX = 500;
 
-/** Il testo «Cosa offri e a chi?» del venditore, o stringa vuota. */
-export async function loadSellerOffer(userId: string): Promise<{ offer: string; errorKey: string | null }> {
-  const { data, error } = await supabase.from('profiles').select('seller_offer').eq('id', userId).maybeSingle();
+/** Il proprio testo «Cosa offri e a chi?», o stringa vuota (colonna privata: arriva da my_profile_private()). */
+export async function loadSellerOffer(): Promise<{ offer: string; errorKey: string | null }> {
+  const { data, error } = await loadMyPrivate();
   if (error) return { offer: '', errorKey: 'errors.generic' };
-  return { offer: (data as { seller_offer: string | null } | null)?.seller_offer ?? '', errorKey: null };
+  return { offer: data?.seller_offer ?? '', errorKey: null };
 }
 
 /** Controllo prima di salvare: restituisce la chiave dell'errore o null. */
