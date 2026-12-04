@@ -68,7 +68,9 @@ with c(migrazione, controllo, ok) as (values
   ('0041', 'column profiles.seller_subject', exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='seller_subject')),
   ('0041', 'column seller_tax_info.sdi_code', exists(select 1 from information_schema.columns where table_schema='public' and table_name='seller_tax_info' and column_name='sdi_code')),
   ('0041', 'function seller_fiscal_complete', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='seller_fiscal_complete')),
-  ('0041', 'trigger services_require_fiscal', exists(select 1 from pg_trigger where tgname='services_require_fiscal'))
+  ('0041', 'trigger services_require_fiscal', exists(select 1 from pg_trigger where tgname='services_require_fiscal')),
+  ('0046', 'column profiles.seller_offer',  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='seller_offer')),
+  ('0046', 'trigger seller_offer_touch',    exists(select 1 from pg_trigger where tgname='seller_offer_touch'))
 )
 select migrazione,
        case when bool_and(ok) then 'ok' else 'MANCA' end as stato,
