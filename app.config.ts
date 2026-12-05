@@ -14,13 +14,25 @@ if (raw !== undefined && !(VARIANTS as readonly string[]).includes(raw)) {
 
 const IS_PRODUCTION = raw === 'production';
 const IDENTIFIER = IS_PRODUCTION ? 'world.timeet' : 'world.timeet.dev';
+// Marchio Timeet_logo_main (5 dicembre 2026): l'app vera ha l'icona scura con la T lime, quella di sviluppo
+// l'icona lime con la T scura e la sigla DEV, così sul telefono si distinguono anche quando la sigla non si legge.
+const ICON_SUFFIX = IS_PRODUCTION ? '' : '-dev';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   slug: config.slug ?? 'timeet',
   name: IS_PRODUCTION ? 'Timeet' : 'Timeet Dev',
+  icon: `./assets/icon${ICON_SUFFIX}.png`,
   ios: { ...config.ios, bundleIdentifier: IDENTIFIER },
-  android: { ...config.android, package: IDENTIFIER },
+  android: {
+    ...config.android,
+    package: IDENTIFIER,
+    adaptiveIcon: {
+      backgroundColor: IS_PRODUCTION ? '#151515' : '#E7FF67',
+      foregroundImage: `./assets/android-icon-foreground${ICON_SUFFIX}.png`,
+      monochromeImage: `./assets/android-icon-monochrome${ICON_SUFFIX}.png`,
+    },
+  },
   // lo schema generato da expo-dev-client serve solo allo sviluppo
   plugins: (config.plugins ?? []).map((plugin) => (plugin === 'expo-dev-client' ? ['expo-dev-client', { addGeneratedScheme: !IS_PRODUCTION }] : plugin)),
 });
