@@ -10,7 +10,8 @@ import { ServiceCard } from '@/components/ServiceCard';
 import { Emoji } from '@/components/Emoji';
 import { Body, Button, Chip, ChipRow, ErrorText, LoadingView, Pill, Screen, SectionLabel, Spacer } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { cleanTitle, formatEuro, isTimed, listSlotServices, type SlotService } from '@/lib/booking';
+import { cleanTitle, fitsNow, formatEuro, isTimed, listSlotServices, type SlotService } from '@/lib/booking';
+import { offerApplies } from '@/lib/validity';
 import {
   isAvailableNow,
   loadCategories,
@@ -164,6 +165,9 @@ export default function ServicesScreen() {
       price: offerPriceText(o, i18n.language, t),
       badge: o.discount_pct ? `−${o.discount_pct}%` : null,
       durationLabel: offerDurationText(o, t),
+      kind: 'slot',
+      minutes: o.duration_min,
+      offer: o as Offer | null,
       onPress: () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }),
     })),
     ...filtered.services.map((s) => ({
@@ -178,9 +182,21 @@ export default function ServicesScreen() {
           : formatEuro(s.price_cents, i18n.language),
       badge: null as string | null,
       durationLabel: s.kind === 'package' ? t('book.packageShort', { count: s.sessions ?? 0 }) : isTimed(s) ? t('explore.timedRange', { min: s.duration_min, max: s.max_duration_min ?? s.duration_min }) : t('explore.minutes', { n: s.duration_min }),
+      kind: s.kind as string,
+      minutes: s.duration_min,
+      offer: null as Offer | null,
       onPress: () => router.push({ pathname: '/service/[id]', params: { id: s.id } }),
     })),
   ];
+  // «Prenota subito»: venditore Disponibile ora e tempo almeno per la durata minima (slot e servizi a tempo, non pacchetti)
+  const quickFor = (r: (typeof rows)[number]) => {
+    const seller = result.sellers[r.sellerId];
+    if (r.kind !== 'slot' || !isAvailableNow(seller, now)) return { quick: null, note: null };
+    const ok = fitsNow(seller?.available_until, now, r.minutes) && (!r.offer || offerApplies(r.offer.validity, new Date(now), new Date(now + r.minutes * 60_000)));
+    if (!ok) return { quick: null, note: t('book.notNowNote') };
+    const params = r.offer ? { serviceId: r.serviceId, offerId: r.offer.id, instant: '1' } : { serviceId: r.serviceId, instant: '1' };
+    return { quick: { label: t('book.bookNow'), onPress: () => router.push({ pathname: '/book', params }) }, note: null };
+  };
 
   return (
     <Screen tabs>
@@ -272,6 +288,7 @@ export default function ServicesScreen() {
               liveLabel={t('explore.nowShort')}
               seller={seller ? { id: seller.id, name: seller.full_name, handle: seller.handle, avatar: seller.avatar_path } : null}
               rating={result.ratings[r.serviceId]?.rating_avg}
+              {...quickFor(r)}
               onPress={r.onPress}
             />
           );

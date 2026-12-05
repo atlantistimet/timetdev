@@ -15,7 +15,8 @@ import { type MediaItem } from '@/lib/media';
 import { ReviewReply } from '@/components/ReviewReply';
 import { useAuth } from '@/lib/auth';
 import { followInfo, loadPosts, setFollow, type Post } from '@/lib/feed';
-import { cleanTitle, formatEuro, listSellerServices, type SlotService } from '@/lib/booking';
+import { cleanTitle, fitsNow, formatEuro, listSellerServices, type SlotService } from '@/lib/booking';
+import { offerApplies } from '@/lib/validity';
 import { listSellerOffers, offerPriceText, validityText, type Offer } from '@/lib/offers';
 import { loadReviews, type Review, type ReviewSummary } from '@/lib/reviews';
 import { shareText } from '@/lib/slot-links';
@@ -96,6 +97,15 @@ export default function PublicProfileScreen() {
   const callableNow = !!profile.available_until && new Date(profile.available_until).getTime() > nowMs;
   const rateService = services.find((s) => s.kind === 'per_minute');
   const bookable = services.filter((s) => s.kind !== 'per_minute');
+  // «Prenota subito»: venditore Disponibile ora e tempo almeno per la durata minima (slot e servizi a tempo, non pacchetti)
+  const quickFor = (serviceId: string, kind: string, minutes: number, offer?: Offer) => {
+    if (mine || !callableNow || kind !== 'slot') return { quick: null, note: null };
+    const ok = fitsNow(profile.available_until, nowMs, minutes) && (!offer || offerApplies(offer.validity, new Date(nowMs), new Date(nowMs + minutes * 60_000)));
+    if (!ok) return { quick: null, note: t('book.notNowNote') };
+    const params = offer ? { serviceId, offerId: offer.id, instant: '1' } : { serviceId, instant: '1' };
+    return { quick: { label: t('book.bookNow'), onPress: gated('book', () => router.push({ pathname: '/book', params })) }, note: null };
+  };
+  const kindOf = (serviceId: string) => services.find((x) => x.id === serviceId)?.kind ?? 'slot';
   const avg = stats?.rating_avg ?? (summary.count > 0 ? summary.average : null);
   const hours = stats?.hours_shared ?? 0;
   const rateText = rateService ? t('explore.perMin', { price: formatEuro(rateService.rate_cents_per_min ?? 0, i18n.language) }) : null;
@@ -294,7 +304,7 @@ export default function PublicProfileScreen() {
             {services.length === 0 ? <Body muted>{t('publicProfile.noServices')}</Body> : null}
             <View style={styles.grid}>
               {services.map((s) => (
-                <ServiceCard key={s.id} id={s.id} title={cleanTitle(s.title)} price={priceText(s)} meta={metaText(s)} cover={covers[s.id]} emoji={profileEmoji} liveLabel={t('explore.nowShort')} onPress={gated('book', () => router.push({ pathname: '/service/[id]', params: { id: s.id } }))} />
+                <ServiceCard key={s.id} id={s.id} title={cleanTitle(s.title)} price={priceText(s)} meta={metaText(s)} cover={covers[s.id]} emoji={profileEmoji} liveLabel={t('explore.nowShort')} {...quickFor(s.id, s.kind, s.duration_min)} onPress={gated('book', () => router.push({ pathname: '/service/[id]', params: { id: s.id } }))} />
               ))}
             </View>
           </>
@@ -346,7 +356,7 @@ export default function PublicProfileScreen() {
             {offers.length === 0 ? <Body muted>{t('publicProfile.noOffers')}</Body> : null}
             <View style={styles.grid}>
               {offers.map((o) => (
-                <ServiceCard key={o.id} id={o.service_id} title={cleanTitle(o.service_title)} price={offerPriceText(o, i18n.language, t)} meta={validityText(o.validity, i18n.language, t)} cover={covers[o.service_id]} emoji={profileEmoji} badge={o.discount_pct ? `−${o.discount_pct}%` : null} liveLabel={t('explore.nowShort')} onPress={gated('book', () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }))} />
+                <ServiceCard key={o.id} id={o.service_id} title={cleanTitle(o.service_title)} price={offerPriceText(o, i18n.language, t)} meta={validityText(o.validity, i18n.language, t)} cover={covers[o.service_id]} emoji={profileEmoji} badge={o.discount_pct ? `−${o.discount_pct}%` : null} liveLabel={t('explore.nowShort')} {...quickFor(o.service_id, kindOf(o.service_id), o.duration_min, o)} onPress={gated('book', () => router.push({ pathname: '/book', params: { serviceId: o.service_id, offerId: o.id } }))} />
               ))}
             </View>
           </>

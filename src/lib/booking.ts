@@ -54,6 +54,16 @@ export function timedOptions(s: SlotService): number[] {
   return out;
 }
 
+/** «Prenota subito»: minuti che restano a un venditore «Disponibile ora» (0 se non lo è). */
+export function minutesLeftNow(availableUntil: string | null | undefined, nowMs: number): number {
+  if (!availableUntil) return 0;
+  return Math.max(0, Math.floor((new Date(availableUntil).getTime() - nowMs) / 60_000));
+}
+
+/** Si può prenotare subito un servizio di questa durata minima: deve finire entro la disponibilità (stessa regola del server). */
+export const fitsNow = (availableUntil: string | null | undefined, nowMs: number, minutes: number): boolean =>
+  minutes > 0 && minutesLeftNow(availableUntil, nowMs) >= minutes;
+
 export async function loadSellerPlace(sellerId: string): Promise<SellerPlace> {
   const { data } = await supabase.from('profiles').select('place_type, place_address, service_area, travel_fee_cents').eq('id', sellerId).maybeSingle();
   return (data as SellerPlace | null) ?? { place_type: null, place_address: null, service_area: null, travel_fee_cents: 0 };

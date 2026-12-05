@@ -28,6 +28,7 @@ import {
   loadLinkService,
   loadSlotService,
   priceFor,
+  minutesLeftNow,
   timedOptions,
   type OpenSlot,
   type PaymentIntentInfo,
@@ -43,7 +44,7 @@ import { type MediaItem } from '@/lib/media';
 import { listPhotos } from '@/lib/service-media';
 import { type Place } from '@/lib/my-services';
 
-type Loaded = { service: SlotService; offer: Offer | null; link: SlotLink | null; slots: OpenSlot[]; tiers: Tier[]; sellerPlace: SellerPlace; photos: MediaItem[]; seller: Seller | null; rating: number | null; emoji: string | null } | 'missing';
+type Loaded = { service: SlotService; offer: Offer | null; link: SlotLink | null; slots: OpenSlot[]; tiers: Tier[]; sellerPlace: SellerPlace; photos: MediaItem[]; seller: Seller | null; rating: number | null; emoji: string | null; nowMs: number } | 'missing';
 
 export default function BookScreen() {
   const { t, i18n } = useTranslation();
@@ -97,7 +98,7 @@ export default function BookScreen() {
         ]);
         const seller = sellers[service.seller_id] ?? null;
         const emoji = categories.find((c) => c.key === seller?.categories[0])?.emoji ?? null;
-        result = { service, offer, link, slots, tiers, sellerPlace, photos, seller, rating: stats[service.seller_id]?.rating_avg ?? null, emoji };
+        result = { service, offer, link, slots, tiers, sellerPlace, photos, seller, rating: stats[service.seller_id]?.rating_avg ?? null, emoji, nowMs: Date.now() };
       }
       if (active) setLoaded(result);
     })();
@@ -140,7 +141,7 @@ export default function BookScreen() {
     );
   }
 
-  const { service, offer, link, slots: baseSlots, tiers, sellerPlace, photos, seller, rating, emoji } = loaded;
+  const { service, offer, link, slots: baseSlots, tiers, sellerPlace, photos, seller, rating, emoji, nowMs } = loaded;
   // sede solo se il venditore ha indicato l'indirizzo (stessa regola del server)
   const places = service.places.filter((p) => (!link || link.places.includes(p)) && (p !== 'sede' || !!sellerPlace.place_address));
   const chosen: Place | null = place && places.includes(place) ? place : places.length === 1 ? places[0] : null;
@@ -150,12 +151,17 @@ export default function BookScreen() {
   const isPackage = service.kind === 'package';
   const timed = isTimed(service);
   const blocksMax = service.max_consecutive ?? 1;
-  // servizi a tempo o con più blocchi di fila: il cliente sceglie quanto prenotare (non vale per link e chiamate immediate;
+  // servizi a tempo o con più blocchi di fila: il cliente sceglie quanto prenotare (non vale per i link;
   // con un'offerta solo se il servizio è a tempo, e lo sconto si applica alla tariffa oraria)
   const timedOffer = !!offer && timed;
-  const flexible = !link && (!offer || timedOffer) && !isInstant && service.kind === 'slot' && (timed || blocksMax > 1);
-  const options = timed ? timedOptions(service) : Array.from({ length: blocksMax }, (_, i) => i + 1);
-  const u = flexible ? (units !== null && options.includes(units) ? units : options[0]) : 1;
+  const flexible = !link && (!offer || timedOffer) && service.kind === 'slot' && (timed || blocksMax > 1);
+  const allOptions = timed ? timedOptions(service) : Array.from({ length: blocksMax }, (_, i) => i + 1);
+  // «Prenota subito»: solo le durate che finiscono entro la disponibilità del venditore (stessa regola del server)
+  const leftMin = isInstant ? minutesLeftNow(seller?.available_until, nowMs) : Infinity;
+  const unitMinutes = (n: number) => (timed ? n : service.duration_min * n);
+  const options = isInstant ? allOptions.filter((o) => unitMinutes(o) <= leftMin) : allOptions;
+  const capped = isInstant && options.length < allOptions.length;
+  const u = flexible ? (units !== null && options.includes(units) ? units : (options[0] ?? allOptions[0])) : 1;
   const slots = !flexible || u === options[0] ? baseSlots : altSlots?.units === u ? altSlots.list : [];
   const hourly = (cents: number) => Math.round((cents * u) / 60); // stesso calcolo del server
   const priceCents = link ? discountedCents(link.price_cents, link.discount_pct) : timedOffer ? hourly(finalPriceCents(offer)) : offer ? finalPriceCents(offer) : flexible ? priceFor(service, u) : service.price_cents;
@@ -204,7 +210,7 @@ export default function BookScreen() {
     if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createBookingPayment({ serviceId: service.id, startsAt: new Date().toISOString(), place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, instant: true });
+    const result = await createBookingPayment({ serviceId: service.id, startsAt: new Date().toISOString(), place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, instant: true, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined });
     setStarting(false);
     if (result.payment) setPayment(result.payment);
     else setErrorKey(result.errorKey);
@@ -231,7 +237,8 @@ export default function BookScreen() {
   const placeTag = places.length === 1 ? t(`places.${places[0]}`) : null;
   const tag = [`${durationMin} min`, placeTag].filter(Boolean).join(' · ');
   const totalCents = priceCents + extraCents * (isPackage ? sessions : 1);
-  const ready = !!chosen && (isInstant ? true : isPackage ? picked.length === sessions : !!chosenSlot);
+  const fitsInstant = durationMin <= leftMin;
+  const ready = !!chosen && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
   const caption = isInstant
     ? t('book.instantCaption')
     : isPackage
@@ -239,6 +246,37 @@ export default function BookScreen() {
       : chosenSlot
         ? `${shortFmt.format(new Date(chosenSlot.starts_at))} · ${timeFmt.format(new Date(chosenSlot.starts_at))}`
         : t('book.chooseWhen');
+  const capText = t('book.instantMax', {
+    name: (seller?.full_name ?? '').split(' ')[0],
+    left: fmtDur(leftMin),
+    max: timed ? fmtDur(options[options.length - 1] ?? 0) : t('book.instantMaxBlocks', { count: options[options.length - 1] ?? 0 }),
+  });
+  const stepper = flexible && options.length > 0 ? (
+    <View style={[styles.amount, { backgroundColor: theme.surface }]}>
+      <Text style={[styles.amountLabel, { color: theme.muted }]}>{t(isInstant ? (timed ? 'book.howLongNow' : 'book.howManyNow') : timed ? 'book.howLong' : 'book.howMany')}</Text>
+      <View style={styles.amountRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="-" disabled={u === options[0]} onPress={() => pickUnits(options[Math.max(0, options.indexOf(u) - 1)])} style={[styles.amountBtn, { backgroundColor: theme.bg, opacity: u === options[0] ? 0.4 : 1 }]}>
+          <Text style={[styles.amountBtnText, { color: theme.text }]}>−</Text>
+        </Pressable>
+        <Text style={[styles.amountBig, { color: theme.text }]}>{timed ? fmtDur(u) : String(u)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="+" disabled={u === options[options.length - 1]} onPress={() => pickUnits(options[Math.min(options.length - 1, options.indexOf(u) + 1)])} style={[styles.amountBtn, { backgroundColor: theme.bg, opacity: u === options[options.length - 1] ? 0.4 : 1 }]}>
+          <Text style={[styles.amountBtnText, { color: theme.text }]}>+</Text>
+        </Pressable>
+      </View>
+      {capped && u === options[options.length - 1] ? (
+        <View style={[styles.capNote, { backgroundColor: theme.ink }]}>
+          <Ionicons name="time-outline" size={16} color={theme.accent} />
+          <Text style={[styles.capText, { color: theme.accent }]}>{capText}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.amountNote, { color: theme.muted }]}>
+          {timed
+            ? t('book.timedNote', { min: options[0], max: options[options.length - 1], rate: formatEuro(timedOffer ? finalPriceCents(offer) : service.price_cents, i18n.language) })
+            : t('book.blocksNote', { minutes: durationMin, max: blocksMax })}
+        </Text>
+      )}
+        </View>
+  ) : null;
   const go = () => void (isInstant ? startInstant() : isPackage ? startPackage() : start());
   const heroPhoto = photos.find((x) => x.type === 'image');
   const heroImage = link?.preview_path && link.preview_type === 'image' ? { path: link.preview_path, bucket: 'media' as const } : heroPhoto ? { path: heroPhoto.path, bucket: 'service-media' as const } : null;
@@ -445,28 +483,13 @@ export default function BookScreen() {
         ) : null}
 
         {isInstant ? (
-          <Body muted>{t('book.instantHint', { minutes: durationMin })}</Body>
+          <>
+            {stepper}
+            {fitsInstant ? <Body muted>{t('book.instantHint', { minutes: durationMin })}</Body> : <ErrorText>{t('book.errors.not_enough_time')}</ErrorText>}
+          </>
         ) : (
           <>
-            {flexible ? (
-              <View style={[styles.amount, { backgroundColor: theme.surface }]}>
-                <Text style={[styles.amountLabel, { color: theme.muted }]}>{t(timed ? 'book.howLong' : 'book.howMany')}</Text>
-                <View style={styles.amountRow}>
-                  <Pressable accessibilityRole="button" accessibilityLabel="-" disabled={u === options[0]} onPress={() => pickUnits(options[Math.max(0, options.indexOf(u) - 1)])} style={[styles.amountBtn, { backgroundColor: theme.bg, opacity: u === options[0] ? 0.4 : 1 }]}>
-                    <Text style={[styles.amountBtnText, { color: theme.text }]}>−</Text>
-                  </Pressable>
-                  <Text style={[styles.amountBig, { color: theme.text }]}>{timed ? fmtDur(u) : String(u)}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel="+" disabled={u === options[options.length - 1]} onPress={() => pickUnits(options[Math.min(options.length - 1, options.indexOf(u) + 1)])} style={[styles.amountBtn, { backgroundColor: theme.bg, opacity: u === options[options.length - 1] ? 0.4 : 1 }]}>
-                    <Text style={[styles.amountBtnText, { color: theme.text }]}>+</Text>
-                  </Pressable>
-                </View>
-                <Text style={[styles.amountNote, { color: theme.muted }]}>
-                  {timed
-                    ? t('book.timedNote', { min: options[0], max: options[options.length - 1], rate: formatEuro(timedOffer ? finalPriceCents(offer) : service.price_cents, i18n.language) })
-                    : t('book.blocksNote', { minutes: durationMin, max: blocksMax })}
-                </Text>
-              </View>
-            ) : null}
+            {stepper}
             <Text style={[styles.h2, { color: theme.text }]}>{isPackage ? t('book.pickSlots', { picked: picked.length, count: sessions }) : t('book.when')}</Text>
             {slots.length === 0 ? <Body muted>{t('book.noSlots')}</Body> : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
@@ -525,6 +548,8 @@ const styles = StyleSheet.create({
   amountBtnText: { fontFamily: fonts.regular, fontSize: 22 },
   amountBig: { fontFamily: fonts.semibold, fontSize: 34, letterSpacing: -1.3 },
   amountNote: { fontFamily: fonts.regular, fontSize: 13, textAlign: 'center' },
+  capNote: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
+  capText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
   doneWrap: { flex: 1, padding: 8, paddingBottom: 16, gap: 12, maxWidth: 440, width: '100%', alignSelf: 'center' },
   donePanel: { borderRadius: 40, padding: 22, paddingTop: 56, gap: 20 },
   doneFaces: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -187,7 +187,8 @@
       "offer_not_found": "Offerta non disponibile.",
       "link_not_found": "Questo link non è più valido.",
       "wrong_session_count": "Scegli esattamente tutte le sessioni del pacchetto.",
-      "not_available_now": "Il venditore non è più disponibile ora."
+      "not_available_now": "Il venditore non è più disponibile ora.",
+      "not_enough_time": "Il venditore non è disponibile per tutta questa durata: scegline una più breve."
     },
     "offersTitle": "Offerte",
     "servicesSection": "Servizi",
@@ -241,7 +242,14 @@
     "howMany": "Quanti blocchi?",
     "howLong": "Quanto tempo?",
     "blocksNote": "{{minutes}} minuti di fila · massimo {{max}} blocchi",
-    "timedNote": "Da {{min}}' a {{max}}' · {{rate}} all'ora"
+    "timedNote": "Da {{min}}' a {{max}}' · {{rate}} all'ora",
+    "bookNow": "Prenota subito",
+    "notNowNote": "Non c'è tempo per farlo subito",
+    "instantMax": "{{name}} è libero ancora {{left}}: per prenotare subito scegli al massimo {{max}}",
+    "instantMaxBlocks_one": "{{count}} blocco",
+    "instantMaxBlocks_other": "{{count}} blocchi",
+    "howLongNow": "Quanto dura · subito",
+    "howManyNow": "Quanti blocchi di fila · subito"
   },
   "policy": {
     "title": "Policy di cancellazione",

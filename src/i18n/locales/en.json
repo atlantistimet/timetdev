@@ -187,7 +187,8 @@
       "offer_not_found": "Offer not available.",
       "link_not_found": "This link is no longer valid.",
       "wrong_session_count": "Pick exactly all the sessions of the package.",
-      "not_available_now": "The seller is no longer available right now."
+      "not_available_now": "The seller is no longer available right now.",
+      "not_enough_time": "The seller isn’t available for that long: choose a shorter duration."
     },
     "offersTitle": "Offers",
     "servicesSection": "Services",
@@ -241,7 +242,14 @@
     "howMany": "How many blocks?",
     "howLong": "How long?",
     "blocksNote": "{{minutes}} minutes in a row · up to {{max}} blocks",
-    "timedNote": "From {{min}}' to {{max}}' · {{rate}} per hour"
+    "timedNote": "From {{min}}' to {{max}}' · {{rate}} per hour",
+    "bookNow": "Book now",
+    "notNowNote": "Not enough time to do it now",
+    "instantMax": "{{name}} is free for {{left}} more: to book now choose at most {{max}}",
+    "instantMaxBlocks_one": "{{count}} block",
+    "instantMaxBlocks_other": "{{count}} blocks",
+    "howLongNow": "How long · now",
+    "howManyNow": "Blocks in a row · now"
   },
   "policy": {
     "title": "Cancellation policy",

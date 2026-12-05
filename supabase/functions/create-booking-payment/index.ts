@@ -2,6 +2,8 @@
 // Corpo: { service_id, starts_at (ISO), place: 'online'|'sede'|'domicilio', client_address?, offer_id? }
 // In alternativa a service_id: { code, ... } per prenotare da un link "Invia slot" (prezzo, durata, luoghi, giorni e fasce del link).
 // Con offer_id vale il prezzo scontato e la durata dell'offerta, se lo slot rientra nella sua validità.
+// Con instant: true ("Prenota subito", venditore Disponibile ora) la sessione parte adesso, anche a tempo o a più blocchi,
+// purché finisca entro la sua disponibilità.
 // Risposta: { booking_id, client_secret, stripe_account, amount_cents }
 // Il prezzo, le commissioni e l'orario si leggono dal database: dal client si fidano solo gli identificativi.
 // La prenotazione nasce "confirmed" (il vincolo del database impedisce le sovrapposizioni) e viene annullata
@@ -75,8 +77,9 @@ Deno.serve(async (req) => {
   let durationMin = service.duration_min!;
   // Più blocchi di fila (pricing 'slot') o durata scelta (pricing 'timed'): prezzo e durata li calcola sempre il server.
   const extended = service.pricing === 'timed' || (body.slots ?? 1) > 1;
-  // un'offerta vale anche su un servizio a tempo (lo sconto va sulla tariffa oraria), non su più blocchi di fila
-  if (extended && (link || instant || (body.offer_id && service.pricing !== 'timed'))) return json({ error: 'bad_request' }, 400);
+  // un'offerta vale anche su un servizio a tempo (lo sconto va sulla tariffa oraria), non su più blocchi di fila.
+  // "Prenota subito" vale anche a tempo e a blocchi: la durata scelta deve stare dentro la disponibilità (controllo sotto).
+  if (extended && (link || (body.offer_id && service.pricing !== 'timed'))) return json({ error: 'bad_request' }, 400);
   if (service.pricing === 'timed') {
     const d = body.duration_min;
     if (!Number.isInteger(d) || d! < service.duration_min! || d! > (service.max_duration_min ?? 0)) return json({ error: 'bad_request' }, 400);
@@ -138,6 +141,8 @@ Deno.serve(async (req) => {
   if (instant) {
     // "Disponibile ora": vale al posto dell'orario settimanale, ma serve libertà per tutta la durata più 15 minuti per pagare
     if (!seller!.available_until || new Date(seller!.available_until).getTime() <= Date.now()) return json({ error: 'not_available_now' }, 409);
+    // la sessione deve finire entro la fine della disponibilità: altrimenti si sceglie una durata più breve
+    if (endsAt.getTime() > new Date(seller!.available_until).getTime()) return json({ error: 'not_enough_time' }, 409);
     // Un tentativo precedente dello stesso cliente, mai pagato, non deve bloccare il nuovo: lo si annulla (anche su Stripe).
     const { data: mine } = await admin.from('payments')
       .select('id, booking_id, stripe_payment_intent_id, stripe_account_id, bookings!inner(seller_id, instant, status)')

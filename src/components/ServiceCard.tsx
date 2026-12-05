@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Avatar } from '@/components/Avatar';
 import { Emoji } from '@/components/Emoji';
 import { Pressable } from '@/components/Pressable';
@@ -19,11 +20,15 @@ export type ServiceCardProps = {
   /** Persona che offre il servizio: se omessa (es. nel suo profilo) non compare la riga con avatar. */
   seller?: { id: string; name: string; handle: string | null; avatar: string | null } | null;
   rating?: number | null;
+  /** «Prenota subito» (venditore Disponibile ora e tempo sufficiente): bottone lime in fondo alla card. */
+  quick?: { label: string; onPress: () => void } | null;
+  /** Riga di nota sotto il prezzo, es. «Non c'è tempo per farlo subito». */
+  note?: string | null;
   onPress: () => void;
 };
 
 /** Card del servizio a due colonne: foto in alto, titolo, persona, prezzo e durata. */
-export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge, liveLabel, seller, rating, onPress }: ServiceCardProps) {
+export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge, liveLabel, seller, rating, quick, note, onPress }: ServiceCardProps) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.card, { backgroundColor: theme.surface }]}>
@@ -49,6 +54,14 @@ export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge,
           <View style={[styles.pricePill, { backgroundColor: theme.accent }]}><Text numberOfLines={1} style={[styles.priceText, { color: theme.onAccent }]}>{price}</Text></View>
           <Text numberOfLines={1} style={[type.small, { color: theme.muted, flexShrink: 1 }]}>{meta}</Text>
         </View>
+        {quick ? (
+          <Pressable accessibilityRole="button" onPress={quick.onPress} style={[styles.quick, { backgroundColor: theme.accent }]}>
+            <Ionicons name="flash" size={15} color={theme.onAccent} />
+            <Text numberOfLines={1} style={[styles.quickText, { color: theme.onAccent }]}>{quick.label}</Text>
+          </Pressable>
+        ) : note ? (
+          <Text numberOfLines={2} style={[type.small, { color: theme.muted }]}>{note}</Text>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -69,4 +82,6 @@ const styles = StyleSheet.create({
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   pricePill: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 1 },
   priceText: { fontFamily: fonts.semibold, fontSize: 15 },
+  quick: { height: 38, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 2 },
+  quickText: { fontFamily: fonts.semibold, fontSize: 14 },
 });
