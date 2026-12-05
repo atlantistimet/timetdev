@@ -70,7 +70,15 @@ with c(migrazione, controllo, ok) as (values
   ('0041', 'function seller_fiscal_complete', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='seller_fiscal_complete')),
   ('0041', 'trigger services_require_fiscal', exists(select 1 from pg_trigger where tgname='services_require_fiscal')),
   ('0046', 'column profiles.seller_offer',  exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='seller_offer')),
-  ('0046', 'trigger seller_offer_touch',    exists(select 1 from pg_trigger where tgname='seller_offer_touch'))
+  ('0046', 'trigger seller_offer_touch',    exists(select 1 from pg_trigger where tgname='seller_offer_touch')),
+  ('0050', 'table fiscal_documents',        exists(select 1 from information_schema.tables where table_schema='public' and table_name='fiscal_documents')),
+  ('0050', 'column payments.doc_type',      exists(select 1 from information_schema.columns where table_schema='public' and table_name='payments' and column_name='doc_type')),
+  ('0050', 'trigger fiscal_doc_on_payment', exists(select 1 from pg_trigger where tgname='fiscal_doc_on_payment')),
+  ('0050', 'trigger fiscal_doc_on_refund',  exists(select 1 from pg_trigger where tgname='fiscal_doc_on_refund')),
+  ('0050', 'trigger fiscal_doc_on_call_settled', exists(select 1 from pg_trigger where tgname='fiscal_doc_on_call_settled')),
+  ('0050', 'table app_settings',            exists(select 1 from information_schema.tables where table_schema='public' and table_name='app_settings')),
+  ('0050', 'bucket fiscal-docs',            exists(select 1 from storage.buckets where id='fiscal-docs')),
+  ('0050', 'job sweep-fiscal-docs',         exists(select 1 from cron.job where jobname='sweep-fiscal-docs'))
 )
 select migrazione,
        case when bool_and(ok) then 'ok' else 'MANCA' end as stato,
