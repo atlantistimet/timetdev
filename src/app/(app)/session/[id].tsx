@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { CancelSheet } from '@/components/BookingSheets';
 import { CheckinSection } from '@/components/CheckinSection';
+import { FiscalDocRows } from '@/components/FiscalDocRows';
 import { Group, GroupRow, Section } from '@/components/settings';
 import { PaymentForm } from '@/components/PaymentForm';
 import { ReviewForm } from '@/components/ReviewForm';
@@ -321,6 +322,8 @@ export default function SessionScreen() {
         </Card>
         </Section>
       ) : null}
+
+      {s.paid ? <FiscalDocRows bookingId={s.id} packageId={s.package_id} /> : null}
 
       {note ? <Body muted>{note}</Body> : null}
       {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}

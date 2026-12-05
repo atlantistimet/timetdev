@@ -42,7 +42,7 @@ export async function loadBlockedIds(): Promise<Set<string>> {
 export type TicketKind = 'payment' | 'session' | 'person' | 'bug' | 'other';
 export type Ticket = { id: string; kind: TicketKind; reason: string | null; body: string | null; status: 'open' | 'answered' | 'closed'; admin_reply: string | null; created_at: string; ref_type: string | null; ref_id: string | null };
 
-export async function createTicket(input: { me: string; kind: TicketKind; reason?: string | null; body: string; refType?: 'booking' | 'call' | 'profile' | 'post' | null; refId?: string | null }): Promise<string | null> {
+export async function createTicket(input: { me: string; kind: TicketKind; reason?: string | null; body: string; refType?: 'booking' | 'call' | 'profile' | 'post' | 'fiscal_document' | null; refId?: string | null }): Promise<string | null> {
   const { error } = await supabase.from('support_tickets').insert({ user_id: input.me, kind: input.kind, reason: input.reason ?? null, body: input.body.trim() || null, ref_type: input.refType ?? null, ref_id: input.refId ?? null });
   return error ? 'errors.generic' : null;
 }

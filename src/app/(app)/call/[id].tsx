@@ -18,6 +18,7 @@ import { supabase } from '@/lib/supabase';
 import { formatEuro } from '@/lib/booking';
 import { callReviewExists, createCallReview, type CallMood } from '@/lib/reviews';
 import { createTipPayment } from '@/lib/sessions';
+import { FiscalDocRows } from '@/components/FiscalDocRows';
 import {
   acceptCall, CALL_EXTRA_MINUTES, CALL_MAX_MIN, callsSupported, callToken, cancelCall, clientCallTotal, declineCall, endCall, extendCall, heartbeat, heldMinutes, loadCall, type CallRow,
 } from '@/lib/calls';
@@ -421,6 +422,7 @@ export default function CallScreen() {
               {sendError ? <ErrorText>{t(sendError)}</ErrorText> : null}
             </>
           ) : null}
+          <FiscalDocRows callId={call.id} />
           {dropped ? <Text style={[styles.holdSub, { color: theme.muted, paddingHorizontal: 12 }]}>{t('calls.droppedNote')}</Text> : null}
           {call.end_reason === 'balance' ? <Text style={[styles.holdSub, { color: theme.muted, paddingHorizontal: 12 }]}>{t('calls.limitNote')}</Text> : null}
           <View style={styles.doneButtons}>

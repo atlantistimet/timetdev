@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
+import { openDocTarget } from '@/lib/fiscal-docs';
 import { supabase } from '@/lib/supabase';
 
 export type Notif = {
@@ -56,6 +57,17 @@ export async function openNotification(n: Notif): Promise<boolean> {
     case 'review_reply':
     case 'follow':
       if (p.handle) router.push({ pathname: '/[handle]', params: { handle: p.handle } });
+      return true;
+    case 'fiscal_doc_new':
+    case 'fiscal_credit_note':
+    case 'fiscal_doc_reminder':
+    case 'fiscal_doc_late_seller':
+    case 'fiscal_doc_available':
+    case 'fiscal_doc_late_client':
+      if (n.ref_id) await openDocTarget(n.ref_id);
+      return true;
+    case 'selling_blocked':
+      router.push('/documents');
       return true;
     case 'availability_expiring':
       router.push('/availability');

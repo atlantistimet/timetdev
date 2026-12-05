@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { cleanTitle, formatEuro, listMyBookings, type MyBooking } from '@/lib/booking';
 import { loadSellerStats, setAvailableNow } from '@/lib/explore';
 import { isFiscalComplete } from '@/lib/fiscal';
+import { isLate, isOpen, listSellerDocs, openDocSupport, type FiscalDoc } from '@/lib/fiscal-docs';
 import { loadSellerAccount, openStripeOnboarding, requestOnboardingUrl, sellerState, type SellerAccount } from '@/lib/seller';
 import { supabase } from '@/lib/supabase';
 import { loadMyPrivate } from '@/lib/my-private';
@@ -23,6 +24,7 @@ const MENU: { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: strin
   { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },
   { key: 'profile', icon: 'person-outline', labelKey: 'profileEdit.link', href: '/profile-edit' },
   { key: 'fiscal', icon: 'document-text-outline', labelKey: 'fiscal.menu', href: '/fiscal-profile' },
+  { key: 'docs', icon: 'folder-open-outline', labelKey: 'fiscalDocs.title', href: '/documents' },
 ];
 
 const minutesOf = (b: MyBooking) => Math.max(0, Math.round((new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime()) / 60000));
@@ -43,17 +45,20 @@ export default function SellerScreen() {
   const [availErrorKey, setAvailErrorKey] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startErrorKey, setStartErrorKey] = useState<string | null>(null);
+  const [openDocs, setOpenDocs] = useState<FiscalDoc[]>([]);
+  const [blocked, setBlocked] = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const [acc, list, stats, prof, mine, fiscal] = await Promise.all([
+    const [acc, list, stats, prof, mine, fiscal, docs] = await Promise.all([
       loadSellerAccount(userId ?? ''),
       listMyBookings(),
       loadSellerStats([userId ?? '']),
       supabase.from('profiles').select('available_until').eq('id', userId ?? '').maybeSingle(),
       loadMyPrivate(),
       isFiscalComplete(userId ?? ''),
+      listSellerDocs(),
     ]);
-    return { acc, list, stats, prof, mine, fiscal };
+    return { acc, list, stats, prof, mine, fiscal, docs };
   }, [userId]);
   type Loaded = Awaited<ReturnType<typeof fetchAll>>;
 
@@ -63,6 +68,8 @@ export default function SellerScreen() {
       setAccount(r.acc);
       setFiscalOk(r.fiscal);
       setHasOffer(!!r.mine.data?.seller_offer);
+      setBlocked(!!r.mine.data?.selling_blocked_at);
+      setOpenDocs(r.docs.docs.filter(isOpen).sort((a, b) => a.due_at.localeCompare(b.due_at)));
       setBookings(r.list.bookings.filter((b) => b.seller_id === userId));
       setRating({ avg: r.stats[userId]?.rating_avg ?? null, count: r.stats[userId]?.reviews_count ?? 0 });
       setUntil((r.prof.data as { available_until: string | null } | null)?.available_until ?? null);
@@ -194,6 +201,39 @@ export default function SellerScreen() {
       ) : null}
       {account.errorKey ? <ErrorText>{t(account.errorKey)}</ErrorText> : null}
 
+      {blocked ? (
+        <View style={[styles.docs, { backgroundColor: theme.ink }]}>
+          <View style={styles.docsHead}>
+            <Ionicons name="pause-circle" size={22} color={theme.hangup} />
+            <Text style={styles.docsTitle}>{t('fiscalDocs.blocked.title')}</Text>
+          </View>
+          <Text style={[styles.docsSub, { color: theme.inkMuted }]}>{t('fiscalDocs.blocked.body')}</Text>
+          <View style={styles.docsBtns}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/documents')} style={[styles.docsBtn, { backgroundColor: theme.accent }]}>
+              <Text style={[styles.docsBtnText, { color: theme.onAccent }]}>{t('fiscalDocs.blocked.see')}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => openDocSupport()} style={[styles.docsBtn, { backgroundColor: theme.inkSurface2 }]}>
+              <Text style={[styles.docsBtnText, { color: '#FFFFFF' }]}>{t('fiscalDocs.blocked.dispute')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : openDocs.length > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/documents')} style={[styles.docs, styles.docsRow, { backgroundColor: theme.ink }]}>
+          <View style={[styles.docsIcon, { backgroundColor: theme.accent }]}>
+            <Ionicons name="document-text-outline" size={22} color={theme.onAccent} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.docsTitle}>{t('fiscalDocs.panel.count', { count: openDocs.length })}</Text>
+            <Text style={[styles.docsSub, { color: openDocs.some((d) => isLate(d, nowMs)) ? theme.hangup : theme.inkMuted }]}>
+              {openDocs.some((d) => isLate(d, nowMs))
+                ? t('fiscalDocs.panel.firstLate')
+                : t('fiscalDocs.panel.first', { date: new Date(openDocs[0].due_at).toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' }) })}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+        </Pressable>
+      ) : null}
+
       <View style={[styles.next, { backgroundColor: theme.ink }]}>
         <View style={styles.flex}>
           {summary.next ? (
@@ -308,4 +348,13 @@ const styles = StyleSheet.create({
   send: { height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
   sendText: { fontFamily: fonts.semibold, fontSize: 14 },
   icon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  docs: { borderRadius: 30, padding: 16, gap: 10, marginBottom: 10 },
+  docsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  docsHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  docsIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  docsTitle: { fontFamily: fonts.semibold, fontSize: 17, color: '#FFFFFF', letterSpacing: -0.3 },
+  docsSub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
+  docsBtns: { flexDirection: 'row', gap: 8 },
+  docsBtn: { flex: 1, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  docsBtnText: { fontFamily: fonts.semibold, fontSize: 14 },
 });

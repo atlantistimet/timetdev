@@ -48,7 +48,7 @@ export default function SupportScreen() {
     if (kind === 'session' && params.refId && !reason) return setErrorKey('safety.support.pickReason');
     setBusy(true);
     setErrorKey(null);
-    const failure = await createTicket({ me, kind, reason, body, refType: params.refId ? ((params.refType as 'booking' | 'call') ?? 'booking') : null, refId: params.refId ?? null });
+    const failure = await createTicket({ me, kind, reason, body, refType: params.refId ? ((params.refType as 'booking' | 'call' | 'fiscal_document') ?? 'booking') : null, refId: params.refId ?? null });
     setBusy(false);
     if (failure) return setErrorKey(failure);
     setSent(true);
