@@ -1811,7 +1811,7 @@
       "fattura": "La fattura va emessa in formato elettronico attraverso il Sistema di Interscambio, anche quando il cliente è un privato. Se non hai un software, il portale gratuito Fatture e Corrispettivi dell'Agenzia delle Entrate basta e conserva le fatture per te.",
       "fattura_extra_sdi": "Per le prestazioni sanitarie verso persone fisiche la fattura non passa dal Sistema di Interscambio: i dati vanno al Sistema Tessera Sanitaria e al cliente consegni la fattura in PDF.",
       "documento_commerciale": "Il documento commerciale si emette con un registratore telematico oppure con la procedura web gratuita dell'Agenzia delle Entrate, che funziona dal browser senza nessun apparecchio.",
-      "ricevuta_occasionale": "Prepari tu la ricevuta per prestazione occasionale, con la marca da bollo da 2 € sopra i 77,47 €, e la carichi in PDF o JPG dal Pannello: il cliente la trova nella sua prenotazione."
+      "ricevuta_occasionale": "Prepari tu la ricevuta per prestazione occasionale e la carichi in PDF o JPG dal Pannello: il cliente la trova nella sua prenotazione. L'eventuale marca da bollo è a carico tuo e non si aggiunge al prezzo pagato dal cliente."
     },
     "stripeLeft": "Su Stripe ti resta da fare",
     "stripeId": "Foto del documento d'identità",
