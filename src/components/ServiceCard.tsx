@@ -27,7 +27,7 @@ export type ServiceCardProps = {
   onPress: () => void;
 };
 
-/** Card del servizio a due colonne: foto in alto, titolo, persona, prezzo e durata. */
+/** Card del servizio a due colonne: foto in alto, titolo, persona, prezzo (grande, intero) e durata. */
 export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge, liveLabel, seller, rating, quick, note, onPress }: ServiceCardProps) {
   const theme = useTheme();
   return (
@@ -51,8 +51,8 @@ export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge,
           <Text style={[type.small, { color: theme.muted }]}>{`★ ${Number(rating).toFixed(1).replace('.', ',')}`}</Text>
         ) : null}
         <View style={styles.foot}>
-          <View style={[styles.pricePill, { backgroundColor: theme.accent }]}><Text numberOfLines={1} style={[styles.priceText, { color: theme.onAccent }]}>{price}</Text></View>
-          <Text numberOfLines={1} style={[type.small, { color: theme.muted, flexShrink: 1 }]}>{meta}</Text>
+          <Text numberOfLines={1} style={[styles.priceText, { color: theme.text }]}>{shortPrice(price)}</Text>
+          {meta ? <Text numberOfLines={1} style={[type.small, { color: theme.muted, flexShrink: 1 }]}>{`· ${meta}`}</Text> : null}
         </View>
         {quick ? (
           <Pressable accessibilityRole="button" onPress={quick.onPress} style={[styles.quick, { backgroundColor: theme.accent }]}>
@@ -67,6 +67,9 @@ export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge,
   );
 }
 
+/** Il prezzo non si accorcia mai: senza centesimi quando sono zero («140,00 €» → «140 €», «5,00 €/min» → «5 €/min»). */
+const shortPrice = (price: string) => price.replace(/[.,]00(?!\d)/g, '');
+
 export const serviceGridStyle = { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } as const;
 
 const styles = StyleSheet.create({
@@ -79,9 +82,8 @@ const styles = StyleSheet.create({
   body: { padding: 12, gap: 6 },
   title: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19, letterSpacing: -0.2, minHeight: 38 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  pricePill: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 1 },
-  priceText: { fontFamily: fonts.semibold, fontSize: 15 },
+  foot: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  priceText: { fontFamily: fonts.semibold, fontSize: 17, letterSpacing: -0.3, flexShrink: 0 },
   quick: { height: 38, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 2 },
   quickText: { fontFamily: fonts.semibold, fontSize: 14 },
 });
