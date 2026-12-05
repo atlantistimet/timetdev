@@ -188,7 +188,8 @@
       "link_not_found": "This link is no longer valid.",
       "wrong_session_count": "Pick exactly all the sessions of the package.",
       "not_available_now": "The seller is no longer available right now.",
-      "not_enough_time": "The seller isn’t available for that long: choose a shorter duration."
+      "not_enough_time": "The seller isn’t available for that long: choose a shorter duration.",
+      "seller_blocked": "This seller has paused new bookings. Try again later."
     },
     "offersTitle": "Offers",
     "servicesSection": "Services",
@@ -1079,7 +1080,8 @@
     "tipErrors": {
       "bad_amount": "Pick an amount from 1 to 200 euros.",
       "not_completed": "You can tip only once the session is completed.",
-      "seller_not_ready": "The seller can't receive payments yet."
+      "seller_not_ready": "The seller can't receive payments yet.",
+      "seller_blocked": "This seller has paused new bookings. Try again later."
     },
     "report": "Report a problem",
     "support": "Support",
@@ -1144,7 +1146,8 @@
       "bad_minutes": "Invalid duration.",
       "limit_reached": "You've reached the 60-minute maximum.",
       "extend_failed": "Your bank didn't authorise the extra minutes. Try again or end the call.",
-      "busy": "One moment, try again."
+      "busy": "One moment, try again.",
+      "seller_blocked": "This seller has paused new bookings. Try again later."
     },
     "ringLeftSeller": "{{name}} has {{seconds}} more seconds to answer.",
     "micOn": "Unmute",
@@ -1260,7 +1263,14 @@
       "tag_accepted": "{{name}} accepted the tag in your post.",
       "review_shared": "{{name}} reshared your review in a post. Do you want to stay anonymous or show your name and photo?",
       "booking_no_show_seller": "{{name}} is marked as a no-show for “{{title}}” on {{date}}: no check-in. If they were there, correct it within 24 hours.",
-      "booking_no_show_client": "You're marked as a no-show for “{{title}}” on {{date}}: no check-in. If you were there, dispute it within 24 hours."
+      "booking_no_show_client": "You're marked as a no-show for “{{title}}” on {{date}}: no check-in. If you were there, dispute it within 24 hours.",
+      "fiscal_doc_new": "Payment received for {{what}}: issue the {{amount}} document by {{date}}.",
+      "fiscal_credit_note": "Refund for {{what}}: issue a {{amount}} credit note by {{date}}.",
+      "fiscal_doc_reminder": "Reminder: the {{amount}} document for {{what}} is due by {{date}}.",
+      "fiscal_doc_late_seller": "The {{amount}} document for {{what}} is overdue: issue it now so new bookings aren't paused.",
+      "fiscal_doc_late_client": "{{name}} hasn't issued the document for {{what}} yet. Report it if you need it.",
+      "fiscal_doc_available": "{{name}} issued the document for {{what}}.",
+      "selling_blocked": "New bookings paused: you have overdue tax documents. Issue them or dispute."
     },
     "markRead": "Mark read",
     "today": "Today",
@@ -1272,7 +1282,8 @@
     "hourAgo_one": "{{count}} h ago",
     "hourAgo_other": "{{count}} h ago",
     "stayAnon": "Stay anonymous",
-    "showMe": "Show me"
+    "showMe": "Show me",
+    "fiscalTip": "the tip"
   },
   "create": {
     "title": "What do you want to create?",

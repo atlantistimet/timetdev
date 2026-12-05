@@ -48,7 +48,9 @@ export default function NotificationsScreen() {
       rating: p.rating ?? '',
       amount: formatEuro(Number(p.amount_cents ?? 0), i18n.language),
       refund: formatEuro(Number(p.refund_cents ?? 0), i18n.language),
-      date: p.starts_at ? when(String(p.starts_at)) : p.ends_on ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(String(p.ends_on))) : '',
+      date: p.starts_at ? when(String(p.starts_at)) : p.ends_on || p.due_at ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(String(p.ends_on ?? p.due_at))) : '',
+      // documenti fiscali: «titolo» del servizio, oppure «la mancia»
+      what: p.subject === 'tip' || !p.title ? t('notifications.fiscalTip') : `«${p.title}»`,
       defaultValue: n.kind,
     });
   };
@@ -61,6 +63,8 @@ export default function NotificationsScreen() {
     review_shared: 'star', booking_new: 'party_popper', package_new: 'gift', booking_cancelled: 'calendar', tip: 'money_bag', message: 'speech_balloon', comment: 'speech_balloon',
     follow: 'waving_hand', review: 'raising_hands', call_missed: 'telephone_receiver', availability_expiring: 'stopwatch', tag_request: 'heart_hands',
     review_reply: 'speech_balloon', tag_accepted: 'heart_hands', booking_no_show: 'stopwatch',
+    fiscal_doc_new: 'memo', fiscal_credit_note: 'memo', fiscal_doc_reminder: 'stopwatch', fiscal_doc_late_seller: 'stopwatch',
+    fiscal_doc_late_client: 'stopwatch', fiscal_doc_available: 'memo', selling_blocked: 'stopwatch',
   };
   const ago = (iso: string) => {
     const min = Math.max(0, Math.round((loaded.nowMs - new Date(iso).getTime()) / 60000));

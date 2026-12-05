@@ -18,4 +18,11 @@ export const PUSH_CATEGORY: Record<string, PushCategory> = {
   review_reply: 'reviews',
   review_shared: 'reviews',
   availability_expiring: 'availability',
+  fiscal_doc_new: 'payments',
+  fiscal_credit_note: 'payments',
+  fiscal_doc_reminder: 'payments',
+  fiscal_doc_late_seller: 'payments',
+  fiscal_doc_late_client: 'payments',
+  fiscal_doc_available: 'payments',
+  selling_blocked: 'payments',
 };

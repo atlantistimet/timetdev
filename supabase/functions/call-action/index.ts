@@ -164,7 +164,7 @@ async function start(admin: ReturnType<typeof createClient>, userId: string, ema
   if (service.rate_cents_per_min < CALL_MIN_RATE_CENTS) return json({ error: 'rate_too_low' }, 409);
 
   const [{ data: seller }, { data: account }, { data: live }, { data: busyBooking }, { data: myLive }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, available_until`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, available_until, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('calls').select('id').eq('seller_id', service.seller_id).in('status', ['ringing', 'active']).limit(1),
     admin.from('bookings').select('id').eq('seller_id', service.seller_id).eq('status', 'confirmed')
@@ -172,6 +172,8 @@ async function start(admin: ReturnType<typeof createClient>, userId: string, ema
     admin.from('calls').select('id').eq('client_id', userId).in('status', ['awaiting_payment', 'ringing', 'active']).limit(1),
   ]);
   if (!account?.charges_enabled) return json({ error: 'seller_not_ready' }, 409);
+  // nuove vendite sospese (documenti fiscali in ritardo): le sessioni già vendute restano valide
+  if (seller?.selling_blocked_at) return json({ error: 'seller_blocked' }, 409);
   if (!seller?.available_until || Date.parse(seller.available_until) <= Date.now()) return json({ error: 'seller_unavailable' }, 409);
   if (live?.length || busyBooking?.length) return json({ error: 'seller_busy' }, 409);
   if (myLive?.length) return json({ error: 'call_in_progress' }, 409);

@@ -162,6 +162,30 @@ language sql immutable as $$
   select p_from + case when p_doc_type = 'documento_commerciale' then interval '24 hours' else interval '12 days' end;
 $$;
 
+-- Titolo leggibile del soggetto (servizio della prenotazione o della chiamata; per le mance resta vuoto, il testo dice «mancia»).
+create or replace function fiscal_subject_title(p_subject fiscal_subject, p_id uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select case p_subject
+    when 'booking' then (select service_title from bookings where id = p_id)
+    when 'package' then (select service_title from bookings where package_id = p_id limit 1)
+    when 'call'    then (select service_title from calls where id = p_id)
+    else null end;
+$$;
+
+-- Notifica legata a un documento (nell'app e, se attive, push nella categoria «Pagamenti»).
+-- Il testo si compone da kind + payload: soggetto, titolo, importo, scadenza, tipo (documento o nota di credito).
+create or replace function fiscal_doc_notify(p_doc uuid, p_user uuid, p_kind text) returns void
+language plpgsql security definer set search_path = public as $$
+declare d fiscal_documents;
+begin
+  select * into d from fiscal_documents where id = p_doc;
+  if not found then return; end if;
+  perform notif_push(p_user, p_kind, 'fiscal_documents', d.id, jsonb_build_object(
+    'subject', d.subject_type, 'doc_kind', d.kind, 'title', fiscal_subject_title(d.subject_type, d.subject_id),
+    'amount_cents', d.total_cents, 'due_at', d.due_at, 'name', notif_name(case when p_user = d.seller_id then d.client_id else d.seller_id end)));
+end $$;
+revoke execute on function fiscal_doc_notify(uuid, uuid, text), fiscal_subject_title(fiscal_subject, uuid) from public, anon, authenticated;
+
 -- Crea il documento di un soggetto, se non esiste già. Gli importi arrivano dal chiamante, i dati fiscali dal pagamento.
 create or replace function fiscal_doc_create(
   p_subject fiscal_subject, p_subject_id uuid, p_pay payments, p_total integer, p_charged integer, p_withholding integer
@@ -169,6 +193,7 @@ create or replace function fiscal_doc_create(
 language plpgsql security definer set search_path = public as $$
 declare
   v_taxable integer;
+  v_id uuid;
 begin
   if p_pay.doc_type is null or p_total is null or p_total <= 0 then return; end if;  -- venditore senza profilo fiscale o importo nullo
   v_taxable := fiscal_taxable(p_total, coalesce(p_pay.vat_rate, 0));
@@ -177,7 +202,9 @@ begin
   values ('documento', p_subject, p_subject_id, p_pay.seller_id, p_pay.payer_id, p_pay.doc_type, coalesce(p_pay.vat_rate, 0),
           coalesce(p_withholding, 0) > 0, p_total, greatest(p_charged, 1), v_taxable, p_total - v_taxable, coalesce(p_withholding, 0),
           p_total, fiscal_due_at(p_pay.doc_type, now()))
-  on conflict (subject_type, subject_id) where kind = 'documento' do nothing;
+  on conflict (subject_type, subject_id) where kind = 'documento' do nothing
+  returning id into v_id;
+  if v_id is not null then perform fiscal_doc_notify(v_id, p_pay.seller_id, 'fiscal_doc_new'); end if;
 end $$;
 revoke execute on function fiscal_doc_create(fiscal_subject, uuid, payments, integer, integer, integer) from public, anon, authenticated;
 
@@ -241,6 +268,7 @@ declare
   v_kept integer;           -- parte del documento che resta al venditore
   v_delta integer;          -- quota del documento rimborsata ora
   v_taxable integer;
+  v_note uuid;
 begin
   if coalesce(new.refunded_cents, 0) <= coalesce(old.refunded_cents, 0) then return new; end if;
   if new.booking_id is not null then v_subject := 'booking'; v_subject_id := new.booking_id;
@@ -275,7 +303,9 @@ begin
       insert into fiscal_documents (kind, parent_id, subject_type, subject_id, seller_id, client_id, doc_type, vat_rate, withholding,
                                     original_total_cents, charged_cents, taxable_cents, vat_cents, withholding_cents, total_cents, due_at)
       values ('nota_credito', v_doc.id, v_doc.subject_type, v_doc.subject_id, v_doc.seller_id, v_doc.client_id, v_doc.doc_type,
-              v_doc.vat_rate, false, v_delta, v_doc.charged_cents, v_taxable, v_delta - v_taxable, 0, v_delta, now() + interval '12 days');
+              v_doc.vat_rate, false, v_delta, v_doc.charged_cents, v_taxable, v_delta - v_taxable, 0, v_delta, now() + interval '12 days')
+      returning id into v_note;
+      perform fiscal_doc_notify(v_note, v_doc.seller_id, 'fiscal_credit_note');
     end if;
   end if;
   return new;
@@ -284,6 +314,20 @@ end $$;
 drop trigger if exists fiscal_doc_on_refund on payments;
 create trigger fiscal_doc_on_refund after update of refunded_cents on payments
   for each row execute function fiscal_doc_on_refund();
+
+-- Documento rilasciato (caricato) o dichiarato inviato: lo si dice al cliente.
+create or replace function fiscal_doc_on_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status in ('rilasciato', 'dichiarato') and old.status not in ('rilasciato', 'dichiarato') then
+    perform fiscal_doc_notify(new.id, new.client_id, 'fiscal_doc_available');
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists fiscal_doc_on_status on fiscal_documents;
+create trigger fiscal_doc_on_status after update of status on fiscal_documents
+  for each row execute function fiscal_doc_on_status();
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- Ritardi e conseguenze
@@ -312,32 +356,50 @@ declare
   v_late integer;
   v_threshold integer := coalesce((select (value #>> '{}')::integer from app_settings where key = 'compliance_late_threshold'), 3);
   v_window interval := make_interval(days => coalesce((select (value #>> '{}')::integer from app_settings where key = 'compliance_window_days'), 90));
+  r record;
 begin
-  with late as (
-    update fiscal_documents set status = 'in_ritardo'
-     where status = 'atteso' and due_at < now()
-    returning id, seller_id
-  )
-  insert into seller_compliance_events (seller_id, document_id, kind)
-  select seller_id, id, 'ritardo' from late
-  on conflict do nothing;
-  get diagnostics v_late = row_count;
+  -- promemoria al 3° e al 7° giorno dalla nascita (solo se il documento è ancora da rilasciare e non già scaduto)
+  for r in update fiscal_documents set reminded_3d_at = now()
+            where status = 'atteso' and reminded_3d_at is null and created_at < now() - interval '3 days' and due_at > now()
+           returning id, seller_id loop
+    perform fiscal_doc_notify(r.id, r.seller_id, 'fiscal_doc_reminder');
+  end loop;
+  for r in update fiscal_documents set reminded_7d_at = now()
+            where status = 'atteso' and reminded_7d_at is null and created_at < now() - interval '7 days' and due_at > now()
+           returning id, seller_id loop
+    perform fiscal_doc_notify(r.id, r.seller_id, 'fiscal_doc_reminder');
+  end loop;
 
-  with over as (
-    select e.seller_id
-      from seller_compliance_events e
-      join profiles p on p.id = e.seller_id
-     where e.kind = 'ritardo' and e.created_at > now() - v_window and p.selling_blocked_at is null
-       -- contano solo i ritardi dopo l'ultima riabilitazione
-       and e.created_at > coalesce((select max(r.created_at) from seller_compliance_events r where r.seller_id = e.seller_id and r.kind = 'riabilitazione'), '-infinity')
-     group by e.seller_id
-    having count(*) >= v_threshold
-  ), blocked as (
+  -- scaduti: in ritardo, un evento e un avviso a entrambi
+  v_late := 0;
+  for r in update fiscal_documents set status = 'in_ritardo'
+            where status = 'atteso' and due_at < now()
+           returning id, seller_id, client_id loop
+    insert into seller_compliance_events (seller_id, document_id, kind) values (r.seller_id, r.id, 'ritardo') on conflict do nothing;
+    perform fiscal_doc_notify(r.id, r.seller_id, 'fiscal_doc_late_seller');
+    perform fiscal_doc_notify(r.id, r.client_id, 'fiscal_doc_late_client');
+    v_late := v_late + 1;
+  end loop;
+
+  -- oltre la soglia: nuove vendite sospese, evento e avviso al venditore
+  for r in
+    with over as (
+      select e.seller_id
+        from seller_compliance_events e
+        join profiles p on p.id = e.seller_id
+       where e.kind = 'ritardo' and e.created_at > now() - v_window and p.selling_blocked_at is null
+         -- contano solo i ritardi dopo l'ultima riabilitazione
+         and e.created_at > coalesce((select max(rh.created_at) from seller_compliance_events rh where rh.seller_id = e.seller_id and rh.kind = 'riabilitazione'), '-infinity')
+       group by e.seller_id
+      having count(*) >= v_threshold
+    )
     update profiles p set selling_blocked_at = now(), selling_blocked_reason = 'documenti_in_ritardo'
       from over where p.id = over.seller_id
     returning p.id
-  )
-  insert into seller_compliance_events (seller_id, kind) select id, 'blocco_nuove' from blocked;
+  loop
+    insert into seller_compliance_events (seller_id, kind) values (r.id, 'blocco_nuove');
+    perform notif_push(r.id, 'selling_blocked', null, null, '{}'::jsonb);
+  end loop;
   return v_late;
 end $$;
 revoke execute on function sweep_fiscal_docs() from public, anon, authenticated;
@@ -399,3 +461,47 @@ create policy fiscal_docs_read on storage.objects for select to authenticated
        where d.id::text = (storage.foldername(name))[1] and auth.uid() in (d.seller_id, d.client_id)
     )
   );
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Venditore con le nuove vendite sospese: servizi e offerte fuori da Esplora e dal profilo per gli altri.
+-- Il venditore continua a vederli; chi ha già una prenotazione vede il servizio (sessioni già vendute onorate).
+-- ---------------------------------------------------------------------------------------------------------------
+create or replace function seller_selling_blocked(p_seller uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select selling_blocked_at is not null from profiles where id = p_seller), false);
+$$;
+grant execute on function seller_selling_blocked(uuid) to anon, authenticated;
+
+drop policy if exists services_read on services;
+create policy services_read on services for select using (
+  (active and deleted_at is null and not link_only and not seller_selling_blocked(seller_id))
+  or seller_id = auth.uid()
+  or has_booking_for_service(id)
+);
+
+drop policy if exists offers_read on offers;
+create policy offers_read on offers for select using (
+  (active and deleted_at is null and not seller_selling_blocked(seller_id))
+  or seller_id = auth.uid()
+);
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Numerazione delle ricevute preparate da Timeet per chi vende come privato: progressivo per venditore e anno.
+-- La usa solo la funzione `fiscal-doc` (service role).
+-- ---------------------------------------------------------------------------------------------------------------
+create table if not exists fiscal_receipt_counters (
+  seller_id uuid not null references profiles(id),
+  year      integer not null,
+  last      integer not null default 0,
+  primary key (seller_id, year)
+);
+alter table fiscal_receipt_counters enable row level security;   -- nessuna policy: solo il server
+
+create or replace function next_receipt_number(p_seller uuid, p_year integer) returns integer
+language sql security definer set search_path = public as $$
+  insert into fiscal_receipt_counters (seller_id, year, last) values (p_seller, p_year, 1)
+  on conflict (seller_id, year) do update set last = fiscal_receipt_counters.last + 1
+  returning last;
+$$;
+revoke execute on function next_receipt_number(uuid, integer) from public, anon, authenticated;
+grant execute on function next_receipt_number(uuid, integer) to service_role;

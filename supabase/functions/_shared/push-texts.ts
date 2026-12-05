@@ -19,6 +19,13 @@ const TEXTS: Record<Lang, Record<string, string>> = {
     review_shared: '{{name}} ha ricondiviso la tua recensione in un post. Vuoi restare anonimo o mostrarti con nome e foto?',
     booking_no_show_seller: '{{name}} risulta assente a «{{title}}» del {{date}}: nessun check-in. Se c\'era, correggi entro 24 ore.',
     booking_no_show_client: 'Risulti assente a «{{title}}» del {{date}}: nessun check-in. Se c\'eri, contesta entro 24 ore.',
+    fiscal_doc_new: "Pagamento ricevuto per {{what}}: rilascia il documento di {{amount}} entro il {{date}}.",
+    fiscal_credit_note: "Rimborso per {{what}}: emetti una nota di credito di {{amount}} entro il {{date}}.",
+    fiscal_doc_reminder: "Promemoria: il documento di {{amount}} per {{what}} va rilasciato entro il {{date}}.",
+    fiscal_doc_late_seller: "Il documento di {{amount}} per {{what}} è in ritardo: rilascialo subito per non bloccare le nuove prenotazioni.",
+    fiscal_doc_late_client: "{{name}} non ha ancora rilasciato il documento per {{what}}. Se ti serve, segnalalo.",
+    fiscal_doc_available: "{{name}} ha rilasciato il documento per {{what}}.",
+    selling_blocked: "Nuove prenotazioni sospese: hai documenti fiscali in ritardo. Rilasciali o contesta.",
   },
   en: {
     booking_new: '{{name}} booked "{{title}}" for {{date}}.',
@@ -37,6 +44,13 @@ const TEXTS: Record<Lang, Record<string, string>> = {
     review_shared: '{{name}} reshared your review in a post. Do you want to stay anonymous or show your name and photo?',
     booking_no_show_seller: '{{name}} is marked as a no-show for "{{title}}" on {{date}}: no check-in. If they were there, correct it within 24 hours.',
     booking_no_show_client: 'You\'re marked as a no-show for "{{title}}" on {{date}}: no check-in. If you were there, dispute it within 24 hours.',
+    fiscal_doc_new: "Payment received for {{what}}: issue the {{amount}} document by {{date}}.",
+    fiscal_credit_note: "Refund for {{what}}: issue a {{amount}} credit note by {{date}}.",
+    fiscal_doc_reminder: "Reminder: the {{amount}} document for {{what}} is due by {{date}}.",
+    fiscal_doc_late_seller: "The {{amount}} document for {{what}} is overdue: issue it now so new bookings aren't paused.",
+    fiscal_doc_late_client: "{{name}} hasn't issued the document for {{what}} yet. Report it if you need it.",
+    fiscal_doc_available: "{{name}} issued the document for {{what}}.",
+    selling_blocked: "New bookings paused: you have overdue tax documents. Issue them or dispute.",
   },
 };
 
@@ -50,8 +64,8 @@ export function pushBody(kind: string, payload: Record<string, unknown>, lang: s
   if (!template) return null;
   const date = payload.starts_at
     ? new Intl.DateTimeFormat(l, { dateStyle: 'medium', timeStyle: 'short', timeZone: TZ }).format(new Date(String(payload.starts_at)))
-    : payload.ends_on
-      ? new Intl.DateTimeFormat(l, { dateStyle: 'long', timeZone: TZ }).format(new Date(String(payload.ends_on)))
+    : payload.ends_on || payload.due_at
+      ? new Intl.DateTimeFormat(l, { dateStyle: 'long', timeZone: TZ }).format(new Date(String(payload.ends_on ?? payload.due_at)))
       : '';
   const euro = (cents: unknown) => new Intl.NumberFormat(l, { style: 'currency', currency: 'EUR' }).format(Number(cents ?? 0) / 100);
   const values: Record<string, string> = {
@@ -63,6 +77,8 @@ export function pushBody(kind: string, payload: Record<string, unknown>, lang: s
     amount: euro(payload.amount_cents),
     refund: euro(payload.refund_cents),
     date,
+    // documenti fiscali: «titolo» del servizio, oppure «la mancia»
+    what: payload.subject === 'tip' || !payload.title ? (l === 'en' ? 'the tip' : 'la mancia') : l === 'en' ? `"${payload.title}"` : `«${payload.title}»`,
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, k: string) => values[k] ?? '');
 }

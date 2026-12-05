@@ -130,12 +130,14 @@ Deno.serve(async (req) => {
   const endsAt = new Date(startsAt.getTime() + durationMin * 60_000);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address, available_until`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address, available_until, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     // fasce proprie dell'offerta, altrimenti policy predefinita del venditore (se non ne ha, vale la standard)
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
   ]);
   if (!account?.charges_enabled) return json({ error: 'seller_not_ready' }, 409);
+  // nuove vendite sospese (documenti fiscali in ritardo): le sessioni già vendute restano valide
+  if (seller?.selling_blocked_at) return json({ error: 'seller_blocked' }, 409);
   // Disponibilità risolta (offerta → servizio → generale), giorni chiusi e occupato: il controllo vero sta nel database.
   // Un link "Invia slot" ha giorni e fasce propri e non usa questa disponibilità (resta il vincolo anti-sovrapposizione sulle prenotazioni).
   if (instant) {

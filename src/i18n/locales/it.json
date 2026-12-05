@@ -188,7 +188,8 @@
       "link_not_found": "Questo link non è più valido.",
       "wrong_session_count": "Scegli esattamente tutte le sessioni del pacchetto.",
       "not_available_now": "Il venditore non è più disponibile ora.",
-      "not_enough_time": "Il venditore non è disponibile per tutta questa durata: scegline una più breve."
+      "not_enough_time": "Il venditore non è disponibile per tutta questa durata: scegline una più breve.",
+      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti."
     },
     "offersTitle": "Offerte",
     "servicesSection": "Servizi",
@@ -1079,7 +1080,8 @@
     "tipErrors": {
       "bad_amount": "Scegli un importo da 1 a 200 euro.",
       "not_completed": "Puoi lasciare la mancia solo a sessione conclusa.",
-      "seller_not_ready": "Il venditore non può ancora ricevere pagamenti."
+      "seller_not_ready": "Il venditore non può ancora ricevere pagamenti.",
+      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti."
     },
     "report": "Segnala un problema",
     "support": "Assistenza",
@@ -1144,7 +1146,8 @@
       "bad_minutes": "Durata non valida.",
       "limit_reached": "Hai raggiunto il massimo di 60 minuti.",
       "extend_failed": "La banca non ha autorizzato i minuti in più. Riprova o termina la chiamata.",
-      "busy": "Un attimo: riprova."
+      "busy": "Un attimo: riprova.",
+      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti."
     },
     "ringLeftSeller": "{{name}} ha ancora {{seconds}} secondi per rispondere.",
     "micOn": "Attiva microfono",
@@ -1260,7 +1263,14 @@
       "tag_accepted": "{{name}} ha accettato il tag nel tuo post.",
       "review_shared": "{{name}} ha ricondiviso la tua recensione in un post. Vuoi restare anonimo o mostrarti con nome e foto?",
       "booking_no_show_seller": "{{name}} risulta assente a «{{title}}» del {{date}}: nessun check-in. Se c'era, correggi entro 24 ore.",
-      "booking_no_show_client": "Risulti assente a «{{title}}» del {{date}}: nessun check-in. Se c'eri, contesta entro 24 ore."
+      "booking_no_show_client": "Risulti assente a «{{title}}» del {{date}}: nessun check-in. Se c'eri, contesta entro 24 ore.",
+      "fiscal_doc_new": "Pagamento ricevuto per {{what}}: rilascia il documento di {{amount}} entro il {{date}}.",
+      "fiscal_credit_note": "Rimborso per {{what}}: emetti una nota di credito di {{amount}} entro il {{date}}.",
+      "fiscal_doc_reminder": "Promemoria: il documento di {{amount}} per {{what}} va rilasciato entro il {{date}}.",
+      "fiscal_doc_late_seller": "Il documento di {{amount}} per {{what}} è in ritardo: rilascialo subito per non bloccare le nuove prenotazioni.",
+      "fiscal_doc_late_client": "{{name}} non ha ancora rilasciato il documento per {{what}}. Se ti serve, segnalalo.",
+      "fiscal_doc_available": "{{name}} ha rilasciato il documento per {{what}}.",
+      "selling_blocked": "Nuove prenotazioni sospese: hai documenti fiscali in ritardo. Rilasciali o contesta."
     },
     "markRead": "Segna lette",
     "today": "Oggi",
@@ -1272,7 +1282,8 @@
     "hourAgo_one": "{{count}} h fa",
     "hourAgo_other": "{{count}} h fa",
     "stayAnon": "Resto anonimo",
-    "showMe": "Mi mostro"
+    "showMe": "Mi mostro",
+    "fiscalTip": "la mancia"
   },
   "create": {
     "title": "Cosa vuoi creare?",

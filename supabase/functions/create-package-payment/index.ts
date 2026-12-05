@@ -56,11 +56,13 @@ Deno.serve(async (req) => {
   for (let i = 1; i < sorted.length; i++) if (sorted[i].getTime() < sorted[i - 1].getTime() + durationMin * 60_000) return json({ error: 'slot_unavailable' }, 409);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
   ]);
   if (!account?.charges_enabled) return json({ error: 'seller_not_ready' }, 409);
+  // nuove vendite sospese (documenti fiscali in ritardo): le sessioni già vendute restano valide
+  if (seller?.selling_blocked_at) return json({ error: 'seller_blocked' }, 409);
   // ogni sessione deve stare in una finestra continua della disponibilità del servizio (o generale), non chiusa e non occupata
   for (const s of sorted) {
     const { data: covered, error: coverError } = await admin.rpc('schedule_covers', {
