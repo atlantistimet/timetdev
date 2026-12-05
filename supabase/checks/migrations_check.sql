@@ -78,7 +78,8 @@ with c(migrazione, controllo, ok) as (values
   ('0050', 'trigger fiscal_doc_on_call_settled', exists(select 1 from pg_trigger where tgname='fiscal_doc_on_call_settled')),
   ('0050', 'table app_settings',            exists(select 1 from information_schema.tables where table_schema='public' and table_name='app_settings')),
   ('0050', 'bucket fiscal-docs',            exists(select 1 from storage.buckets where id='fiscal-docs')),
-  ('0050', 'job sweep-fiscal-docs',         exists(select 1 from cron.job where jobname='sweep-fiscal-docs'))
+  ('0050', 'job sweep-fiscal-docs',         exists(select 1 from cron.job where jobname='sweep-fiscal-docs')),
+  ('0050', 'function my_fiscal_documents',  exists(select 1 from pg_proc where proname='my_fiscal_documents'))
 )
 select migrazione,
        case when bool_and(ok) then 'ok' else 'MANCA' end as stato,

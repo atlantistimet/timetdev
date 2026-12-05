@@ -5,7 +5,8 @@
 -- Li riempie il database (trigger su `payments`), quindi le funzioni di pagamento non cambiano. Le mance restano
 -- righe di `payments` (tip_booking_id / tip_call_id): niente tabella a parte.
 --
--- Il documento che il venditore deve rilasciare al cliente nasce dal pagamento, non dalla sessione:
+-- Il documento fiscale (fattura, ricevuta, documento commerciale) lo prepara il venditore e lo carica in PDF o JPG;
+-- il cliente lo trova nella sua prenotazione. Il documento nasce dal pagamento, non dalla sessione:
 --   prenotazione e pacchetto → pagamento incassato; chiamata al minuto → chiusura dei conti a fine chiamata;
 --   mancia → pagamento della mancia.
 -- Scadenze: fattura e ricevuta occasionale 12 giorni, documento commerciale 24 ore.
@@ -129,8 +130,7 @@ create table if not exists fiscal_documents (
   due_at              timestamptz not null,
   released_at         timestamptz,
   declared_at         timestamptz,
-  file_path           text,                             -- nel bucket fiscal-docs: <id documento>/<uuid>.pdf
-  number              text,                             -- solo per le ricevute preparate da Timeet
+  file_path           text,                             -- nel bucket fiscal-docs: <id documento>/<uuid>.pdf o .jpg
   reminded_3d_at      timestamptz,
   reminded_7d_at      timestamptz,
   created_at          timestamptz not null default now(),
@@ -315,7 +315,7 @@ drop trigger if exists fiscal_doc_on_refund on payments;
 create trigger fiscal_doc_on_refund after update of refunded_cents on payments
   for each row execute function fiscal_doc_on_refund();
 
--- Documento rilasciato (caricato) o dichiarato inviato: lo si dice al cliente.
+-- Documento rilasciato (il venditore l'ha caricato): lo si dice al cliente, che lo trova nella prenotazione.
 create or replace function fiscal_doc_on_status() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -445,12 +445,12 @@ create table if not exists platform_invoices (
 alter table platform_invoices enable row level security;   -- nessuna policy: solo il server
 
 -- ---------------------------------------------------------------------------------------------------------------
--- Bucket privato dei documenti: <id documento>/<uuid>.pdf, solo PDF, massimo 10 MB.
--- Leggono il venditore e il cliente del documento; carica solo il server (funzione `fiscal-doc`).
+-- Bucket privato dei documenti: <id documento>/<uuid>.pdf|.jpg, PDF o JPG, massimo 10 MB.
+-- Leggono il venditore e il cliente del documento; si carica solo con l'indirizzo firmato della funzione `fiscal-doc`.
 -- ---------------------------------------------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('fiscal-docs', 'fiscal-docs', false, 10485760, array['application/pdf'])
-on conflict (id) do update set public = false, file_size_limit = 10485760, allowed_mime_types = array['application/pdf'];
+values ('fiscal-docs', 'fiscal-docs', false, 10485760, array['application/pdf', 'image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 10485760, allowed_mime_types = array['application/pdf', 'image/jpeg'];
 
 drop policy if exists fiscal_docs_read on storage.objects;
 create policy fiscal_docs_read on storage.objects for select to authenticated
@@ -486,22 +486,42 @@ create policy offers_read on offers for select using (
 );
 
 -- ---------------------------------------------------------------------------------------------------------------
--- Numerazione delle ricevute preparate da Timeet per chi vende come privato: progressivo per venditore e anno.
--- La usa solo la funzione `fiscal-doc` (service role).
+-- I miei documenti (come venditore e come cliente), con quello che serve a mostrarli: titolo, altra persona,
+-- data della prestazione e a quale prenotazione o chiamata appartengono (anche per mance e pacchetti).
 -- ---------------------------------------------------------------------------------------------------------------
-create table if not exists fiscal_receipt_counters (
-  seller_id uuid not null references profiles(id),
-  year      integer not null,
-  last      integer not null default 0,
-  primary key (seller_id, year)
-);
-alter table fiscal_receipt_counters enable row level security;   -- nessuna policy: solo il server
-
-create or replace function next_receipt_number(p_seller uuid, p_year integer) returns integer
-language sql security definer set search_path = public as $$
-  insert into fiscal_receipt_counters (seller_id, year, last) values (p_seller, p_year, 1)
-  on conflict (seller_id, year) do update set last = fiscal_receipt_counters.last + 1
-  returning last;
+create or replace function my_fiscal_documents()
+returns table (
+  id uuid, kind fiscal_doc_kind, parent_id uuid, status fiscal_doc_status, doc_type seller_doc_type,
+  subject_type fiscal_subject, subject_id uuid, role text, other_id uuid, other_name text,
+  title text, service_at timestamptz, total_cents integer, due_at timestamptz, released_at timestamptz,
+  file_path text, booking_id uuid, call_id uuid, package_id uuid, created_at timestamptz
+)
+language sql stable security definer set search_path = public as $$
+  select d.id, d.kind, d.parent_id, d.status, d.doc_type, d.subject_type, d.subject_id,
+         case when d.seller_id = auth.uid() then 'seller' else 'client' end,
+         o.id, o.full_name,
+         fiscal_subject_title(d.subject_type, d.subject_id),
+         coalesce(b.starts_at, c.started_at, c.created_at, tb.starts_at, tc.started_at, pk.starts_at, d.created_at),
+         d.total_cents, d.due_at, d.released_at, d.file_path,
+         coalesce(b.id, tb.id), coalesce(c.id, tc.id), case when d.subject_type = 'package' then d.subject_id end,
+         d.created_at
+    from fiscal_documents d
+    join profiles o on o.id = case when d.seller_id = auth.uid() then d.client_id else d.seller_id end
+    left join bookings b on d.subject_type = 'booking' and b.id = d.subject_id
+    left join calls c on d.subject_type = 'call' and c.id = d.subject_id
+    left join payments tp on d.subject_type = 'tip' and tp.id = d.subject_id
+    left join bookings tb on tb.id = tp.tip_booking_id
+    left join calls tc on tc.id = tp.tip_call_id
+    left join lateral (select min(starts_at) as starts_at from bookings where d.subject_type = 'package' and package_id = d.subject_id) pk on true
+   where auth.uid() in (d.seller_id, d.client_id)
+   order by d.due_at;
 $$;
-revoke execute on function next_receipt_number(uuid, integer) from public, anon, authenticated;
-grant execute on function next_receipt_number(uuid, integer) to service_role;
+revoke execute on function my_fiscal_documents() from public, anon;
+grant execute on function my_fiscal_documents() to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Assistenza: «Segnala» (cliente, documento non arrivato) e «Contesta» (venditore, blocco) indicano il documento.
+-- ---------------------------------------------------------------------------------------------------------------
+alter table support_tickets drop constraint if exists support_tickets_ref_type_check;
+alter table support_tickets add constraint support_tickets_ref_type_check
+  check (ref_type in ('booking', 'call', 'profile', 'post', 'fiscal_document'));
