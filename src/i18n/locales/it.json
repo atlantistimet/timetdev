@@ -1064,7 +1064,7 @@
     "tipOther": "Altro",
     "tipCustom": "Importo in euro",
     "tipRange": "Da 1 a 200 euro.",
-    "tipNoFee": "La mancia va tutta al venditore: Timeet non trattiene nulla.",
+    "tipNoFee": "Per te nessuna commissione: paghi solo la mancia.",
     "tipContinue": "Vai al pagamento",
     "tipPay": "Mancia di {{amount}}",
     "tipThanks": "Grazie! La mancia è stata inviata.",

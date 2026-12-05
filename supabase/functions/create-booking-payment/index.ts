@@ -8,7 +8,7 @@
 // se il pagamento non parte o fallisce (webhook).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
-import { bookingFees } from '../_shared/fees.ts';
+import { bookingFees, SELLER_PRICING_COLUMNS } from '../_shared/fees.ts';
 import { STANDARD_TIERS } from '../_shared/cancel.ts';
 import { discountedCents, offerApplies, type Validity } from '../_shared/validity.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
   const endsAt = new Date(startsAt.getTime() + durationMin * 60_000);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select('is_pro, travel_fee_cents, place_address, available_until').eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address, available_until`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     // fasce proprie dell'offerta, altrimenti policy predefinita del venditore (se non ne ha, vale la standard)
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
   const extraCents = link
     ? place === 'domicilio' ? link.extra_travel_cents : place === 'sede' ? link.extra_space_cents : 0
     : place === 'domicilio' ? seller!.travel_fee_cents : place === 'sede' ? service.space_fee_cents : 0;
-  const fees = bookingFees(priceCents + extraCents, seller!.is_pro);
+  const fees = bookingFees(priceCents + extraCents, seller);
 
   const { data: booking, error: bookingError } = await admin
     .from('bookings')

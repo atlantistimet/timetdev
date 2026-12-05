@@ -1,31 +1,35 @@
-// Commissioni Timeet su una prenotazione (importi in centesimi). Unica fonte di verità lato server.
-//  - da 15 € in su: cliente 1 € fisso; venditore 1 € + 5%
-//  - sotto i 15 €: cliente 5%; venditore 5%
-//  - venditore Pro: solo il 5% (niente quota fissa)
+// Commissioni Timeet nei pagamenti (importi in centesimi). Le formule stanno nel motore dei prezzi (`pricing.ts`,
+// lo stesso file che usa l'app): qui solo l'adattamento ai dati del venditore e le costanti delle chiamate.
+//  - prenotazioni e pacchetti: fisso a scaglioni (0 / 0,50 / 1,00 / 1,50 €) a testa + 5% (con IVA 22%) al venditore; Pro: niente fisso
+//  - chiamate al minuto: il cliente paga solo 0,50 € sul primo blocco; il venditore 0,50 € (Pro: no) + 5% su ogni blocco
+//  - mance: solo il 5% al venditore, niente fisso
 // La base di calcolo è prezzo del servizio + eventuale extra (trasferta/spazio).
-export const FIXED_FEE_CENTS = 100;
-export const FIXED_FEE_THRESHOLD_CENTS = 1500;
-export const PERCENT_FEE = 0.05;
+import { feeBreakdown, type FeeKind } from './pricing.ts';
 
 export type Fees = { clientFeeCents: number; sellerFeeCents: number; applicationFeeCents: number; totalChargeCents: number };
 
-export function bookingFees(baseCents: number, isPro: boolean): Fees {
-  const percent = Math.round(baseCents * PERCENT_FEE);
-  const fixedApplies = baseCents >= FIXED_FEE_THRESHOLD_CENTS;
-  const clientFeeCents = fixedApplies ? FIXED_FEE_CENTS : percent;
-  const sellerFeeCents = isPro ? percent : fixedApplies ? FIXED_FEE_CENTS + percent : percent;
-  return {
-    clientFeeCents,
-    sellerFeeCents,
-    applicationFeeCents: clientFeeCents + sellerFeeCents,
-    totalChargeCents: baseCents + clientFeeCents,
-  };
+/** Dati del venditore che servono al calcolo: colonne `is_pro, tax_regime, vat_rate` di `profiles`. */
+export type SellerPricing = { is_pro?: boolean | null; tax_regime?: string | null; vat_rate?: number | string | null };
+export const SELLER_PRICING_COLUMNS = 'is_pro, tax_regime, vat_rate';
+
+/** Aliquota IVA usata per il prezzo: solo il regime ordinario applica IVA (come `vatRateForPricing` nell'app). */
+export function sellerVatRate(s: SellerPricing | null | undefined): number {
+  const rate = s?.vat_rate === null || s?.vat_rate === undefined ? 0 : Number(s.vat_rate);
+  return s?.tax_regime === 'ordinario' && rate > 0 ? rate : 0;
 }
 
+function fees(priceCents: number, seller: SellerPricing | null | undefined, kind: FeeKind, isFirstBlock = true): Fees {
+  const b = feeBreakdown({ priceCents, vatRatePct: sellerVatRate(seller), isPro: !!seller?.is_pro, kind, isFirstBlock });
+  return { clientFeeCents: b.clientFeeCents, sellerFeeCents: b.sellerFeeCents, applicationFeeCents: b.applicationFeeCents, totalChargeCents: b.totalChargeCents };
+}
+
+export const bookingFees = (baseCents: number, seller: SellerPricing | null | undefined): Fees => fees(baseCents, seller, 'booking');
+export const packageFees = (baseCents: number, seller: SellerPricing | null | undefined): Fees => fees(baseCents, seller, 'package');
+export const tipFees = (amountCents: number, seller: SellerPricing | null | undefined): Fees => fees(amountCents, seller, 'tip');
+export const callBlockFees = (baseCents: number, isFirstBlock: boolean, seller: SellerPricing | null | undefined): Fees =>
+  fees(baseCents, seller, 'call', isFirstBlock);
+
 // ---------- Chiamate al minuto ----------
-// Cliente: 5% + 0,50 € sul totale dei minuti; venditore: 5% + 0,50 € (Pro: solo 5%).
-// Con più blocchi da 15 minuti la quota fissa si applica una volta sola, sul primo blocco.
-export const CALL_FIXED_FEE_CENTS = 50;
 export const CALL_BLOCK_MIN = 15;
 export const CALL_MIN_BILLED_MIN = 5;
 export const CALL_MAX_MIN = 60;
@@ -33,13 +37,6 @@ export const CALL_RING_SECONDS = 60;
 /** I battiti arrivano ogni 10 s: oltre questa soglia senza battiti la persona è considerata caduta. */
 export const CALL_STALE_SECONDS = 75;
 
-export function callBlockFees(baseCents: number, isFirstBlock: boolean, isPro: boolean) {
-  const percent = Math.round(baseCents * PERCENT_FEE);
-  const fixed = isFirstBlock ? CALL_FIXED_FEE_CENTS : 0;
-  const clientFeeCents = percent + fixed;
-  const sellerFeeCents = percent + (isPro ? 0 : fixed);
-  return { clientFeeCents, sellerFeeCents, applicationFeeCents: clientFeeCents + sellerFeeCents, totalChargeCents: baseCents + clientFeeCents };
-}
 /** Tariffa minima al minuto: sotto, la commissione (con la quota fissa) supererebbe l'incasso dei 5 minuti minimi. */
 export const CALL_MIN_RATE_CENTS = 50;
 export const CALL_AWAITING_PAYMENT_MINUTES = 15;

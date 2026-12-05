@@ -14,7 +14,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
-import { callBlockFees, CALL_BLOCK_MIN, CALL_MAX_MIN, CALL_MIN_RATE_CENTS, CALL_RING_SECONDS } from '../_shared/fees.ts';
+import { callBlockFees, SELLER_PRICING_COLUMNS, CALL_BLOCK_MIN, CALL_MAX_MIN, CALL_MIN_RATE_CENTS, CALL_RING_SECONDS } from '../_shared/fees.ts';
 import { CALL_COLUMNS, cancelHolds, closeWithoutCharge, extendCall, finishCall, heldMinutes, tickCall, type CallRow } from '../_shared/calls.ts';
 
 const EXTRA_MINUTES = [5, 10, 15, 30];
@@ -164,7 +164,7 @@ async function start(admin: ReturnType<typeof createClient>, userId: string, ema
   if (service.rate_cents_per_min < CALL_MIN_RATE_CENTS) return json({ error: 'rate_too_low' }, 409);
 
   const [{ data: seller }, { data: account }, { data: live }, { data: busyBooking }, { data: myLive }] = await Promise.all([
-    admin.from('profiles').select('is_pro, available_until').eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, available_until`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('calls').select('id').eq('seller_id', service.seller_id).in('status', ['ringing', 'active']).limit(1),
     admin.from('bookings').select('id').eq('seller_id', service.seller_id).eq('status', 'confirmed')
@@ -177,7 +177,7 @@ async function start(admin: ReturnType<typeof createClient>, userId: string, ema
   if (myLive?.length) return json({ error: 'call_in_progress' }, 409);
 
   const base = minutes * service.rate_cents_per_min;
-  const fees = callBlockFees(base, true, !!seller.is_pro);
+  const fees = callBlockFees(base, true, seller);
 
   const { data: call, error: callError } = await admin.from('calls').insert({
     client_id: userId, seller_id: service.seller_id, service_id: service.id, service_title: service.title,

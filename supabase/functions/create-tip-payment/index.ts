@@ -1,9 +1,11 @@
-// Mancia per il venditore di una sessione conclusa (addebito diretto sull'account del venditore, nessuna commissione Timeet).
+// Mancia per il venditore di una sessione conclusa (addebito diretto sull'account del venditore). Il cliente paga solo la mancia;
+// Timeet trattiene dal venditore il 5% (con IVA 22%), senza quota fissa (motore dei prezzi, tipo `tip`).
 // Corpo: { booking_id | call_id, amount_cents } con importo da 1 € a 200 €. Solo il cliente della prenotazione o della chiamata, solo se è conclusa.
 // Risposta: { paid: true, amount_cents } se per una chiamata si è addebitata la carta già salvata; altrimenti { client_secret, stripe_account, amount_cents } per il modulo di pagamento. Il pagamento si registra in `payments` con tip_booking_id o tip_call_id.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
+import { SELLER_PRICING_COLUMNS, tipFees } from '../_shared/fees.ts';
 
 type PI = { id: string; client_secret: string };
 const MIN_TIP_CENTS = 100;
@@ -40,8 +42,12 @@ Deno.serve(async (req) => {
     target = { id: call.id, client_id: call.client_id, seller_id: call.seller_id, title: call.service_title };
   }
 
-  const { data: account } = await admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', target.seller_id).maybeSingle();
+  const [{ data: account }, { data: seller }] = await Promise.all([
+    admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', target.seller_id).maybeSingle(),
+    admin.from('profiles').select(SELLER_PRICING_COLUMNS).eq('id', target.seller_id).maybeSingle(),
+  ]);
   if (!account?.charges_enabled) return json({ error: 'seller_not_ready' }, 409);
+  const fee = tipFees(amount!, seller).applicationFeeCents;
 
   try {
     // Chiamata: la carta usata per la chiamata è già salvata sull'account del venditore → mancia con un solo tocco, senza reinserirla.
@@ -52,14 +58,14 @@ Deno.serve(async (req) => {
           const prev = await stripeRequest<{ payment_method: string | null; customer: string | null }>('GET', `/v1/payment_intents/${first.stripe_payment_intent_id}`, undefined, { stripeAccount: account.stripe_account_id });
           if (prev.payment_method && prev.customer) {
             const saved = await stripeRequest<{ id: string; status: string }>('POST', '/v1/payment_intents', {
-              amount: amount!, currency: 'eur', customer: prev.customer, payment_method: prev.payment_method, off_session: true, confirm: true,
+              amount: amount!, currency: 'eur', customer: prev.customer, payment_method: prev.payment_method, off_session: true, confirm: true, application_fee_amount: fee,
               description: `Mancia: ${target.title ?? ''}`,
               metadata: { tip_call_id: target.id, payer_id: user.id, seller_id: target.seller_id },
             }, { idempotencyKey: `timeet-tip-saved-${target.id}-${crypto.randomUUID()}`, stripeAccount: account.stripe_account_id });
             if (saved.status === 'succeeded') {
               await admin.from('payments').insert({
                 payer_id: user.id, seller_id: target.seller_id, stripe_account_id: account.stripe_account_id, stripe_payment_intent_id: saved.id,
-                status: 'pending', amount_cents: amount!, application_fee_cents: 0, tip_call_id: target.id,
+                status: 'pending', amount_cents: amount!, application_fee_cents: fee, tip_call_id: target.id,
               });
               return json({ paid: true, amount_cents: amount });
             }
@@ -72,6 +78,7 @@ Deno.serve(async (req) => {
     const pi = await stripeRequest<PI>('POST', '/v1/payment_intents', {
       amount: amount!,
       currency: 'eur',
+      application_fee_amount: fee,
       automatic_payment_methods: { enabled: true },
       description: `Mancia: ${target.title ?? ''}`,
       metadata: { [body.booking_id ? 'tip_booking_id' : 'tip_call_id']: target.id, payer_id: user.id, seller_id: target.seller_id },
@@ -79,7 +86,7 @@ Deno.serve(async (req) => {
 
     const { error: payError } = await admin.from('payments').insert({
       payer_id: user.id, seller_id: target.seller_id, stripe_account_id: account.stripe_account_id,
-      stripe_payment_intent_id: pi.id, status: 'pending', amount_cents: amount!, application_fee_cents: 0,
+      stripe_payment_intent_id: pi.id, status: 'pending', amount_cents: amount!, application_fee_cents: fee,
       ...(body.booking_id ? { tip_booking_id: target.id } : { tip_call_id: target.id }),
     });
     if (payError) throw payError;

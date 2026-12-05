@@ -3,11 +3,11 @@
 //  - blocco iniziale = minuti scelti dal cliente (5–60) × tariffa, autorizzato sulla carta (cattura manuale); altri minuti solo se il cliente li aggiunge (fino a 60 totali)
 //  - si pagano i minuti collegati, arrotondati per eccesso, minimo 5 e massimo 60; il conteggio parte quando il venditore risponde
 //  - nessun addebito se il venditore non risponde entro 60 s o rifiuta; se la linea cade si paga fino all'ultimo battito di presenza
-//  - commissioni: 5% + 0,50 € a testa (fisso una volta sola per chiamata)
+//  - commissioni (motore dei prezzi): cliente 0,50 € sul primo blocco; venditore 0,50 € (Pro: no) + 5% con IVA su ogni blocco
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { stripeRequest, StripeError } from './stripe.ts';
 import {
-  callBlockFees, CALL_AWAITING_PAYMENT_MINUTES, CALL_BLOCK_MIN, CALL_MAX_MIN, CALL_MIN_BILLED_MIN, CALL_STALE_SECONDS,
+  callBlockFees, SELLER_PRICING_COLUMNS, CALL_AWAITING_PAYMENT_MINUTES, CALL_BLOCK_MIN, CALL_MAX_MIN, CALL_MIN_BILLED_MIN, CALL_STALE_SECONDS,
 } from './fees.ts';
 
 /** Minuti bloccati in tutto: la somma dei blocchi autorizzati (i vecchi blocchi erano sempre da 15). */
@@ -78,7 +78,7 @@ export async function settleCall(admin: Admin, call: CallRow): Promise<void> {
   const billed = Math.min(Math.max(Math.ceil(seconds / 60), Math.min(CALL_MIN_BILLED_MIN, heldMin)), heldMin, CALL_MAX_MIN);
 
   const [{ data: seller }, { data: pays }] = await Promise.all([
-    admin.from('profiles').select('is_pro').eq('id', call.seller_id).single(),
+    admin.from('profiles').select(SELLER_PRICING_COLUMNS).eq('id', call.seller_id).single(),
     admin.from('payments').select('id, stripe_payment_intent_id, stripe_account_id, status, call_block, call_minutes, payer_id, seller_id').eq('call_id', call.id).order('call_block'),
   ]);
   let base = 0, clientFee = 0, sellerFee = 0, ok = true, offset = 0; // offset = minuti dei blocchi precedenti
@@ -95,7 +95,7 @@ export async function settleCall(admin: Admin, call: CallRow): Promise<void> {
       continue;
     }
     const blockBase = used * call.rate_cents_per_min;
-    const fees = callBlockFees(blockBase, block === 0, !!seller?.is_pro);
+    const fees = callBlockFees(blockBase, block === 0, seller);
     base += blockBase; clientFee += fees.clientFeeCents; sellerFee += fees.sellerFeeCents;
     if (p.status === 'captured') continue;
     const done = await stripeSafe(() => stripeRequest('POST', `/v1/payment_intents/${p.stripe_payment_intent_id}/capture`, {
@@ -120,12 +120,12 @@ export async function extendCall(admin: Admin, call: CallRow, minutes: number): 
   const fail = async () => { await admin.from('calls').update({ extending_since: null }).eq('id', call.id); return 'failed' as const; };
   try {
     const { data: first } = await admin.from('payments').select('stripe_payment_intent_id, stripe_account_id').eq('call_id', call.id).eq('call_block', 0).single();
-    const { data: seller } = await admin.from('profiles').select('is_pro').eq('id', call.seller_id).single();
+    const { data: seller } = await admin.from('profiles').select(SELLER_PRICING_COLUMNS).eq('id', call.seller_id).single();
     if (!first) return await fail();
     const prev = await stripeRequest<{ payment_method: string | null; customer: string | null }>('GET', `/v1/payment_intents/${first.stripe_payment_intent_id}`, undefined, { stripeAccount: first.stripe_account_id });
     if (!prev.payment_method || !prev.customer) return await fail();
     const block = call.blocks_held; // indice del nuovo blocco (0 = primo)
-    const fees = callBlockFees(minutes * call.rate_cents_per_min, false, !!seller?.is_pro);
+    const fees = callBlockFees(minutes * call.rate_cents_per_min, false, seller);
     const pi = await stripeRequest<{ id: string; status: string }>('POST', '/v1/payment_intents', {
       amount: fees.totalChargeCents, currency: 'eur', customer: prev.customer, payment_method: prev.payment_method,
       off_session: true, confirm: true, capture_method: 'manual', application_fee_amount: fees.applicationFeeCents,

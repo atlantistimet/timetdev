@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
+import { feeBreakdown } from '@/lib/pricing';
 import { supabase } from '@/lib/supabase';
 
 /** Le chiamate funzionano dal browser e nell'app installata (build di sviluppo o di produzione), non in Expo Go: manca la libreria LiveKit nativa. */
@@ -13,12 +14,12 @@ export const CALL_MAX_MIN = 60;
 export const CALL_MIN_RATE_CENTS = 50;
 /** Minuti che il cliente può aggiungere durante la chiamata. */
 export const CALL_EXTRA_MINUTES = [5, 10, 15, 30];
-const CALL_FIXED_FEE_CENTS = 50;
-
-/** Importo che il cliente paga per `minutes` minuti: tariffa × minuti + 5% + 0,50 € fisso. */
-export function clientCallTotal(rateCents: number, minutes: number): number {
-  const base = rateCents * minutes;
-  return base + Math.round(base * 0.05) + CALL_FIXED_FEE_CENTS;
+/**
+ * Importo che il cliente paga per `minutes` minuti (motore dei prezzi, tipo `call`): tariffa × minuti,
+ * più 0,50 € solo sul primo blocco. I minuti aggiunti dopo (`firstBlock` falso) costano solo la tariffa.
+ */
+export function clientCallTotal(rateCents: number, minutes: number, firstBlock = true): number {
+  return feeBreakdown({ priceCents: rateCents * minutes, vatRatePct: 0, kind: 'call', isFirstBlock: firstBlock }).totalChargeCents;
 }
 
 export type CallStatus = 'awaiting_payment' | 'ringing' | 'active' | 'ended' | 'missed' | 'declined' | 'cancelled';

@@ -339,7 +339,7 @@ export default function CallScreen() {
                 {CALL_EXTRA_MINUTES.filter((m) => held + m <= CALL_MAX_MIN).map((m) => (
                   <Pressable key={m} accessibilityRole="button" disabled={adding} onPress={() => void add(m)} style={[styles.addChip, { backgroundColor: theme.bg, opacity: adding ? 0.5 : 1 }]}>
                     <Text style={[styles.addMin, { color: theme.text }]}>{`+${m}'`}</Text>
-                    <Text style={[styles.holdSub, { color: theme.muted }]}>{fmt(clientCallTotal(call.rate_cents_per_min, m) - 50)}</Text>
+                    <Text style={[styles.holdSub, { color: theme.muted }]}>{fmt(clientCallTotal(call.rate_cents_per_min, m, false))}</Text>
                   </Pressable>
                 ))}
               </View>

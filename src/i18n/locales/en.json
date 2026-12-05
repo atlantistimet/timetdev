@@ -1064,7 +1064,7 @@
     "tipOther": "Other",
     "tipCustom": "Amount in euros",
     "tipRange": "From 1 to 200 euros.",
-    "tipNoFee": "The whole tip goes to the seller: Timeet keeps nothing.",
+    "tipNoFee": "No fee for you: you only pay the tip.",
     "tipContinue": "Go to payment",
     "tipPay": "Tip of {{amount}}",
     "tipThanks": "Thank you! Your tip was sent.",

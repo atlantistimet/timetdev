@@ -6,7 +6,7 @@
 // Se anche una sola non si può prenotare, si annullano tutte. Risposta: { package_id, client_secret, stripe_account, amount_cents }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
-import { bookingFees } from '../_shared/fees.ts';
+import { packageFees, SELLER_PRICING_COLUMNS } from '../_shared/fees.ts';
 import { STANDARD_TIERS } from '../_shared/cancel.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
 
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
   for (let i = 1; i < sorted.length; i++) if (sorted[i].getTime() < sorted[i - 1].getTime() + durationMin * 60_000) return json({ error: 'slot_unavailable' }, 409);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select('is_pro, travel_fee_cents, place_address').eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
   ]);
@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
 
   const extraEach = place === 'domicilio' ? seller!.travel_fee_cents : place === 'sede' ? service.space_fee_cents : 0;
   const baseTotal = service.price_cents! + extraEach * sessions;
-  const fees = bookingFees(baseTotal, seller!.is_pro);
+  const fees = packageFees(baseTotal, seller);
   const priceParts = split(service.price_cents!, sessions);
   const clientFeeParts = split(fees.clientFeeCents, sessions);
   const sellerFeeParts = split(fees.sellerFeeCents, sessions);
