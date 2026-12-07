@@ -11,7 +11,7 @@ import { shareOrderSummary } from '@/lib/order-summary';
 import { fonts, useTheme } from '@/theme';
 
 /**
- * Acquisto come azienda di una prenotazione o di una chiamata. Al venditore: a chi intestare la fattura e quanta
+ * Dati per il documento di una prenotazione o di una chiamata. Al venditore: a chi intestare fattura o ricevuta e quanta
  * ritenuta trattiene il cliente. All'azienda: quanto versare, entro quando, e il «Riepilogo dell'ordine».
  */
 export function WithholdingCard({ bookingId, callId, packageId }: { bookingId?: string; callId?: string; packageId?: string | null }) {
@@ -43,10 +43,10 @@ export function WithholdingCard({ bookingId, callId, packageId }: { bookingId?: 
       <Text style={[styles.label, { color: theme.muted }]}>{t('business.section')}</Text>
       <View style={[styles.card, { backgroundColor: theme.surface }]}>
         <View style={styles.head}>
-          <Ionicons name="business-outline" size={20} color={theme.text} />
+          <Ionicons name={p.isBusiness ? 'business-outline' : 'person-outline'} size={20} color={theme.text} />
           <View style={styles.flex}>
             <Text style={[styles.title, { color: theme.text }]}>{p.billingName}</Text>
-            <Text style={[styles.sub, { color: theme.muted }]}>{[`${t('business.vat')} ${p.vatNumber}`, p.sdiOrPec, p.address].filter(Boolean).join(' · ')}</Text>
+            <Text style={[styles.sub, { color: theme.muted }]}>{[t(`business.doc.${p.docRequest}`), p.vatNumber ? `${t('business.vat')} ${p.vatNumber}` : null, p.taxCode ? `${t('business.taxCode')} ${p.taxCode}` : null, p.sdiOrPec, p.address].filter(Boolean).join(' · ')}</Text>
           </View>
         </View>
         {p.withholdingCents > 0 ? (

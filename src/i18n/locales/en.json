@@ -1929,22 +1929,17 @@
     }
   },
   "business": {
-    "row": "Buying for your business?",
-    "rowSub": "Add your invoice details",
-    "rowOn": "VAT {{vat}} · invoice",
     "change": "Change",
     "blocked": "This seller is subject to withholding tax: you can only buy as a private individual.",
-    "sheetTitle": "Business details",
     "vat": "VAT number",
     "verified": "VAT number verified",
     "name": "Business name",
-    "nameFromRegistry": "Business name (from the register)",
+    "nameFromRegistry": "From the VAT register",
     "dest": "Recipient code or certified email",
     "destHint": "7 characters, or the PEC address",
     "savedHint": "We save them for next time. You can change them whenever you like.",
     "use": "Use these details",
-    "private": "Buy as a private individual",
-    "section": "Business purchase",
+    "section": "Document details",
     "withholdingRow": "20% withholding you will pay",
     "withheldByClient": "Withheld by the client",
     "note": "You pay net of withholding tax. Pay it with form F24, code 1040, by {{date}}, and give the seller the Certificazione Unica.",
@@ -1958,7 +1953,9 @@
       "vat_unavailable": "VAT verification is not responding. Try again shortly, or buy as a private individual.",
       "sdi_invalid": "Invalid recipient code or certified email",
       "sdi_required": "Enter the recipient code or certified email",
-      "name_required": "Enter the business name"
+      "name_required": "Enter the business name",
+      "tax_code_invalid": "Invalid tax code",
+      "address_invalid": "Complete the address: street, 5-digit postcode, city and province code"
     },
     "summary": {
       "button": "Order summary",
@@ -1974,6 +1971,31 @@
       "cu": "The Certificazione Unica must be given to the seller and filed with the Italian Revenue Agency, normally by 16 March {{year}}.",
       "docFromSeller": "The invoice or receipt will come from the seller.",
       "notFiscal": "This summary is not a tax document. Paying the tax and certifying it are the client's duties: Timeet pays nothing on their behalf."
-    }
+    },
+    "buyAs": "Buying as",
+    "kind": {
+      "privato": "Private",
+      "societa": "Company"
+    },
+    "wantInvoice": "Need an invoice?",
+    "addData": "Add your invoice details",
+    "savedCompany": "VAT {{vat}} · invoice",
+    "savedInvoice": "Invoice",
+    "savedReceipt": "Receipt",
+    "doc": {
+      "fattura": "Invoice",
+      "ricevuta": "Receipt"
+    },
+    "noInvoice": "This seller can only issue a receipt.",
+    "sheetCompany": "Invoice details",
+    "sheetPrivate": "Invoice or receipt",
+    "fullName": "Full name",
+    "street": "Street and number",
+    "postalCode": "Postcode",
+    "city": "City",
+    "province": "Prov.",
+    "taxCode": "Tax code",
+    "destPrivate": "Recipient code or certified email (optional)",
+    "noDocument": "I don't need it"
   }
 }

@@ -1,82 +1,108 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
 import { ErrorText, TextField } from '@/components/ui';
-import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBusinessDefault, type Billing, type CheckoutInfo } from '@/lib/business';
+import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo } from '@/lib/business';
 import { fonts, useTheme } from '@/theme';
 
 export type BusinessState = {
-  billing: Billing | null;
+  profiles: BillingProfiles;
   info: CheckoutInfo;
-  /** Compro per la mia attività (dati salvati e acquisto permesso verso questo venditore). */
+  /** La scelta dell'interruttore «Acquisti come». */
+  mode: BuyerKind;
+  /** Compro come società: dati salvati e acquisto permesso verso questo venditore. */
   asBusiness: boolean;
+  /** «Società» scelto ma senza dati (o non permesso): non si può ancora pagare. */
+  incomplete: boolean;
   /** Scatta la ritenuta: si paga il netto. */
   withholding: boolean;
-  /** La scelta fatta in questa schermata. */
-  choose: (use: boolean) => void;
+  setMode: (mode: BuyerKind) => void;
+  /** Il privato non vuole più chiedere il documento. */
+  dropDocument: () => Promise<void>;
   reload: () => Promise<void>;
 };
 
+const NO_INFO: CheckoutInfo = { withholding: false, business_blocked: false, vat_rate: 0, invoice_available: true };
+
 export function useBusiness(sellerId: string | null | undefined): BusinessState {
-  const [data, setData] = useState<{ billing: Billing | null; info: CheckoutInfo }>({ billing: null, info: { withholding: false, business_blocked: false, vat_rate: 0 } });
-  const [choice, setChoice] = useState<boolean | null>(null);
+  const [data, setData] = useState<{ profiles: BillingProfiles; info: CheckoutInfo }>({ profiles: { privato: null, societa: null }, info: NO_INFO });
+  const [choice, setChoice] = useState<BuyerKind | null>(null);
 
   useEffect(() => {
     if (!sellerId) return;
     let alive = true;
     (async () => {
-      const [billing, info] = await Promise.all([loadBilling(), loadCheckoutInfo(sellerId)]);
-      if (alive) setData({ billing, info });
+      const [profiles, info] = await Promise.all([loadBilling(), loadCheckoutInfo(sellerId)]);
+      if (alive) setData({ profiles, info });
     })();
     return () => {
       alive = false;
     };
   }, [sellerId]);
 
-  const asBusiness = !!data.billing && (choice ?? data.billing.use_by_default) && !data.info.business_blocked;
+  const reload = async () => {
+    const profiles = await loadBilling();
+    setData((d) => ({ ...d, profiles }));
+  };
+  const mode = choice ?? (data.profiles.societa?.use_by_default ? 'societa' : 'privato');
+  const asBusiness = mode === 'societa' && !!data.profiles.societa && !data.info.business_blocked;
   return {
     ...data,
+    mode,
     asBusiness,
+    incomplete: mode === 'societa' && !asBusiness,
     withholding: asBusiness && data.info.withholding,
-    choose: (use) => {
-      setChoice(use);
-      if (data.billing) void setBusinessDefault(use);
+    setMode: (next) => {
+      setChoice(next);
+      if (data.profiles.societa) void setBillingDefault('societa', next === 'societa');
     },
-    reload: async () => {
-      const billing = await loadBilling();
-      setData((d) => ({ ...d, billing }));
+    dropDocument: async () => {
+      await setBillingDefault('privato', false);
+      await reload();
     },
+    reload,
   };
 }
 
-/** Riga «Acquisti per la tua attività?» e foglio dal basso con i dati: la partita IVA si verifica prima di usarla. */
+/** «Acquisti come» Privato / Società, e sotto il pulsante che apre il foglio con i dati per il documento. */
 export function BusinessRow({ business, note }: { business: BusinessState; note?: string | null }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const { billing, asBusiness, info } = business;
-  const blocked = info.business_blocked;
+  const { mode, profiles, info } = business;
+  const company = mode === 'societa';
+  const blocked = company && info.business_blocked;
+  const saved = company ? profiles.societa : profiles.privato?.use_by_default ? profiles.privato : null;
+
+  const title = saved ? saved.billing_name : t(company ? 'business.addData' : 'business.wantInvoice');
+  const sub = blocked
+    ? t('business.blocked')
+    : saved
+      ? company
+        ? t('business.savedCompany', { vat: saved.vat_number })
+        : t(saved.doc_request === 'ricevuta' ? 'business.savedReceipt' : 'business.savedInvoice')
+      : null;
 
   return (
     <View style={styles.wrap}>
-      <Pressable
-        accessibilityRole="button"
-        disabled={blocked}
-        onPress={() => setOpen(true)}
-        style={[styles.row, { backgroundColor: asBusiness ? theme.ink : theme.surface }]}>
-        <Ionicons name="business-outline" size={22} color={asBusiness ? theme.accent : theme.text} />
+      <Text style={[styles.heading, { color: theme.text }]}>{t('business.buyAs')}</Text>
+      <View style={[styles.toggle, { backgroundColor: theme.surface }]}>
+        {(['privato', 'societa'] as const).map((k) => (
+          <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: mode === k }} onPress={() => business.setMode(k)} style={[styles.option, mode === k && { backgroundColor: theme.ink }]}>
+            <Text style={[styles.optionText, { color: mode === k ? theme.inkOn : theme.text }]}>{t(`business.kind.${k}`)}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable accessibilityRole="button" disabled={blocked} onPress={() => setOpen(true)} style={[styles.row, { backgroundColor: theme.surface }]}>
+        <Ionicons name={company ? 'business-outline' : 'document-text-outline'} size={22} color={theme.text} />
         <View style={styles.flex}>
-          <Text style={[styles.title, { color: asBusiness ? theme.inkOn : theme.text }]} numberOfLines={1}>
-            {asBusiness ? billing!.billing_name : t('business.row')}
-          </Text>
-          <Text style={[styles.sub, { color: asBusiness ? theme.inkMuted : theme.muted }]}>
-            {blocked ? t('business.blocked') : asBusiness ? t('business.rowOn', { vat: billing!.vat_number }) : t('business.rowSub')}
-          </Text>
+          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+          {sub ? <Text style={[styles.sub, { color: theme.muted }]}>{sub}</Text> : null}
         </View>
-        {blocked ? null : asBusiness ? <Text style={[styles.change, { color: theme.accent }]}>{t('business.change')}</Text> : <Ionicons name="chevron-forward" size={18} color={theme.muted} />}
+        {blocked ? null : saved ? <Text style={[styles.change, { color: theme.text }]}>{t('business.change')}</Text> : <Ionicons name="chevron-forward" size={18} color={theme.muted} />}
       </Pressable>
       {note ? (
         <View style={[styles.note, { backgroundColor: theme.accent }]}>
@@ -85,55 +111,66 @@ export function BusinessRow({ business, note }: { business: BusinessState; note?
         </View>
       ) : null}
       <SheetModal visible={open} onRequestClose={() => setOpen(false)}>
-        <BusinessSheet business={business} onClose={() => setOpen(false)} />
+        <BillingSheet key={mode} business={business} onClose={() => setOpen(false)} />
       </SheetModal>
     </View>
   );
 }
 
-function BusinessSheet({ business, onClose }: { business: BusinessState; onClose: () => void }) {
+function BillingSheet({ business, onClose }: { business: BusinessState; onClose: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const saved = business.billing;
-  const [vat, setVat] = useState(saved?.vat_number ?? '');
-  const [dest, setDest] = useState(saved?.sdi_code ?? saved?.pec ?? '');
-  const [name, setName] = useState(saved?.billing_name ?? '');
-  const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
+  const { height } = useWindowDimensions();
+  const company = business.mode === 'societa';
+  const saved = business.profiles[business.mode];
+  const canInvoice = business.info.invoice_available;
+  const [docRequest, setDocRequest] = useState<'fattura' | 'ricevuta'>(canInvoice ? (saved?.doc_request ?? 'fattura') : 'ricevuta');
+  const [form, setForm] = useState({
+    name: saved?.billing_name ?? '', street: saved?.street ?? '', postal_code: saved?.postal_code ?? '', city: saved?.city ?? '', province: saved?.province ?? '',
+    vat: saved?.vat_number ?? '', tax_code: saved?.tax_code ?? '', dest: saved?.sdi_code ?? saved?.pec ?? '',
+  });
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved?.vat_number ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const digits = vat.replace(/\D/g, '');
-  const checked = found?.vat === digits ? found : null;
-  const checking = digits.length === 11 && !checked;
+  const digits = form.vat.replace(/\D/g, '');
+  const checked = company && found?.vat === digits ? found : null;
+  const checking = company && digits.length === 11 && !checked;
 
   useEffect(() => {
-    if (digits.length !== 11 || found?.vat === digits) return;
+    if (!company || digits.length !== 11 || found?.vat === digits) return;
     let alive = true;
     (async () => {
       const r = await lookupVat(digits);
       if (!alive) return;
       setFound({ vat: digits, name: r.data?.name ?? null, errorKey: r.errorKey });
-      if (r.data) setName(r.data.name ?? '');
+      if (r.data?.name) setForm((f) => ({ ...f, name: r.data!.name! }));
     })();
     return () => {
       alive = false;
     };
-  }, [digits, found]);
+  }, [company, digits, found]);
 
   const verified = !!checked && !checked.errorKey;
-  const ready = verified && dest.trim().length > 0 && name.trim().length > 0 && !busy;
+  const filled = [form.name, form.street, form.postal_code, form.city, form.province, form.tax_code].every((v) => v.trim().length > 0);
+  const ready = filled && !busy && (!company || (verified && form.dest.trim().length > 0));
 
   const save = async () => {
     setBusy(true);
     setErrorKey(null);
-    const value = dest.trim();
-    const r = await saveBilling({ vat: digits, name: name.trim(), ...(value.includes('@') ? { pec: value } : { sdi: value }) });
+    const dest = form.dest.trim();
+    const r = await saveBilling({
+      kind: business.mode, name: form.name, tax_code: form.tax_code, street: form.street, postal_code: form.postal_code, city: form.city, province: form.province,
+      ...(dest.includes('@') ? { pec: dest } : { sdi_code: dest }),
+      ...(company ? { vat_number: digits } : { doc_request: docRequest }),
+    });
     if (r.errorKey) {
       setBusy(false);
       return setErrorKey(r.errorKey);
     }
     await business.reload();
-    business.choose(true);
+    if (company) business.setMode('societa');
     setBusy(false);
     onClose();
   };
@@ -141,25 +178,53 @@ function BusinessSheet({ business, onClose }: { business: BusinessState; onClose
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={styles.flex} />
-      <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
+      <View style={[styles.sheet, { backgroundColor: theme.surface, maxHeight: height * 0.85 }]}>
         <View style={[styles.grabber, { backgroundColor: theme.fill }]} />
-        <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('business.sheetTitle')}</Text>
-        <TextField label={t('business.vat')} value={vat} onChangeText={setVat} keyboardType="number-pad" maxLength={13} error={checked?.errorKey ? t(checked.errorKey) : null} hint={verified ? t('business.verified') : undefined} />
-        {checking ? <ActivityIndicator color={theme.text} /> : null}
-        {verified ? (
-          <TextField label={t(checked.name ? 'business.nameFromRegistry' : 'business.name')} value={name} onChangeText={setName} editable={!checked.name} />
-        ) : null}
-        <TextField label={t('business.dest')} value={dest} onChangeText={setDest} autoCapitalize="none" autoCorrect={false} hint={t('business.destHint')} />
-        <Text style={[styles.sub, { color: theme.muted }]}>{t('business.savedHint')}</Text>
-        {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
-        <Pressable accessibilityRole="button" disabled={!ready} onPress={() => void save()} style={[styles.btn, { backgroundColor: theme.ink, opacity: ready ? 1 : 0.4 }]}>
-          {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{t('business.use')}</Text>}
-        </Pressable>
-        {business.asBusiness ? (
-          <Pressable accessibilityRole="button" onPress={() => { business.choose(false); onClose(); }} style={[styles.btn, { backgroundColor: theme.bg }]}>
-            <Text style={[styles.btnText, { color: theme.text }]}>{t('business.private')}</Text>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+          <Text style={[styles.sheetTitle, { color: theme.text }]}>{t(company ? 'business.sheetCompany' : 'business.sheetPrivate')}</Text>
+          {company ? null : (
+            <>
+              <View style={[styles.toggle, { backgroundColor: theme.bg }]}>
+                {(['fattura', 'ricevuta'] as const).map((d) => {
+                  const off = d === 'fattura' && !canInvoice;
+                  return (
+                    <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: docRequest === d, disabled: off }} disabled={off} onPress={() => setDocRequest(d)} style={[styles.option, docRequest === d && { backgroundColor: theme.ink }, off && styles.off]}>
+                      <Text style={[styles.optionText, { color: docRequest === d ? theme.inkOn : theme.text }]}>{t(`business.doc.${d}`)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {canInvoice ? null : <Text style={[styles.sub, { color: theme.muted }]}>{t('business.noInvoice')}</Text>}
+            </>
+          )}
+          <TextField label={t(company ? 'business.name' : 'business.fullName')} value={form.name} onChangeText={set('name')} editable={!(verified && checked.name)} hint={verified && checked.name ? t('business.nameFromRegistry') : undefined} />
+          <TextField label={t('business.street')} value={form.street} onChangeText={set('street')} />
+          <View style={styles.pair}>
+            <View style={styles.small}><TextField label={t('business.postalCode')} value={form.postal_code} onChangeText={set('postal_code')} keyboardType="number-pad" maxLength={5} /></View>
+            <View style={styles.flex}><TextField label={t('business.city')} value={form.city} onChangeText={set('city')} /></View>
+            <View style={styles.tiny}><TextField label={t('business.province')} value={form.province} onChangeText={set('province')} autoCapitalize="characters" maxLength={2} /></View>
+          </View>
+          {company ? (
+            <>
+              <TextField label={t('business.vat')} value={form.vat} onChangeText={set('vat')} keyboardType="number-pad" maxLength={13} error={checked?.errorKey ? t(checked.errorKey) : null} hint={verified ? t('business.verified') : undefined} />
+              {checking ? <ActivityIndicator color={theme.text} /> : null}
+            </>
+          ) : null}
+          <TextField label={t('business.taxCode')} value={form.tax_code} onChangeText={set('tax_code')} autoCapitalize="characters" autoCorrect={false} maxLength={16} />
+          {company || docRequest === 'fattura' ? (
+            <TextField label={t(company ? 'business.dest' : 'business.destPrivate')} value={form.dest} onChangeText={set('dest')} autoCapitalize="none" autoCorrect={false} hint={t('business.destHint')} />
+          ) : null}
+          <Text style={[styles.sub, { color: theme.muted }]}>{t('business.savedHint')}</Text>
+          {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
+          <Pressable accessibilityRole="button" disabled={!ready} onPress={() => void save()} style={[styles.btn, { backgroundColor: theme.ink, opacity: ready ? 1 : 0.4 }]}>
+            {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{t('business.use')}</Text>}
           </Pressable>
-        ) : null}
+          {!company && saved?.use_by_default ? (
+            <Pressable accessibilityRole="button" onPress={() => { void business.dropDocument(); onClose(); }} style={[styles.btn, { backgroundColor: theme.bg }]}>
+              <Text style={[styles.btnText, { color: theme.text }]}>{t('business.noDocument')}</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
       </View>
     </KeyboardAvoidingView>
   );
@@ -168,15 +233,24 @@ function BusinessSheet({ business, onClose }: { business: BusinessState; onClose
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   wrap: { gap: 8 },
+  heading: { fontFamily: fonts.semibold, fontSize: 22, letterSpacing: -0.45, marginTop: 4 },
+  toggle: { flexDirection: 'row', borderRadius: 999, padding: 4, gap: 4 },
+  option: { flex: 1, height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  optionText: { fontFamily: fonts.semibold, fontSize: 14 },
+  off: { opacity: 0.35 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, padding: 14 },
   title: { fontFamily: fonts.semibold, fontSize: 15 },
   sub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
   change: { fontFamily: fonts.semibold, fontSize: 13 },
   note: { flexDirection: 'row', gap: 8, borderRadius: 18, padding: 12 },
   noteText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
-  sheet: { borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 18, paddingBottom: 32, gap: 12, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  sheet: { borderTopLeftRadius: 40, borderTopRightRadius: 40, paddingTop: 14, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  form: { padding: 18, paddingTop: 12, paddingBottom: 32, gap: 12 },
   grabber: { width: 44, height: 5, borderRadius: 3, alignSelf: 'center' },
   sheetTitle: { fontFamily: fonts.semibold, fontSize: 22, letterSpacing: -0.6 },
+  pair: { flexDirection: 'row', gap: 8 },
+  small: { width: 92 },
+  tiny: { width: 66 },
   btn: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontFamily: fonts.semibold, fontSize: 15 },
 });

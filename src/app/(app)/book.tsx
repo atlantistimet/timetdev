@@ -245,7 +245,7 @@ export default function BookScreen() {
   // azienda verso un venditore con ritenuta: si paga il netto (stessa formula del server)
   const withheldCents = business.withholding ? feeBreakdown({ priceCents: totalCents, vatRatePct: business.info.vat_rate, withholding: true }).withholdingCents : 0;
   const dueDay = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(f24DueDate(new Date()));
-  const ready = !!chosen && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
+  const ready = !!chosen && !business.incomplete && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
   const caption = isInstant
     ? t('book.instantCaption')
     : isPackage
@@ -391,7 +391,7 @@ export default function BookScreen() {
           <View style={styles.billed}>
             <Pressable accessibilityRole="button" onPress={() => setPayment(null)} style={[styles.billedRow, { backgroundColor: theme.ink }]}>
               <Ionicons name="business-outline" size={20} color={theme.accent} />
-              <Text numberOfLines={1} style={[styles.billedName, { color: theme.inkOn }]}>{t('business.billedTo', { name: business.billing!.billing_name })}</Text>
+              <Text numberOfLines={1} style={[styles.billedName, { color: theme.inkOn }]}>{t('business.billedTo', { name: business.profiles.societa!.billing_name })}</Text>
               <Text style={[styles.billedChange, { color: theme.accent }]}>{t('business.change')}</Text>
             </Pressable>
             {withheld > 0 ? <Text style={[styles.noteText, { color: theme.muted }]}>{t('business.note', { date: dueDay })}</Text> : null}

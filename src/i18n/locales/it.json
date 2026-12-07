@@ -1929,22 +1929,17 @@
     }
   },
   "business": {
-    "row": "Acquisti per la tua attività?",
-    "rowSub": "Aggiungi i dati per la fattura",
-    "rowOn": "P.IVA {{vat}} · fattura",
     "change": "Cambia",
     "blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto.",
-    "sheetTitle": "Dati dell'attività",
     "vat": "Partita IVA",
     "verified": "Partita IVA verificata",
     "name": "Ragione sociale",
-    "nameFromRegistry": "Ragione sociale (dal registro)",
-    "dest": "Codice destinatario o PEC",
+    "nameFromRegistry": "Dal registro delle partite IVA",
+    "dest": "Codice univoco o PEC",
     "destHint": "7 caratteri, oppure l'indirizzo PEC",
     "savedHint": "Li salviamo per i prossimi acquisti. Puoi cambiarli quando vuoi.",
     "use": "Usa questi dati",
-    "private": "Acquista da privato",
-    "section": "Acquisto aziendale",
+    "section": "Dati per il documento",
     "withholdingRow": "Ritenuta 20% che verserai tu",
     "withheldByClient": "Ritenuta trattenuta dal cliente",
     "note": "Paghi al netto della ritenuta. La versi con F24, codice 1040, entro il {{date}}, e rilasci la Certificazione Unica al venditore.",
@@ -1958,7 +1953,9 @@
       "vat_unavailable": "La verifica della partita IVA non risponde. Riprova tra poco, o acquista da privato.",
       "sdi_invalid": "Codice destinatario o PEC non validi",
       "sdi_required": "Indica il codice destinatario o la PEC",
-      "name_required": "Indica la ragione sociale"
+      "name_required": "Indica la ragione sociale",
+      "tax_code_invalid": "Codice fiscale non valido",
+      "address_invalid": "Completa l'indirizzo: via, CAP di 5 cifre, città e sigla della provincia"
     },
     "summary": {
       "button": "Riepilogo dell'ordine",
@@ -1974,6 +1971,31 @@
       "cu": "La Certificazione Unica va rilasciata al venditore e trasmessa all'Agenzia delle Entrate, di norma entro il 16 marzo {{year}}.",
       "docFromSeller": "La fattura o la ricevuta ti arriverà dal venditore.",
       "notFiscal": "Questo riepilogo non è un documento fiscale. Versamento e certificazione sono obblighi del cliente: Timeet non versa nulla per suo conto."
-    }
+    },
+    "buyAs": "Acquisti come",
+    "kind": {
+      "privato": "Privato",
+      "societa": "Società"
+    },
+    "wantInvoice": "Desideri fattura?",
+    "addData": "Aggiungi i dati per la fattura",
+    "savedCompany": "P.IVA {{vat}} · fattura",
+    "savedInvoice": "Fattura",
+    "savedReceipt": "Ricevuta",
+    "doc": {
+      "fattura": "Fattura",
+      "ricevuta": "Ricevuta"
+    },
+    "noInvoice": "Questo venditore rilascia solo ricevuta.",
+    "sheetCompany": "Dati per la fattura",
+    "sheetPrivate": "Fattura o ricevuta",
+    "fullName": "Nome e cognome",
+    "street": "Via e numero civico",
+    "postalCode": "CAP",
+    "city": "Città",
+    "province": "Prov.",
+    "taxCode": "Codice fiscale",
+    "destPrivate": "Codice univoco o PEC (facoltativo)",
+    "noDocument": "Non mi serve"
   }
 }

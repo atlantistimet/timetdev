@@ -1,21 +1,28 @@
 -- 0051 — Acquisto come azienda e ritenuta d'acconto al pagamento.
 --
--- I dati dell'attività del cliente (ragione sociale, partita IVA verificata, codice destinatario o PEC) si salvano
--- una volta e si ripropongono. Li scrive solo il server (funzione `vat-check`, che verifica la partita IVA sul
--- registro europeo VIES): se li potesse scrivere l'app, «azienda» diventerebbe uno sconto del 20% self-service.
--- Sul pagamento restano congelati (colonne della 0050, più indirizzo e PEC). Sicura da rieseguire.
+-- I dati per il documento si salvano una volta e si ripropongono: da società (partita IVA verificata) o da privato
+-- che chiede fattura o ricevuta. Li scrive solo il server (funzione `vat-check`): se l'app potesse scriverli,
+-- «società» diventerebbe uno sconto del 20% self-service. Sul pagamento restano congelati (colonne della 0050,
+-- più codice fiscale, indirizzo, PEC e documento chiesto). Sicura da rieseguire.
 
 create table if not exists client_billing_profiles (
-  user_id         uuid primary key references profiles(id) on delete cascade,
-  billing_name    text not null,
-  vat_number      text not null check (vat_number ~ '^[0-9]{11}$'),
-  billing_address text,
+  user_id         uuid not null references profiles(id) on delete cascade,
+  kind            text not null check (kind in ('privato', 'societa')),
+  billing_name    text not null,                 -- ragione sociale, o nome e cognome
+  tax_code        text not null check (tax_code ~ '^([0-9]{11}|[A-Z0-9]{16})$'),
+  vat_number      text check (vat_number ~ '^[0-9]{11}$'),
+  street          text not null,
+  postal_code     text not null check (postal_code ~ '^[0-9]{5}$'),
+  city            text not null,
+  province        text not null check (province ~ '^[A-Z]{2}$'),
   sdi_code        text check (sdi_code is null or sdi_code ~ '^[A-Z0-9]{7}$'),
   pec             text,
-  vat_checked_at  timestamptz not null,
-  use_by_default  boolean not null default true,  -- l'ultima scelta: compro per l'attività o da privato
+  doc_request     text not null default 'fattura' check (doc_request in ('fattura', 'ricevuta')),
+  vat_checked_at  timestamptz,
+  use_by_default  boolean not null default true, -- società: compro così · privato: chiedo il documento
   updated_at      timestamptz not null default now(),
-  check (sdi_code is not null or pec is not null)
+  primary key (user_id, kind),
+  check (kind = 'privato' or (vat_number is not null and vat_checked_at is not null and (sdi_code is not null or pec is not null)))
 );
 alter table client_billing_profiles enable row level security;
 drop policy if exists client_billing_profiles_read on client_billing_profiles;
@@ -23,18 +30,21 @@ create policy client_billing_profiles_read on client_billing_profiles for select
 
 alter table payments
   add column if not exists client_pec text,
-  add column if not exists client_billing_address text;
+  add column if not exists client_billing_address text,
+  add column if not exists client_tax_code text,
+  add column if not exists client_doc_request text;
 
 -- Quello che serve al checkout per mostrare l'importo giusto: il venditore subisce ritenuta? l'acquisto come azienda
--- verso di lui è permesso? le mance saranno disattivate?
+-- verso di lui è permesso? le mance saranno disattivate? può emettere fattura?
 create or replace function checkout_info(p_seller uuid)
-returns table (withholding boolean, business_blocked boolean, tips_disabled boolean, vat_rate numeric)
+returns table (withholding boolean, business_blocked boolean, tips_disabled boolean, vat_rate numeric, invoice_available boolean)
 language sql stable security definer set search_path = public as $$
   with f as (select coalesce((select withholding from seller_fiscal_profile(p_seller)), false) as w)
   select f.w,
          f.w and coalesce((select (value #>> '{}')::boolean from app_settings where key = 'block_business_on_withholding'), false),
          f.w and coalesce((select (value #>> '{}')::boolean from app_settings where key = 'tips_disabled_on_withholding'), true),
-         coalesce(seller_pricing_vat_rate(p_seller), 0)
+         coalesce(seller_pricing_vat_rate(p_seller), 0),
+         coalesce((select doc_type <> 'ricevuta_occasionale' from seller_fiscal_profile(p_seller)), true)
     from f;
 $$;
 revoke execute on function checkout_info(uuid) from public, anon;

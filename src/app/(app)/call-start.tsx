@@ -170,7 +170,7 @@ export default function CallStartScreen() {
             </View>
           )
         ) : (
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void begin()} style={[styles.cta, { backgroundColor: theme.ink, opacity: busy ? 0.6 : 1 }]}>
+          <Pressable accessibilityRole="button" disabled={busy || business.incomplete} onPress={() => void begin()} style={[styles.cta, { backgroundColor: theme.ink, opacity: busy || business.incomplete ? 0.5 : 1 }]}>
             <Text style={styles.ctaText}>{t('calls.buyStart', { amount: fmt(total) })}</Text>
           </Pressable>
         )}

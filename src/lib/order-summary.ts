@@ -26,7 +26,7 @@ export async function shareOrderSummary(t: TFunction, language: string, target: 
   const vat = (doc as { vat_cents: number } | null)?.vat_cents ?? Math.round((taxable * p.vatRate) / 100);
   const title = t('business.summary.title');
   const lines = [
-    `${t('business.summary.client')}: ${p.billingName} · ${t('business.vat')} ${p.vatNumber}`,
+    `${t('business.summary.client')}: ${p.billingName} · ${t('business.vat')} ${p.vatNumber ?? ''}`,
     `${t('business.summary.seller')}: ${(seller as { full_name: string } | null)?.full_name ?? ''}`,
     `${t('business.summary.date')}: ${day(paidAt)}`,
     `${t('business.summary.taxable')}: ${money(taxable)}`,
