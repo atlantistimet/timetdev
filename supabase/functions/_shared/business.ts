@@ -4,9 +4,9 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 export type ClientFields = {
   client_is_business: boolean; client_billing_name: string | null; client_vat_number: string | null; client_vat_checked_at: string | null;
-  client_sdi_code: string | null; client_pec: string | null; client_billing_address: string | null; client_wants_invoice: boolean; client_tax_code: string | null; client_doc_request: string | null;
+  client_sdi_code: string | null; client_pec: string | null; client_email: string | null; client_billing_address: string | null; client_wants_invoice: boolean; client_tax_code: string | null; client_doc_request: string | null;
 };
-export const CLIENT_COLUMNS = 'client_is_business, client_billing_name, client_vat_number, client_vat_checked_at, client_sdi_code, client_pec, client_billing_address, client_wants_invoice, client_tax_code, client_doc_request';
+export const CLIENT_COLUMNS = 'client_is_business, client_billing_name, client_vat_number, client_vat_checked_at, client_sdi_code, client_pec, client_email, client_billing_address, client_wants_invoice, client_tax_code, client_doc_request';
 
 export async function sellerWithholding(admin: SupabaseClient, sellerId: string): Promise<boolean> {
   const { data, error } = await admin.rpc('seller_fiscal_profile', { p_seller: sellerId });
@@ -23,13 +23,13 @@ export async function setting(admin: SupabaseClient, key: string, fallback: bool
 export type Business = { error: 'business_data_required' | 'business_blocked' } | { error: null; fields: Partial<ClientFields>; withholding: boolean };
 
 type Row = {
-  billing_name: string; tax_code: string; vat_number: string | null; street: string; postal_code: string; city: string; province: string;
+  billing_name: string; email: string; tax_code: string; vat_number: string | null; street: string; postal_code: string; city: string; province: string;
   sdi_code: string | null; pec: string | null; doc_request: string; vat_checked_at: string | null; use_by_default: boolean;
 };
 
 function frozen(p: Row): Partial<ClientFields> {
   return {
-    client_billing_name: p.billing_name, client_tax_code: p.tax_code, client_sdi_code: p.sdi_code, client_pec: p.pec,
+    client_billing_name: p.billing_name, client_email: p.email, client_tax_code: p.tax_code, client_sdi_code: p.sdi_code, client_pec: p.pec,
     client_billing_address: `${p.street}, ${p.postal_code} ${p.city} (${p.province})`,
     client_doc_request: p.doc_request, client_wants_invoice: p.doc_request === 'fattura',
   };
@@ -37,7 +37,7 @@ function frozen(p: Row): Partial<ClientFields> {
 
 export async function businessFor(admin: SupabaseClient, userId: string, sellerId: string, asBusiness: boolean): Promise<Business> {
   const { data } = await admin.from('client_billing_profiles')
-    .select('billing_name, tax_code, vat_number, street, postal_code, city, province, sdi_code, pec, doc_request, vat_checked_at, use_by_default')
+    .select('billing_name, email, tax_code, vat_number, street, postal_code, city, province, sdi_code, pec, doc_request, vat_checked_at, use_by_default')
     .eq('user_id', userId).eq('kind', asBusiness ? 'societa' : 'privato').maybeSingle();
   const p = data as Row | null;
   if (!asBusiness) return { error: null, fields: p?.use_by_default ? frozen(p) : {}, withholding: false };

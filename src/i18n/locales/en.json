@@ -1929,6 +1929,7 @@
     }
   },
   "business": {
+    "email": "Email",
     "change": "Change",
     "blocked": "This seller is subject to withholding tax: you can only buy as a private individual.",
     "vat": "VAT number",
@@ -1948,6 +1949,7 @@
     "clientWithholding": "{{amount}} withholding to pay with form F24, code 1040, by {{date}}.",
     "billedTo": "Invoiced to {{name}}",
     "errors": {
+      "email_invalid": "Invalid email",
       "vat_invalid": "Invalid VAT number",
       "vat_not_found": "This VAT number is not in the EU register (VIES)",
       "vat_unavailable": "VAT verification is not responding. Try again shortly, or buy as a private individual.",

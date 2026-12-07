@@ -9,6 +9,7 @@ create table if not exists client_billing_profiles (
   user_id         uuid not null references profiles(id) on delete cascade,
   kind            text not null check (kind in ('privato', 'societa')),
   billing_name    text not null,                 -- ragione sociale, o nome e cognome
+  email           text not null,                 -- dove mandare fattura o ricevuta
   tax_code        text not null check (tax_code ~ '^([0-9]{11}|[A-Z0-9]{16})$'),
   vat_number      text check (vat_number ~ '^[0-9]{11}$'),
   street          text not null,
@@ -30,6 +31,7 @@ create policy client_billing_profiles_read on client_billing_profiles for select
 
 alter table payments
   add column if not exists client_pec text,
+  add column if not exists client_email text,
   add column if not exists client_billing_address text,
   add column if not exists client_tax_code text,
   add column if not exists client_doc_request text;

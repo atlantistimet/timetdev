@@ -46,7 +46,7 @@ export function WithholdingCard({ bookingId, callId, packageId }: { bookingId?: 
           <Ionicons name={p.isBusiness ? 'business-outline' : 'person-outline'} size={20} color={theme.text} />
           <View style={styles.flex}>
             <Text style={[styles.title, { color: theme.text }]}>{p.billingName}</Text>
-            <Text style={[styles.sub, { color: theme.muted }]}>{[t(`business.doc.${p.docRequest}`), p.vatNumber ? `${t('business.vat')} ${p.vatNumber}` : null, p.taxCode ? `${t('business.taxCode')} ${p.taxCode}` : null, p.sdiOrPec, p.address].filter(Boolean).join(' · ')}</Text>
+            <Text style={[styles.sub, { color: theme.muted }]}>{[t(`business.doc.${p.docRequest}`), p.vatNumber ? `${t('business.vat')} ${p.vatNumber}` : null, p.taxCode ? `${t('business.taxCode')} ${p.taxCode}` : null, p.sdiOrPec, p.address, p.email].filter(Boolean).join(' · ')}</Text>
           </View>
         </View>
         {p.withholdingCents > 0 ? (

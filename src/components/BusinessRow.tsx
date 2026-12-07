@@ -6,6 +6,7 @@ import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
 import { ErrorText, TextField } from '@/components/ui';
 import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo } from '@/lib/business';
+import { useAuth } from '@/lib/auth';
 import { fonts, useTheme } from '@/theme';
 
 export type BusinessState = {
@@ -122,12 +123,13 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
   const theme = useTheme();
   const { height } = useWindowDimensions();
   const company = business.mode === 'societa';
+  const accountEmail = useAuth().session?.user.email ?? '';
   const saved = business.profiles[business.mode];
   const canInvoice = business.info.invoice_available;
   const [docRequest, setDocRequest] = useState<'fattura' | 'ricevuta'>(canInvoice ? (saved?.doc_request ?? 'fattura') : 'ricevuta');
   const [form, setForm] = useState({
     name: saved?.billing_name ?? '', street: saved?.street ?? '', postal_code: saved?.postal_code ?? '', city: saved?.city ?? '', province: saved?.province ?? '',
-    vat: saved?.vat_number ?? '', tax_code: saved?.tax_code ?? '', dest: saved?.sdi_code ?? saved?.pec ?? '',
+    vat: saved?.vat_number ?? '', tax_code: saved?.tax_code ?? '', dest: saved?.sdi_code ?? saved?.pec ?? '', email: saved?.email ?? accountEmail,
   });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved?.vat_number ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
@@ -153,15 +155,17 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
   }, [company, digits, found]);
 
   const verified = !!checked && !checked.errorKey;
-  const filled = [form.name, form.street, form.postal_code, form.city, form.province, form.tax_code].every((v) => v.trim().length > 0);
-  const ready = filled && !busy && (!company || (verified && form.dest.trim().length > 0));
+  // Registro che non risponde: si può premere comunque, il server riprova la verifica al salvataggio.
+  const rejected = checked?.errorKey === 'business.errors.vat_invalid' || checked?.errorKey === 'business.errors.vat_not_found';
+  const filled = [form.name, form.street, form.postal_code, form.city, form.province, form.tax_code, form.email].every((v) => v.trim().length > 0);
+  const ready = filled && !busy && (!company || (!!checked && !rejected && form.dest.trim().length > 0));
 
   const save = async () => {
     setBusy(true);
     setErrorKey(null);
     const dest = form.dest.trim();
     const r = await saveBilling({
-      kind: business.mode, name: form.name, tax_code: form.tax_code, street: form.street, postal_code: form.postal_code, city: form.city, province: form.province,
+      kind: business.mode, name: form.name, email: form.email, tax_code: form.tax_code, street: form.street, postal_code: form.postal_code, city: form.city, province: form.province,
       ...(dest.includes('@') ? { pec: dest } : { sdi_code: dest }),
       ...(company ? { vat_number: digits } : { doc_request: docRequest }),
     });
@@ -214,6 +218,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
           {company || docRequest === 'fattura' ? (
             <TextField label={t(company ? 'business.dest' : 'business.destPrivate')} value={form.dest} onChangeText={set('dest')} autoCapitalize="none" autoCorrect={false} hint={t('business.destHint')} />
           ) : null}
+          <TextField label={t('business.email')} value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
           <Text style={[styles.sub, { color: theme.muted }]}>{t('business.savedHint')}</Text>
           {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
           <Pressable accessibilityRole="button" disabled={!ready} onPress={() => void save()} style={[styles.btn, { backgroundColor: theme.ink, opacity: ready ? 1 : 0.4 }]}>

@@ -27,6 +27,7 @@ export async function shareOrderSummary(t: TFunction, language: string, target: 
   const title = t('business.summary.title');
   const lines = [
     `${t('business.summary.client')}: ${p.billingName} · ${t('business.vat')} ${p.vatNumber ?? ''}`,
+    ...(p.email ? [`${t('business.email')}: ${p.email}`] : []),
     `${t('business.summary.seller')}: ${(seller as { full_name: string } | null)?.full_name ?? ''}`,
     `${t('business.summary.date')}: ${day(paidAt)}`,
     `${t('business.summary.taxable')}: ${money(taxable)}`,

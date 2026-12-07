@@ -2,7 +2,7 @@
 // controllo formale (11 cifre con cifra di controllo) più il registro europeo VIES, che dà anche il nome.
 // Corpo: { action, ... }
 //  - lookup      { vat_number }                  → { name }
-//  - save        { kind: 'societa' | 'privato', name, tax_code, street, postal_code, city, province, sdi_code?, pec?,
+//  - save        { kind: 'societa' | 'privato', name, email, tax_code, street, postal_code, city, province, sdi_code?, pec?,
 //                  vat_number? (società), doc_request? (privato: 'fattura' | 'ricevuta') } → { ok: true }
 //  - set_default { kind, use: boolean }          → { ok: true }  l'ultima scelta
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
   const body = (await req.json().catch(() => ({}))) as {
-    action?: string; kind?: string; use?: boolean; vat_number?: string; sdi_code?: string; pec?: string; name?: string;
+    action?: string; kind?: string; use?: boolean; vat_number?: string; sdi_code?: string; pec?: string; name?: string; email?: string;
     tax_code?: string; street?: string; postal_code?: string; city?: string; province?: string; doc_request?: string;
   };
   const text = (v: string | undefined, max = 200) => (v ?? '').trim().slice(0, max);
@@ -73,6 +73,7 @@ Deno.serve(async (req) => {
   }
 
   let name = text(body.name);
+  const email = text(body.email).toLowerCase();
   const taxCode = text(body.tax_code, 16).toUpperCase();
   const street = text(body.street);
   const postalCode = text(body.postal_code, 5);
@@ -85,6 +86,8 @@ Deno.serve(async (req) => {
   if ((sdi && !/^[A-Z0-9]{7}$/.test(sdi)) || (pec && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(pec))) return json({ error: 'sdi_invalid' }, 400);
   if (kind === 'societa' && !sdi && !pec) return json({ error: 'sdi_required' }, 400);
 
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'email_invalid' }, 400);
+
   const now = new Date().toISOString();
   let checkedAt: string | null = null;
   if (kind === 'societa') {
@@ -95,7 +98,7 @@ Deno.serve(async (req) => {
   }
   if (!name) return json({ error: 'name_required' }, 400);
   const { error } = await admin.from('client_billing_profiles').upsert({
-    user_id: userId, kind, billing_name: name, tax_code: taxCode, vat_number: kind === 'societa' ? vat : null,
+    user_id: userId, kind, billing_name: name, email, tax_code: taxCode, vat_number: kind === 'societa' ? vat : null,
     street, postal_code: postalCode, city, province, sdi_code: sdi, pec,
     doc_request: kind === 'privato' && body.doc_request === 'ricevuta' ? 'ricevuta' : 'fattura',
     vat_checked_at: checkedAt, use_by_default: true, updated_at: now,

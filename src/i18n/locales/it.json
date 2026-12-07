@@ -1929,6 +1929,7 @@
     }
   },
   "business": {
+    "email": "Email",
     "change": "Cambia",
     "blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto.",
     "vat": "Partita IVA",
@@ -1948,6 +1949,7 @@
     "clientWithholding": "Ritenuta di {{amount}} da versare con F24, codice 1040, entro il {{date}}.",
     "billedTo": "Fattura a {{name}}",
     "errors": {
+      "email_invalid": "Email non valida",
       "vat_invalid": "Partita IVA non valida",
       "vat_not_found": "Questa partita IVA non risulta nel registro europeo (VIES)",
       "vat_unavailable": "La verifica della partita IVA non risponde. Riprova tra poco, o acquista da privato.",
