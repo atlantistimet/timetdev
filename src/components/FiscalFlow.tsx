@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '@/components/Pressable';
+import { splitAddress } from '@/lib/address';
 import { ErrorText, LoadingView, Screen } from '@/components/ui';
 import {
   checkChoice, checkData, checkInvoices, derived, ENTITY_KINDS, EMPTY_FORM, hasInvoiceStep, isEntity, loadFiscal, needsVat,
@@ -249,7 +250,10 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
             )}
             <Text style={[styles.section, { color: theme.muted }]}>{isEntity(form.subject) ? t('fiscal.seatTitle') : t('fiscal.residenceTitle')}</Text>
             <View style={[styles.card, styles.fields, { backgroundColor: theme.surface }]}>
-              <Field theme={theme} label={t('fiscal.f.line1')} value={form.line1} onChangeText={(v) => set({ line1: v })} error={err('line1')} autoComplete="address-line1" textContentType="streetAddressLine1" />
+              <Field theme={theme} label={t('fiscal.f.line1')} value={form.line1} onChangeText={(v) => {
+                const a = splitAddress(v, form.line1);
+                set(a ? { line1: a.street, postalCode: a.postalCode, city: a.city, province: a.province || form.province } : { line1: v });
+              }} error={err('line1')} autoComplete="address-line1" textContentType="streetAddressLine1" />
               <Field theme={theme} label={t('fiscal.f.city')} value={form.city} onChangeText={(v) => set({ city: v })} error={err('city')} autoComplete="postal-address-locality" textContentType="addressCity" />
               <View style={styles.two}>
                 <Field half theme={theme} label={t('fiscal.f.postalCode')} value={form.postalCode} onChangeText={(v) => set({ postalCode: v })} error={err('postalCode')} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" textContentType="postalCode" />

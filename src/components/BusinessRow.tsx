@@ -6,6 +6,7 @@ import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
 import { ErrorText, TextField } from '@/components/ui';
 import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo } from '@/lib/business';
+import { splitAddress } from '@/lib/address';
 import { useAuth } from '@/lib/auth';
 import { fonts, useTheme } from '@/theme';
 
@@ -132,6 +133,11 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
     vat: saved?.vat_number ?? '', tax_code: saved?.tax_code ?? '', dest: saved?.sdi_code ?? saved?.pec ?? '', email: saved?.email ?? accountEmail,
   });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const setStreet = (value: string) =>
+    setForm((f) => {
+      const a = splitAddress(value, f.street);
+      return a ? { ...f, street: a.street, postal_code: a.postalCode, city: a.city, province: a.province || f.province } : { ...f, street: value };
+    });
   const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved?.vat_number ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -201,12 +207,12 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
               {canInvoice ? null : <Text style={[styles.sub, { color: theme.muted }]}>{t('business.noInvoice')}</Text>}
             </>
           )}
-          <TextField label={t(company ? 'business.name' : 'business.fullName')} value={form.name} onChangeText={set('name')} editable={!(verified && checked.name)} hint={verified && checked.name ? t('business.nameFromRegistry') : undefined} />
-          <TextField label={t('business.street')} value={form.street} onChangeText={set('street')} />
+          <TextField label={t(company ? 'business.name' : 'business.fullName')} value={form.name} onChangeText={set('name')} autoComplete={company ? 'organization' : 'name'} textContentType={company ? 'organizationName' : 'name'} editable={!(verified && checked.name)} hint={verified && checked.name ? t('business.nameFromRegistry') : undefined} />
+          <TextField label={t('business.street')} value={form.street} onChangeText={setStreet} autoComplete="address-line1" textContentType="streetAddressLine1" />
           <View style={styles.pair}>
-            <View style={styles.small}><TextField label={t('business.postalCode')} value={form.postal_code} onChangeText={set('postal_code')} keyboardType="number-pad" maxLength={5} /></View>
-            <View style={styles.flex}><TextField label={t('business.city')} value={form.city} onChangeText={set('city')} /></View>
-            <View style={styles.tiny}><TextField label={t('business.province')} value={form.province} onChangeText={set('province')} autoCapitalize="characters" maxLength={2} /></View>
+            <View style={styles.small}><TextField label={t('business.postalCode')} value={form.postal_code} onChangeText={set('postal_code')} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" textContentType="postalCode" /></View>
+            <View style={styles.flex}><TextField label={t('business.city')} value={form.city} onChangeText={set('city')} autoComplete="postal-address-locality" textContentType="addressCity" /></View>
+            <View style={styles.tiny}><TextField label={t('business.province')} value={form.province} onChangeText={set('province')} autoCapitalize="characters" maxLength={2} autoComplete="postal-address-region" textContentType="addressState" /></View>
           </View>
           {company ? (
             <>
@@ -218,7 +224,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
           {company || docRequest === 'fattura' ? (
             <TextField label={t(company ? 'business.dest' : 'business.destPrivate')} value={form.dest} onChangeText={set('dest')} autoCapitalize="none" autoCorrect={false} hint={t('business.destHint')} />
           ) : null}
-          <TextField label={t('business.email')} value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
+          <TextField label={t('business.email')} value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" />
           <Text style={[styles.sub, { color: theme.muted }]}>{t('business.savedHint')}</Text>
           {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
           <Pressable accessibilityRole="button" disabled={!ready} onPress={() => void save()} style={[styles.btn, { backgroundColor: theme.ink, opacity: ready ? 1 : 0.4 }]}>
