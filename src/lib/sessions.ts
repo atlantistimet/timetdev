@@ -27,6 +27,8 @@ export type SessionDetail = {
   client: { full_name: string; handle: string | null; avatar_path: string | null };
   seller: { full_name: string; handle: string | null; avatar_path: string | null };
   paid: boolean; // pagamento incassato
+  withholdingCents: number;
+  tipsDisabled: boolean;
   tipsCents: number; // mance incassate
   review: { rating: number; body: string | null } | null;
   requests: { kind: 'receipt' | 'invoice'; status: 'open' | 'done' }[];
@@ -51,13 +53,24 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
   const row = data as unknown as Row;
   const [service, payments, tips, review, requests, pack] = await Promise.all([
     row.service_id ? supabase.from('services').select('description').eq('id', row.service_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from('payments').select('status').or(row.package_id ? `package_id.eq.${row.package_id}` : `booking_id.eq.${row.id}`),
+    supabase.from('payments').select('status, withholding_cents, client_is_business').or(row.package_id ? `package_id.eq.${row.package_id}` : `booking_id.eq.${row.id}`),
     supabase.from('payments').select('captured_cents, status').eq('tip_booking_id', row.id),
     supabase.from('reviews').select('rating, body').eq('booking_id', row.id).maybeSingle(),
     supabase.from('invoice_requests').select('kind, status').eq('booking_id', row.id),
-    row.package_id ? supabase.from('bookings').select('id').eq('package_id', row.package_id).order('starts_at') : Promise.resolve({ data: null }),
+    row.package_id ? supabase.from('bookings').select('id, price_cents, extra_cents').eq('package_id', row.package_id).order('starts_at') : Promise.resolve({ data: null }),
   ]);
-  const packIds = ((pack.data ?? []) as { id: string }[]).map((b) => b.id);
+  const packRows = (pack.data ?? []) as { id: string; price_cents: number; extra_cents: number }[];
+  const packIds = packRows.map((b) => b.id);
+  // acquisto come azienda: la ritenuta di questa sessione (per un pacchetto, la sua quota) e se le mance sono spente
+  const bought = (payments.data ?? []) as { status: string; withholding_cents: number; client_is_business: boolean }[];
+  const withheld = bought.reduce((s, p) => s + (p.status === 'canceled' ? 0 : p.withholding_cents), 0);
+  const packTotal = packRows.reduce((s, b) => s + b.price_cents + b.extra_cents, 0);
+  const withholdingCents = packTotal > 0 ? Math.round((withheld * (row.price_cents + row.extra_cents)) / packTotal) : withheld;
+  let tipsDisabled = false;
+  if (bought.some((p) => p.client_is_business)) {
+    const { data: info } = await supabase.rpc('checkout_info', { p_seller: row.seller_id });
+    tipsDisabled = !!((Array.isArray(info) ? info[0] : info) as { tips_disabled?: boolean } | null)?.tips_disabled;
+  }
   const { clientp, sellerp, ...rest } = row;
   return {
     ...rest,
@@ -66,6 +79,8 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
     client: one(clientp) ?? { full_name: '', handle: null, avatar_path: null },
     seller: one(sellerp) ?? { full_name: '', handle: null, avatar_path: null },
     paid: ((payments.data ?? []) as { status: string }[]).some((p) => p.status === 'captured' || p.status === 'refunded'),
+    withholdingCents,
+    tipsDisabled,
     tipsCents: ((tips.data ?? []) as { captured_cents: number; status: string }[]).reduce((s, p) => s + (p.status === 'captured' ? p.captured_cents : 0), 0),
     review: (review.data as { rating: number; body: string | null } | null) ?? null,
     requests: (requests.data ?? []) as SessionDetail['requests'],
@@ -86,7 +101,7 @@ export async function createTipPayment(target: string | { callId: string }, amou
   if (!error && data?.client_secret && data.stripe_account) return { payment: { client_secret: data.client_secret, stripe_account: data.stripe_account, amount_cents: data.amount_cents }, errorKey: null };
   if (error instanceof FunctionsHttpError) {
     const body = (await error.context.json().catch(() => null)) as { error?: string } | null;
-    if (body?.error === 'bad_amount' || body?.error === 'not_completed' || body?.error === 'seller_not_ready') return { payment: null, errorKey: `session.tipErrors.${body.error}` };
+    if (body?.error === 'bad_amount' || body?.error === 'not_completed' || body?.error === 'seller_not_ready' || body?.error === 'tips_disabled') return { payment: null, errorKey: `session.tipErrors.${body.error}` };
   }
   return { payment: null, errorKey: 'errors.generic' };
 }

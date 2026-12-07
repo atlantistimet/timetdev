@@ -11,6 +11,7 @@ import { CheckinSection } from '@/components/CheckinSection';
 import { FiscalDocRows } from '@/components/FiscalDocRows';
 import { Group, GroupRow, Section } from '@/components/settings';
 import { PaymentForm } from '@/components/PaymentForm';
+import { WithholdingCard } from '@/components/WithholdingCard';
 import { ReviewForm } from '@/components/ReviewForm';
 import { Body, Button, Card, Chip, ChipRow, ErrorText, LoadingView, Screen, Spacer, TextField, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -83,7 +84,7 @@ export default function SessionScreen() {
   const fmt = (cents: number) => formatEuro(cents, i18n.language);
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'full', timeStyle: 'short' }).format(new Date(s.starts_at));
   const minutes = Math.round((new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / 60_000);
-  const paidByClient = s.price_cents + s.extra_cents + s.client_fee_cents;
+  const paidByClient = s.price_cents + s.extra_cents + s.client_fee_cents - s.withholdingCents;
   const sellerNet = s.price_cents + s.extra_cents - s.seller_fee_cents;
   const placeText = t(`bookings.place.${s.place}`) + (s.place === 'domicilio' && s.client_address ? ` · ${s.client_address}` : '');
   const openPerson = (handle: string | null) => handle && router.push({ pathname: '/[handle]', params: { handle } });
@@ -99,7 +100,7 @@ export default function SessionScreen() {
     `${t('session.status')}: ${t(`bookings.status.${s.status}`)}`,
     isClient
       ? `${t('session.amountPaid')}: ${s.paid ? fmt(paidByClient) : t('session.notPaid')}`
-      : `${t('session.sellerNet')}: ${fmt(sellerNet)}`,
+      : `${t('session.sellerNet')}: ${fmt(sellerNet - s.withholdingCents)}`,
     ...(s.refund_cents > 0 ? [`${t('session.refunded')}: ${fmt(s.refund_cents)}`] : []),
     `ID: ${s.id}`,
   ];
@@ -126,7 +127,7 @@ export default function SessionScreen() {
     else setErrorKey(r.errorKey);
   };
 
-  const canTip = isClient && s.status === 'completed';
+  const canTip = isClient && s.status === 'completed' && !s.tipsDisabled;
   const canReview = isClient && s.status === 'completed' && !s.review;
 
   const other = isClient ? { id: s.seller_id, ...s.seller } : { id: s.client_id, ...s.client };
@@ -202,13 +203,15 @@ export default function SessionScreen() {
     ? [
         line(t('book.session'), fmt(s.price_cents)),
         s.extra_cents > 0 ? line(t('book.spaceRow'), fmt(s.extra_cents)) : null,
+        s.withholdingCents > 0 ? line(t('business.withholdingRow'), `−${fmt(s.withholdingCents)}`) : null,
         line(t('book.feeRow'), fmt(s.client_fee_cents)),
         line(s.paid ? t('session.amountPaid') : t('session.notPaid'), fmt(paidByClient), true),
       ]
     : [
         line(t('book.session'), fmt(s.price_cents + s.extra_cents)),
         line(t('book.feeRow'), `−${fmt(s.seller_fee_cents)}`),
-        line(t('session.sellerNet'), fmt(sellerNet), true),
+        s.withholdingCents > 0 ? line(t('business.withheldByClient'), `−${fmt(s.withholdingCents)}`) : null,
+        line(t('session.sellerNet'), fmt(sellerNet - s.withholdingCents), true),
       ];
   if (s.refund_cents > 0) payRows.push(line(t('session.refunded'), fmt(s.refund_cents)));
   if (s.tipsCents > 0) payRows.push(line(t(isClient ? 'session.tipSent' : 'session.tipReceived', { amount: '' }).replace(/[:\s]+$/, ''), fmt(s.tipsCents)));
@@ -323,6 +326,7 @@ export default function SessionScreen() {
         </Section>
       ) : null}
 
+      {s.paid ? <WithholdingCard bookingId={s.id} packageId={s.package_id} /> : null}
       {s.paid ? <FiscalDocRows bookingId={s.id} packageId={s.package_id} /> : null}
 
       {note ? <Body muted>{note}</Body> : null}

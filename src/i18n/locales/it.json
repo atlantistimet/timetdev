@@ -189,7 +189,9 @@
       "wrong_session_count": "Scegli esattamente tutte le sessioni del pacchetto.",
       "not_available_now": "Il venditore non è più disponibile ora.",
       "not_enough_time": "Il venditore non è disponibile per tutta questa durata: scegline una più breve.",
-      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti."
+      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti.",
+      "business_data_required": "Mancano i dati dell'attività",
+      "business_blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto."
     },
     "offersTitle": "Offerte",
     "servicesSection": "Servizi",
@@ -1083,7 +1085,8 @@
       "bad_amount": "Scegli un importo da 1 a 200 euro.",
       "not_completed": "Puoi lasciare la mancia solo a sessione conclusa.",
       "seller_not_ready": "Il venditore non può ancora ricevere pagamenti.",
-      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti."
+      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti.",
+      "tips_disabled": "Per questo acquisto aziendale le mance non sono disponibili"
     },
     "report": "Segnala un problema",
     "support": "Assistenza",
@@ -1149,7 +1152,9 @@
       "limit_reached": "Hai raggiunto il massimo di 60 minuti.",
       "extend_failed": "La banca non ha autorizzato i minuti in più. Riprova o termina la chiamata.",
       "busy": "Un attimo: riprova.",
-      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti."
+      "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti.",
+      "business_data_required": "Mancano i dati dell'attività",
+      "business_blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto."
     },
     "ringLeftSeller": "{{name}} ha ancora {{seconds}} secondi per rispondere.",
     "micOn": "Attiva microfono",
@@ -1310,7 +1315,8 @@
     "empty": "Nessun movimento in questo periodo.",
     "payouts": "Bonifici su Stripe",
     "tax": "Dati fiscali",
-    "menu": "Incassi"
+    "menu": "Incassi",
+    "withheld": "ritenuta {{amount}} dal cliente"
   },
   "profile": {
     "edit": "Modifica",
@@ -1920,6 +1926,54 @@
       "size": "Il file supera 10 MB.",
       "document_cancelled": "Questo documento è stato annullato: il pagamento è stato rimborsato.",
       "file_missing": "Il file non è arrivato: riprova."
+    }
+  },
+  "business": {
+    "row": "Acquisti per la tua attività?",
+    "rowSub": "Aggiungi i dati per la fattura",
+    "rowOn": "P.IVA {{vat}} · fattura",
+    "change": "Cambia",
+    "blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto.",
+    "sheetTitle": "Dati dell'attività",
+    "vat": "Partita IVA",
+    "verified": "Partita IVA verificata",
+    "name": "Ragione sociale",
+    "nameFromRegistry": "Ragione sociale (dal registro)",
+    "dest": "Codice destinatario o PEC",
+    "destHint": "7 caratteri, oppure l'indirizzo PEC",
+    "savedHint": "Li salviamo per i prossimi acquisti. Puoi cambiarli quando vuoi.",
+    "use": "Usa questi dati",
+    "private": "Acquista da privato",
+    "section": "Acquisto aziendale",
+    "withholdingRow": "Ritenuta 20% che verserai tu",
+    "withheldByClient": "Ritenuta trattenuta dal cliente",
+    "note": "Paghi al netto della ritenuta. La versi con F24, codice 1040, entro il {{date}}, e rilasci la Certificazione Unica al venditore.",
+    "callNote": "A fine chiamata pagherai l'importo al netto della ritenuta del 20%, che verserai tu. Ora sulla carta si blocca l'importo intero.",
+    "sellerWithholding": "Prenotazione aziendale: ritenuta di {{amount}} trattenuta dal cliente. La recuperi in dichiarazione con la Certificazione Unica.",
+    "clientWithholding": "Ritenuta di {{amount}} da versare con F24, codice 1040, entro il {{date}}.",
+    "billedTo": "Fattura a {{name}}",
+    "errors": {
+      "vat_invalid": "Partita IVA non valida",
+      "vat_not_found": "Questa partita IVA non risulta nel registro europeo (VIES)",
+      "vat_unavailable": "La verifica della partita IVA non risponde. Riprova tra poco, o acquista da privato.",
+      "sdi_invalid": "Codice destinatario o PEC non validi",
+      "sdi_required": "Indica il codice destinatario o la PEC",
+      "name_required": "Indica la ragione sociale"
+    },
+    "summary": {
+      "button": "Riepilogo dell'ordine",
+      "title": "Riepilogo dell'ordine",
+      "client": "Cliente",
+      "seller": "Venditore",
+      "date": "Data del pagamento",
+      "taxable": "Imponibile",
+      "vatAmount": "IVA",
+      "withholding": "Ritenuta d'acconto da versare",
+      "charged": "Importo addebitato",
+      "f24": "Versamento con modello F24, sezione Erario, codice tributo 1040, entro il {{date}}.",
+      "cu": "La Certificazione Unica va rilasciata al venditore e trasmessa all'Agenzia delle Entrate, di norma entro il 16 marzo {{year}}.",
+      "docFromSeller": "La fattura o la ricevuta ti arriverà dal venditore.",
+      "notFiscal": "Questo riepilogo non è un documento fiscale. Versamento e certificazione sono obblighi del cliente: Timeet non versa nulla per suo conto."
     }
   }
 }

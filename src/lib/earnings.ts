@@ -11,6 +11,7 @@ export type Movement = {
   netCents: number; // con segno: negativo per i rimborsi
   grossCents: number; // incassato dal cliente, senza la nostra commissione
   feeCents: number;
+  withholdingCents: number; // trattenuta da un cliente azienda, che la versa lui
   minutes: number | null;
 };
 
@@ -29,6 +30,7 @@ type Row = {
   call_id: string | null;
   tip_booking_id: string | null;
   call_minutes: number | null;
+  withholding_cents: number;
   created_at: string;
   payer_id: string;
   payer: { full_name: string; avatar_path: string | null } | { full_name: string; avatar_path: string | null }[] | null;
@@ -39,7 +41,7 @@ export async function loadEarnings(sellerId: string, fromIso: string, toIso: str
   const { data, error } = await supabase
     .from('payments')
     .select(
-      'id, status, amount_cents, captured_cents, refunded_cents, application_fee_cents, application_fee_refunded_cents, booking_id, package_id, call_id, tip_booking_id, call_minutes, created_at, payer_id, payer:profiles!payments_payer_id_fkey(full_name, avatar_path)',
+      'id, status, amount_cents, captured_cents, refunded_cents, application_fee_cents, application_fee_refunded_cents, booking_id, package_id, call_id, tip_booking_id, call_minutes, withholding_cents, created_at, payer_id, payer:profiles!payments_payer_id_fkey(full_name, avatar_path)',
     )
     .eq('seller_id', sellerId)
     .in('status', ['captured', 'refunded'])
@@ -73,7 +75,7 @@ export async function loadEarnings(sellerId: string, fromIso: string, toIso: str
     const title = r.booking_id ? (titles[r.booking_id] ?? '') : '';
     net += kept;
     fees += fee;
-    movements.push({ ...base, id: r.id, kind, title, netCents: kept, grossCents: r.captured_cents - r.refunded_cents, feeCents: fee });
+    movements.push({ ...base, id: r.id, kind, title, netCents: kept, grossCents: r.captured_cents - r.refunded_cents, feeCents: fee, withholdingCents: r.status === 'refunded' ? 0 : r.withholding_cents });
   }
   return { data: { netCents: net, count: rows.length, feeCents: fees, movements }, errorKey: null };
 }

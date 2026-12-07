@@ -189,7 +189,9 @@
       "wrong_session_count": "Pick exactly all the sessions of the package.",
       "not_available_now": "The seller is no longer available right now.",
       "not_enough_time": "The seller isn’t available for that long: choose a shorter duration.",
-      "seller_blocked": "This seller has paused new bookings. Try again later."
+      "seller_blocked": "This seller has paused new bookings. Try again later.",
+      "business_data_required": "Business details are missing",
+      "business_blocked": "This seller is subject to withholding tax: you can only buy as a private individual."
     },
     "offersTitle": "Offers",
     "servicesSection": "Services",
@@ -1083,7 +1085,8 @@
       "bad_amount": "Pick an amount from 1 to 200 euros.",
       "not_completed": "You can tip only once the session is completed.",
       "seller_not_ready": "The seller can't receive payments yet.",
-      "seller_blocked": "This seller has paused new bookings. Try again later."
+      "seller_blocked": "This seller has paused new bookings. Try again later.",
+      "tips_disabled": "Tips are not available for this business purchase"
     },
     "report": "Report a problem",
     "support": "Support",
@@ -1149,7 +1152,9 @@
       "limit_reached": "You've reached the 60-minute maximum.",
       "extend_failed": "Your bank didn't authorise the extra minutes. Try again or end the call.",
       "busy": "One moment, try again.",
-      "seller_blocked": "This seller has paused new bookings. Try again later."
+      "seller_blocked": "This seller has paused new bookings. Try again later.",
+      "business_data_required": "Business details are missing",
+      "business_blocked": "This seller is subject to withholding tax: you can only buy as a private individual."
     },
     "ringLeftSeller": "{{name}} has {{seconds}} more seconds to answer.",
     "micOn": "Unmute",
@@ -1310,7 +1315,8 @@
     "empty": "No movements in this period.",
     "payouts": "Payouts on Stripe",
     "tax": "Tax details",
-    "menu": "Earnings"
+    "menu": "Earnings",
+    "withheld": "{{amount}} withheld by client"
   },
   "profile": {
     "edit": "Edit",
@@ -1920,6 +1926,54 @@
       "size": "The file is larger than 10 MB.",
       "document_cancelled": "This document was cancelled: the payment was refunded.",
       "file_missing": "The file didn't arrive: try again."
+    }
+  },
+  "business": {
+    "row": "Buying for your business?",
+    "rowSub": "Add your invoice details",
+    "rowOn": "VAT {{vat}} · invoice",
+    "change": "Change",
+    "blocked": "This seller is subject to withholding tax: you can only buy as a private individual.",
+    "sheetTitle": "Business details",
+    "vat": "VAT number",
+    "verified": "VAT number verified",
+    "name": "Business name",
+    "nameFromRegistry": "Business name (from the register)",
+    "dest": "Recipient code or certified email",
+    "destHint": "7 characters, or the PEC address",
+    "savedHint": "We save them for next time. You can change them whenever you like.",
+    "use": "Use these details",
+    "private": "Buy as a private individual",
+    "section": "Business purchase",
+    "withholdingRow": "20% withholding you will pay",
+    "withheldByClient": "Withheld by the client",
+    "note": "You pay net of withholding tax. Pay it with form F24, code 1040, by {{date}}, and give the seller the Certificazione Unica.",
+    "callNote": "At the end of the call you will pay the amount net of the 20% withholding, which you pay yourself. The full amount is held on your card for now.",
+    "sellerWithholding": "Business booking: {{amount}} withheld by the client. You recover it in your tax return with the Certificazione Unica.",
+    "clientWithholding": "{{amount}} withholding to pay with form F24, code 1040, by {{date}}.",
+    "billedTo": "Invoiced to {{name}}",
+    "errors": {
+      "vat_invalid": "Invalid VAT number",
+      "vat_not_found": "This VAT number is not in the EU register (VIES)",
+      "vat_unavailable": "VAT verification is not responding. Try again shortly, or buy as a private individual.",
+      "sdi_invalid": "Invalid recipient code or certified email",
+      "sdi_required": "Enter the recipient code or certified email",
+      "name_required": "Enter the business name"
+    },
+    "summary": {
+      "button": "Order summary",
+      "title": "Order summary",
+      "client": "Client",
+      "seller": "Seller",
+      "date": "Payment date",
+      "taxable": "Net amount",
+      "vatAmount": "VAT",
+      "withholding": "Withholding tax to pay",
+      "charged": "Amount charged",
+      "f24": "Pay with form F24, Erario section, tax code 1040, by {{date}}.",
+      "cu": "The Certificazione Unica must be given to the seller and filed with the Italian Revenue Agency, normally by 16 March {{year}}.",
+      "docFromSeller": "The invoice or receipt will come from the seller.",
+      "notFiscal": "This summary is not a tax document. Paying the tax and certifying it are the client's duties: Timeet pays nothing on their behalf."
     }
   }
 }

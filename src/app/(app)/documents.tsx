@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
+import { WithholdingCard } from '@/components/WithholdingCard';
 import { ErrorText, LoadingView, Screen } from '@/components/ui';
 import { cleanTitle, formatEuro } from '@/lib/booking';
 import { docTypeKey, isLate, isOpen, listSellerDocs, openDocFile, pickFile, pickPhoto, uploadDoc, type FiscalDoc } from '@/lib/fiscal-docs';
@@ -144,6 +145,7 @@ export default function DocumentsScreen() {
                 {current.kind === 'nota_credito' ? t('fiscalDocs.creditHelp', { amount: euro(current.total_cents) }) : t('fiscalDocs.help')}
               </Text>
             ) : null}
+            <WithholdingCard bookingId={current.booking_id ?? undefined} callId={current.call_id ?? undefined} packageId={current.package_id} />
             {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
             {busy ? <ActivityIndicator color={theme.text} style={styles.spinner} /> : null}
             {current.status !== 'annullato' && !busy ? (

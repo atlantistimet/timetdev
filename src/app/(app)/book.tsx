@@ -7,6 +7,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { PaymentForm } from '@/components/PaymentForm';
+import { BusinessRow, useBusiness } from '@/components/BusinessRow';
+import { f24DueDate } from '@/lib/f24';
+import { feeBreakdown } from '@/lib/pricing';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { Emoji } from '@/components/Emoji';
@@ -64,6 +67,7 @@ export default function BookScreen() {
   const [units, setUnits] = useState<number | null>(null); // blocchi di fila o minuti scelti (servizi con più durate)
   const [altSlots, setAltSlots] = useState<{ units: number; list: OpenSlot[] } | null>(null);
   const theme = useTheme();
+  const business = useBusiness(loaded && loaded !== 'missing' ? loaded.service.seller_id : null);
 
   useEffect(() => {
     let active = true;
@@ -187,7 +191,7 @@ export default function BookScreen() {
     if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createPackagePayment({ serviceId: service.id, startsAt: picked, place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined });
+    const result = await createPackagePayment({ serviceId: service.id, startsAt: picked, place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, asBusiness: business.asBusiness });
     setStarting(false);
     if (result.payment) setPayment({ booking_id: '', ...result.payment });
     else setErrorKey(result.errorKey);
@@ -199,7 +203,7 @@ export default function BookScreen() {
     if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createBookingPayment({ serviceId: link ? undefined : service.id, code: link?.code, startsAt: slot.starts_at, place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined });
+    const result = await createBookingPayment({ serviceId: link ? undefined : service.id, code: link?.code, startsAt: slot.starts_at, place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined, asBusiness: business.asBusiness });
     setStarting(false);
     if (result.payment) setPayment(result.payment);
     else setErrorKey(result.errorKey);
@@ -210,7 +214,7 @@ export default function BookScreen() {
     if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createBookingPayment({ serviceId: service.id, startsAt: new Date().toISOString(), place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, instant: true, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined });
+    const result = await createBookingPayment({ serviceId: service.id, startsAt: new Date().toISOString(), place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, instant: true, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined, asBusiness: business.asBusiness });
     setStarting(false);
     if (result.payment) setPayment(result.payment);
     else setErrorKey(result.errorKey);
@@ -238,6 +242,9 @@ export default function BookScreen() {
   const tag = [`${durationMin} min`, placeTag].filter(Boolean).join(' · ');
   const totalCents = priceCents + extraCents * (isPackage ? sessions : 1);
   const fitsInstant = durationMin <= leftMin;
+  // azienda verso un venditore con ritenuta: si paga il netto (stessa formula del server)
+  const withheldCents = business.withholding ? feeBreakdown({ priceCents: totalCents, vatRatePct: business.info.vat_rate, withholding: true }).withholdingCents : 0;
+  const dueDay = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(f24DueDate(new Date()));
   const ready = !!chosen && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
   const caption = isInstant
     ? t('book.instantCaption')
@@ -340,7 +347,8 @@ export default function BookScreen() {
 
   if (payment) {
     const first: number | null = isInstant ? null : isPackage ? (pickedMs[0] ?? null) : chosenSlot ? new Date(chosenSlot.starts_at).getTime() : null;
-    const feeCents = Math.max(0, payment.amount_cents - totalCents);
+    const withheld = payment.withholding_cents ?? 0;
+    const feeCents = Math.max(0, payment.amount_cents + withheld - totalCents);
     const row = (label: string, value: string, strong?: boolean) => (
       <View style={[styles.sumRow, strong && { borderTopWidth: 1, borderTopColor: theme.fill }]}>
         <Text style={[strong ? styles.sumStrong : styles.sumText, { color: strong ? theme.text : theme.muted }]}>{label}</Text>
@@ -374,10 +382,21 @@ export default function BookScreen() {
           <View style={[styles.sumBox, { borderTopColor: theme.fill }]}>
             {row(isPackage ? t('book.packageShort', { count: sessions }) : t('book.session'), formatEuro(priceCents, i18n.language))}
             {extraCents > 0 ? row(t(chosen === 'domicilio' ? 'book.travelRow' : 'book.spaceRow'), formatEuro(extraCents * (isPackage ? sessions : 1), i18n.language)) : null}
+            {withheld > 0 ? row(t('business.withholdingRow'), `−${formatEuro(withheld, i18n.language)}`) : null}
             {feeCents > 0 ? row(t('book.feeRow'), formatEuro(feeCents, i18n.language)) : null}
             {row(t('book.totalRow'), formatEuro(payment.amount_cents, i18n.language), true)}
           </View>
         </View>
+        {business.asBusiness ? (
+          <View style={styles.billed}>
+            <Pressable accessibilityRole="button" onPress={() => setPayment(null)} style={[styles.billedRow, { backgroundColor: theme.ink }]}>
+              <Ionicons name="business-outline" size={20} color={theme.accent} />
+              <Text numberOfLines={1} style={[styles.billedName, { color: theme.inkOn }]}>{t('business.billedTo', { name: business.billing!.billing_name })}</Text>
+              <Text style={[styles.billedChange, { color: theme.accent }]}>{t('business.change')}</Text>
+            </Pressable>
+            {withheld > 0 ? <Text style={[styles.noteText, { color: theme.muted }]}>{t('business.note', { date: dueDay })}</Text> : null}
+          </View>
+        ) : null}
         <View style={[styles.panel, { backgroundColor: theme.surface, padding: 12 }]}>
           <PaymentForm clientSecret={payment.client_secret} stripeAccount={payment.stripe_account} onPaid={() => setPaid(true)} onFailed={() => setDeclined(true)} />
         </View>
@@ -417,7 +436,7 @@ export default function BookScreen() {
       bare
       footer={
         <ActionBar
-          label={formatEuro(totalCents, i18n.language)}
+          label={formatEuro(totalCents - withheldCents, i18n.language)}
           oldLabel={discountPct ? formatEuro(baseCents + extraCents * (isPackage ? sessions : 1), i18n.language) : undefined}
           badge={discountPct ? `−${discountPct}%` : undefined}
           caption={caption}
@@ -530,6 +549,8 @@ export default function BookScreen() {
           </>
         )}
 
+        <BusinessRow business={business} note={withheldCents > 0 ? `${t('business.withholdingRow')}: −${formatEuro(withheldCents, i18n.language)}. ${t('business.note', { date: dueDay })}` : null} />
+
         <Text style={[styles.h2, { color: theme.text }]}>{t('policy.cancelRules')}</Text>
         <View style={[styles.cancel, { backgroundColor: theme.surface }]}>
           <TierLines tiers={tiers} />
@@ -611,6 +632,10 @@ const styles = StyleSheet.create({
   sumRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10 },
   sumText: { fontFamily: fonts.medium, fontSize: 15 },
   sumStrong: { fontFamily: fonts.semibold, fontSize: 17 },
+  billed: { gap: 8, marginBottom: 14 },
+  billedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, padding: 14 },
+  billedName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14 },
+  billedChange: { fontFamily: fonts.semibold, fontSize: 13 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 8 },
   noteText: { flex: 1, fontFamily: fonts.medium, fontSize: 14 },
 });

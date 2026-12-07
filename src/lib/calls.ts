@@ -57,7 +57,7 @@ export type CallRow = {
 };
 const ROW_COLUMNS = 'id, client_id, seller_id, service_title, rate_cents_per_min, status, started_at, ended_at, ring_expires_at, billed_minutes, amount_cents, client_fee_cents, seller_fee_cents, blocks_held, authorized_minutes, block_minutes, service_id, extend_failed, end_reason';
 
-const KNOWN_ERRORS = [
+const KNOWN_ERRORS = ['business_data_required', 'business_blocked', 
   'adult_required', 'service_not_found', 'own_service', 'rate_too_low', 'seller_not_ready', 'seller_unavailable', 'seller_busy',
   'call_in_progress', 'not_awaiting', 'bad_minutes', 'limit_reached', 'extend_failed', 'busy', 'not_authorized', 'not_ringing', 'not_active', 'livekit_not_configured', 'stripe_error',
 ];
@@ -74,7 +74,7 @@ async function invoke<T>(body: Record<string, unknown>): Promise<{ data: T | nul
 
 export type StartedCall = { call_id: string; client_secret: string; stripe_account: string; amount_cents: number; ring_seconds: number; /** solo in `resume`: la carta risulta già bloccata, resta solo da confermare */ authorized?: boolean; minutes?: number };
 
-export const startCall = (serviceId: string, minutes: number) => invoke<StartedCall>({ action: 'start', service_id: serviceId, minutes });
+export const startCall = (serviceId: string, minutes: number, asBusiness = false) => invoke<StartedCall>({ action: 'start', service_id: serviceId, minutes, as_business: asBusiness });
 export const resumeCall = (callId: string) => invoke<StartedCall>({ action: 'resume', call_id: callId });
 export const extendCall = (callId: string, minutes: number) => invoke<CallState>({ action: 'extend', call_id: callId, minutes });
 export const confirmHold = (callId: string) => invoke<CallState>({ action: 'confirm_hold', call_id: callId });

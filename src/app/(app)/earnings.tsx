@@ -115,6 +115,7 @@ export default function EarningsScreen() {
                     {money(m.netCents)}
                   </Text>
                   <Text style={[styles.sub, { color: theme.muted, fontSize: 11 }]}>{t('earnings.on', { gross: money(m.grossCents), fee: money(m.feeCents) })}</Text>
+                  {m.withholdingCents > 0 ? <Text style={[styles.sub, { color: theme.muted, fontSize: 11 }]}>{t('earnings.withheld', { amount: money(m.withholdingCents) })}</Text> : null}
                 </View>
               </View>
             ))

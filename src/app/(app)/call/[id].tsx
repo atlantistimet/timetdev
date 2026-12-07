@@ -19,6 +19,8 @@ import { formatEuro } from '@/lib/booking';
 import { callReviewExists, createCallReview, type CallMood } from '@/lib/reviews';
 import { createTipPayment } from '@/lib/sessions';
 import { FiscalDocRows } from '@/components/FiscalDocRows';
+import { WithholdingCard } from '@/components/WithholdingCard';
+import { loadBusinessPurchase, type BusinessPurchase } from '@/lib/business';
 import {
   acceptCall, CALL_EXTRA_MINUTES, CALL_MAX_MIN, callsSupported, callToken, cancelCall, clientCallTotal, declineCall, endCall, extendCall, heartbeat, heldMinutes, loadCall, type CallRow,
 } from '@/lib/calls';
@@ -76,6 +78,7 @@ export default function CallScreen() {
   const [rating, setRating] = useState(0);
   const [mood, setMood] = useState<CallMood | null>(null);
   const [tip, setTip] = useState(0);
+  const [purchase, setPurchase] = useState<BusinessPurchase | null>(null); // comprata da un'azienda
   const [reviewed, setReviewed] = useState<boolean | null>(null);
   const [tipPay, setTipPay] = useState<{ client_secret: string; stripe_account: string; amount_cents: number } | null>(null);
   const [sending, setSending] = useState(false);
@@ -101,6 +104,16 @@ export default function CallScreen() {
       alive = false;
     };
   }, [id]);
+
+  const ended = !!call && call !== 'missing' && call.status === 'ended';
+  useEffect(() => {
+    if (!ended || !id) return;
+    let alive = true;
+    void loadBusinessPurchase({ callId: id }, me).then((p) => alive && setPurchase(p));
+    return () => {
+      alive = false;
+    };
+  }, [ended, id, me]);
 
   // battito di presenza finché la chiamata è viva
   const live = call && call !== 'missing' && ['ringing', 'active'].includes(call.status);
@@ -357,8 +370,9 @@ export default function CallScreen() {
 
   // concluse
   const dropped = call.end_reason === 'error';
-  const clientPaid = call.amount_cents + call.client_fee_cents;
-  const sellerGets = call.amount_cents - call.seller_fee_cents;
+  const withheld = purchase?.withholdingCents ?? 0;
+  const clientPaid = call.amount_cents + call.client_fee_cents - withheld;
+  const sellerGets = call.amount_cents - call.seller_fee_cents - withheld;
   const talked = call.started_at && call.ended_at ? Math.max(0, Math.round((Date.parse(call.ended_at) - Date.parse(call.started_at)) / 1000)) : 0;
 
   if (call.status === 'ended') {
@@ -409,19 +423,22 @@ export default function CallScreen() {
                   </View>
                 </View>
               ) : null}
-              <View style={[styles.rateCard, { backgroundColor: theme.surface }]}>
-                <Text style={[styles.rateTitle, { color: theme.text }]}>{t('calls.tipTitle')}</Text>
-                <View style={styles.tipRow}>
-                  {[0, 200, 500, 1000].map((c) => (
-                    <Pressable key={c} accessibilityRole="button" onPress={() => setTip(c)} style={[styles.tipBtn, { backgroundColor: tip === c ? theme.ink : theme.bg }]}>
-                      <Text style={[styles.tipText, { color: tip === c ? '#FFFFFF' : theme.text }]}>{c === 0 ? t('calls.tipNone') : fmt(c).replace(',00', '')}</Text>
-                    </Pressable>
-                  ))}
+              {purchase?.tipsDisabled ? null : (
+                <View style={[styles.rateCard, { backgroundColor: theme.surface }]}>
+                  <Text style={[styles.rateTitle, { color: theme.text }]}>{t('calls.tipTitle')}</Text>
+                  <View style={styles.tipRow}>
+                    {[0, 200, 500, 1000].map((c) => (
+                      <Pressable key={c} accessibilityRole="button" onPress={() => setTip(c)} style={[styles.tipBtn, { backgroundColor: tip === c ? theme.ink : theme.bg }]}>
+                        <Text style={[styles.tipText, { color: tip === c ? '#FFFFFF' : theme.text }]}>{c === 0 ? t('calls.tipNone') : fmt(c).replace(',00', '')}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-              </View>
+              )}
               {sendError ? <ErrorText>{t(sendError)}</ErrorText> : null}
             </>
           ) : null}
+          <WithholdingCard callId={call.id} />
           <FiscalDocRows callId={call.id} />
           {dropped ? <Text style={[styles.holdSub, { color: theme.muted, paddingHorizontal: 12 }]}>{t('calls.droppedNote')}</Text> : null}
           {call.end_reason === 'balance' ? <Text style={[styles.holdSub, { color: theme.muted, paddingHorizontal: 12 }]}>{t('calls.limitNote')}</Text> : null}

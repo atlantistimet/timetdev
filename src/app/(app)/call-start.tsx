@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { PaymentForm } from '@/components/PaymentForm';
+import { BusinessRow, useBusiness } from '@/components/BusinessRow';
 import { Button, ErrorText, LoadingView, Screen, SectionLabel, Spacer, Title } from '@/components/ui';
 import { Group, GroupRow } from '@/components/settings';
 import { fonts, useTheme } from '@/theme';
@@ -28,6 +29,7 @@ export default function CallStartScreen() {
   const theme = useTheme();
   const [minutes, setMinutes] = useState(CALL_BLOCK_MIN);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const business = useBusiness(loaded && loaded !== 'missing' ? loaded.service.seller_id : null);
 
   useEffect(() => {
     let alive = true;
@@ -78,7 +80,7 @@ export default function CallStartScreen() {
   const begin = async () => {
     setBusy(true);
     setErrorKey(null);
-    const result = await startCall(service.id, minutes);
+    const result = await startCall(service.id, minutes, business.asBusiness);
     setBusy(false);
     if (result.data) setStarted(result.data);
     else setErrorKey(result.errorKey);
@@ -156,6 +158,7 @@ export default function CallStartScreen() {
           </Group>
           <Text style={[styles.note, { color: theme.muted }]}>{t('calls.buyNote')}</Text>
         </View>
+        {started ? null : <BusinessRow business={business} note={business.withholding ? t('business.callNote') : null} />}
         {!callsSupported ? <ErrorText>{t('calls.nativeNotReady')}</ErrorText> : null}
         {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
         {started ? (

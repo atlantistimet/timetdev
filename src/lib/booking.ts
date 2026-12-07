@@ -35,6 +35,7 @@ export type PaymentIntentInfo = {
   client_secret: string;
   stripe_account: string;
   amount_cents: number;
+  withholding_cents?: number;
 };
 
 const SERVICE_COLUMNS = 'id, seller_id, title, description, price_cents, duration_min, places, includes, space_fee_cents, cancel_tiers, kind, sessions, rate_cents_per_min, pricing, max_consecutive, max_duration_min';
@@ -137,6 +138,8 @@ export async function loadExactSlot(sellerId: string, startsAt: string, duration
 
 const KNOWN_ERRORS = [
   'adult_required',
+  'business_data_required',
+  'business_blocked',
   'slot_unavailable',
   'not_available_now',
   'seller_not_ready',
@@ -163,9 +166,10 @@ export async function createBookingPayment(input: {
   instant?: boolean;
   slots?: number;
   durationMin?: number;
+  asBusiness?: boolean;
 }): Promise<{ payment: PaymentIntentInfo | null; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<PaymentIntentInfo>('create-booking-payment', {
-    body: { service_id: input.serviceId, code: input.code, starts_at: input.startsAt, place: input.place, client_address: input.clientAddress, offer_id: input.offerId, instant: input.instant, slots: input.slots, duration_min: input.durationMin },
+    body: { service_id: input.serviceId, code: input.code, starts_at: input.startsAt, place: input.place, client_address: input.clientAddress, offer_id: input.offerId, instant: input.instant, slots: input.slots, duration_min: input.durationMin, as_business: input.asBusiness },
   });
   if (!error && data) return { payment: data, errorKey: null };
   if (error instanceof FunctionsHttpError) {
@@ -181,9 +185,10 @@ export async function createPackagePayment(input: {
   startsAt: string[];
   place: 'online' | 'sede' | 'domicilio';
   clientAddress?: string;
-}): Promise<{ payment: { client_secret: string; stripe_account: string; amount_cents: number } | null; errorKey: string | null }> {
-  const { data, error } = await supabase.functions.invoke<{ client_secret: string; stripe_account: string; amount_cents: number }>('create-package-payment', {
-    body: { service_id: input.serviceId, starts_at: input.startsAt, place: input.place, client_address: input.clientAddress },
+  asBusiness?: boolean;
+}): Promise<{ payment: { client_secret: string; stripe_account: string; amount_cents: number; withholding_cents?: number } | null; errorKey: string | null }> {
+  const { data, error } = await supabase.functions.invoke<{ client_secret: string; stripe_account: string; amount_cents: number; withholding_cents?: number }>('create-package-payment', {
+    body: { service_id: input.serviceId, starts_at: input.startsAt, place: input.place, client_address: input.clientAddress, as_business: input.asBusiness },
   });
   if (!error && data) return { payment: data, errorKey: null };
   if (error instanceof FunctionsHttpError) {
