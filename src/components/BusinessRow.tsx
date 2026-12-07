@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
 import { ErrorText, TextField } from '@/components/ui';
@@ -123,6 +124,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
   const { t } = useTranslation();
   const theme = useTheme();
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const company = business.mode === 'societa';
   const accountEmail = useAuth().session?.user.email ?? '';
   const saved = business.profiles[business.mode];
@@ -133,10 +135,12 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
     vat: saved?.vat_number ?? '', tax_code: saved?.tax_code ?? '', dest: saved?.sdi_code ?? saved?.pec ?? '', email: saved?.email ?? accountEmail,
   });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
-  const setStreet = (value: string) =>
+  // L'indirizzo intero può arrivare in uno qualsiasi dei campi: se si riconosce, lo si divide.
+  const setAddress = (key: 'street' | 'postal_code' | 'city') => (value: string) =>
     setForm((f) => {
-      const a = splitAddress(value, f.street);
-      return a ? { ...f, street: a.street, postal_code: a.postalCode, city: a.city, province: a.province || f.province } : { ...f, street: value };
+      const a = splitAddress(value, f[key]);
+      if (a) return { ...f, street: a.street, postal_code: a.postalCode, city: a.city, province: a.province || f.province };
+      return { ...f, [key]: key === 'postal_code' ? value.replace(/\D/g, '').slice(0, 5) : value };
     });
   const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved?.vat_number ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
   const [busy, setBusy] = useState(false);
@@ -187,11 +191,16 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={styles.flex} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={[styles.flex, { minHeight: insets.top + 12 }]} />
       <View style={[styles.sheet, { backgroundColor: theme.surface, maxHeight: height * 0.85 }]}>
         <View style={[styles.grabber, { backgroundColor: theme.fill }]} />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+        <View style={styles.head}>
           <Text style={[styles.sheetTitle, { color: theme.text }]}>{t(company ? 'business.sheetCompany' : 'business.sheetPrivate')}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={[styles.x, { backgroundColor: theme.bg }]}>
+            <Ionicons name="close" size={20} color={theme.ink} />
+          </Pressable>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.form}>
           {company ? null : (
             <>
               <View style={[styles.toggle, { backgroundColor: theme.bg }]}>
@@ -208,10 +217,10 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
             </>
           )}
           <TextField label={t(company ? 'business.name' : 'business.fullName')} value={form.name} onChangeText={set('name')} autoComplete={company ? 'organization' : 'name'} textContentType={company ? 'organizationName' : 'name'} editable={!(verified && checked.name)} hint={verified && checked.name ? t('business.nameFromRegistry') : undefined} />
-          <TextField label={t('business.street')} value={form.street} onChangeText={setStreet} autoComplete="address-line1" textContentType="streetAddressLine1" />
+          <TextField label={t('business.street')} value={form.street} onChangeText={setAddress('street')} autoComplete="address-line1" textContentType="streetAddressLine1" />
           <View style={styles.pair}>
-            <View style={styles.small}><TextField label={t('business.postalCode')} value={form.postal_code} onChangeText={set('postal_code')} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" textContentType="postalCode" /></View>
-            <View style={styles.flex}><TextField label={t('business.city')} value={form.city} onChangeText={set('city')} autoComplete="postal-address-locality" textContentType="addressCity" /></View>
+            <View style={styles.small}><TextField label={t('business.postalCode')} value={form.postal_code} onChangeText={setAddress('postal_code')} keyboardType="number-pad" autoComplete="postal-code" textContentType="postalCode" /></View>
+            <View style={styles.flex}><TextField label={t('business.city')} value={form.city} onChangeText={setAddress('city')} autoComplete="postal-address-locality" textContentType="addressCity" /></View>
             <View style={styles.tiny}><TextField label={t('business.province')} value={form.province} onChangeText={set('province')} autoCapitalize="characters" maxLength={2} autoComplete="postal-address-region" textContentType="addressState" /></View>
           </View>
           {company ? (
@@ -255,10 +264,12 @@ const styles = StyleSheet.create({
   change: { fontFamily: fonts.semibold, fontSize: 13 },
   note: { flexDirection: 'row', gap: 8, borderRadius: 18, padding: 12 },
   noteText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
-  sheet: { borderTopLeftRadius: 40, borderTopRightRadius: 40, paddingTop: 14, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  sheet: { borderTopLeftRadius: 40, borderTopRightRadius: 40, paddingTop: 14, flexShrink: 1, maxWidth: 480, width: '100%', alignSelf: 'center' },
   form: { padding: 18, paddingTop: 12, paddingBottom: 32, gap: 12 },
   grabber: { width: 44, height: 5, borderRadius: 3, alignSelf: 'center' },
-  sheetTitle: { fontFamily: fonts.semibold, fontSize: 22, letterSpacing: -0.6 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 10 },
+  x: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  sheetTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 22, letterSpacing: -0.6 },
   pair: { flexDirection: 'row', gap: 8 },
   small: { width: 92 },
   tiny: { width: 66 },
