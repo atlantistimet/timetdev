@@ -6,7 +6,7 @@
 // La base di calcolo è prezzo del servizio + eventuale extra (trasferta/spazio).
 import { feeBreakdown, type FeeKind } from './pricing.ts';
 
-export type Fees = { clientFeeCents: number; sellerFeeCents: number; applicationFeeCents: number; totalChargeCents: number };
+export type Fees = { clientFeeCents: number; sellerFeeCents: number; applicationFeeCents: number; totalChargeCents: number; withholdingCents: number };
 
 /** Dati del venditore che servono al calcolo: colonne `is_pro, tax_regime, vat_rate` di `profiles`. */
 export type SellerPricing = { is_pro?: boolean | null; tax_regime?: string | null; vat_rate?: number | string | null };
@@ -18,14 +18,15 @@ export function sellerVatRate(s: SellerPricing | null | undefined): number {
   return s?.tax_regime === 'ordinario' && rate > 0 ? rate : 0;
 }
 
-function fees(priceCents: number, seller: SellerPricing | null | undefined, kind: FeeKind, isFirstBlock = true): Fees {
-  const b = feeBreakdown({ priceCents, vatRatePct: sellerVatRate(seller), isPro: !!seller?.is_pro, kind, isFirstBlock });
-  return { clientFeeCents: b.clientFeeCents, sellerFeeCents: b.sellerFeeCents, applicationFeeCents: b.applicationFeeCents, totalChargeCents: b.totalChargeCents };
+/** `withholding`: cliente azienda verso un venditore soggetto a ritenuta → `totalChargeCents` è al netto del 20%. */
+function fees(priceCents: number, seller: SellerPricing | null | undefined, kind: FeeKind, isFirstBlock = true, withholding = false): Fees {
+  const b = feeBreakdown({ priceCents, vatRatePct: sellerVatRate(seller), isPro: !!seller?.is_pro, kind, isFirstBlock, withholding });
+  return { clientFeeCents: b.clientFeeCents, sellerFeeCents: b.sellerFeeCents, applicationFeeCents: b.applicationFeeCents, totalChargeCents: b.totalChargeCents, withholdingCents: b.withholdingCents };
 }
 
-export const bookingFees = (baseCents: number, seller: SellerPricing | null | undefined): Fees => fees(baseCents, seller, 'booking');
-export const packageFees = (baseCents: number, seller: SellerPricing | null | undefined): Fees => fees(baseCents, seller, 'package');
-export const tipFees = (amountCents: number, seller: SellerPricing | null | undefined): Fees => fees(amountCents, seller, 'tip');
+export const bookingFees = (baseCents: number, seller: SellerPricing | null | undefined, withholding = false): Fees => fees(baseCents, seller, 'booking', true, withholding);
+export const packageFees = (baseCents: number, seller: SellerPricing | null | undefined, withholding = false): Fees => fees(baseCents, seller, 'package', true, withholding);
+export const tipFees = (amountCents: number, seller: SellerPricing | null | undefined, withholding = false): Fees => fees(amountCents, seller, 'tip', true, withholding);
 export const callBlockFees = (baseCents: number, isFirstBlock: boolean, seller: SellerPricing | null | undefined): Fees =>
   fees(baseCents, seller, 'call', isFirstBlock);
 

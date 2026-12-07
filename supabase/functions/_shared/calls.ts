@@ -7,8 +7,10 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { stripeRequest, StripeError } from './stripe.ts';
 import {
-  callBlockFees, SELLER_PRICING_COLUMNS, CALL_AWAITING_PAYMENT_MINUTES, CALL_BLOCK_MIN, CALL_MAX_MIN, CALL_MIN_BILLED_MIN, CALL_STALE_SECONDS,
+  callBlockFees, SELLER_PRICING_COLUMNS, CALL_AWAITING_PAYMENT_MINUTES, CALL_BLOCK_MIN, CALL_MAX_MIN, CALL_MIN_BILLED_MIN, CALL_STALE_SECONDS, sellerVatRate,
 } from './fees.ts';
+import { CLIENT_COLUMNS } from './business.ts';
+import { feeBreakdown } from './pricing.ts';
 
 /** Minuti bloccati in tutto: la somma dei blocchi autorizzati (i vecchi blocchi erano sempre da 15). */
 export const heldMinutes = (call: Pick<CallRow, 'authorized_minutes' | 'blocks_held' | 'block_minutes'>): number =>
@@ -25,7 +27,7 @@ export const CALL_COLUMNS =
   'id, client_id, seller_id, service_id, service_title, rate_cents_per_min, status, started_at, ended_at, created_at, ring_expires_at, last_seen_client, last_seen_seller, blocks_held, authorized_minutes, block_minutes, extend_failed, extending_since, settled_at, livekit_room';
 
 type Admin = SupabaseClient;
-type PayRow = { id: string; stripe_payment_intent_id: string; stripe_account_id: string; status: string; call_block: number | null; call_minutes: number | null; payer_id: string; seller_id: string };
+type PayRow = { id: string; stripe_payment_intent_id: string; stripe_account_id: string; status: string; call_block: number | null; call_minutes: number | null; payer_id: string; seller_id: string; client_is_business: boolean; seller_withholding: boolean | null };
 
 const ms = (v: string | null) => (v ? Date.parse(v) : NaN);
 
@@ -79,9 +81,11 @@ export async function settleCall(admin: Admin, call: CallRow): Promise<void> {
 
   const [{ data: seller }, { data: pays }] = await Promise.all([
     admin.from('profiles').select(SELLER_PRICING_COLUMNS).eq('id', call.seller_id).single(),
-    admin.from('payments').select('id, stripe_payment_intent_id, stripe_account_id, status, call_block, call_minutes, payer_id, seller_id').eq('call_id', call.id).order('call_block'),
+    admin.from('payments').select('id, stripe_payment_intent_id, stripe_account_id, status, call_block, call_minutes, payer_id, seller_id, client_is_business, seller_withholding').eq('call_id', call.id).order('call_block'),
   ]);
   let base = 0, clientFee = 0, sellerFee = 0, ok = true, offset = 0; // offset = minuti dei blocchi precedenti
+  // ritenuta (cliente azienda): 20% dell'imponibile di tutti i minuti usati, ripartita sui blocchi senza arrotondare due volte
+  const withheldOn = (cents: number) => feeBreakdown({ priceCents: cents, vatRatePct: sellerVatRate(seller), kind: 'call', withholding: true }).withholdingCents;
   for (const p of (pays ?? []) as PayRow[]) {
     const block = p.call_block ?? 0;
     const blockMin = p.call_minutes ?? CALL_BLOCK_MIN;
@@ -96,12 +100,13 @@ export async function settleCall(admin: Admin, call: CallRow): Promise<void> {
     }
     const blockBase = used * call.rate_cents_per_min;
     const fees = callBlockFees(blockBase, block === 0, seller);
+    const withheld = p.client_is_business && p.seller_withholding ? withheldOn(base + blockBase) - withheldOn(base) : 0;
     base += blockBase; clientFee += fees.clientFeeCents; sellerFee += fees.sellerFeeCents;
     if (p.status === 'captured') continue;
     const done = await stripeSafe(() => stripeRequest('POST', `/v1/payment_intents/${p.stripe_payment_intent_id}/capture`, {
-      amount_to_capture: fees.totalChargeCents, application_fee_amount: fees.applicationFeeCents,
+      amount_to_capture: fees.totalChargeCents - withheld, application_fee_amount: fees.applicationFeeCents,
     }, { idempotencyKey: `timeet-call-capture-${p.id}`, stripeAccount: p.stripe_account_id }));
-    if (done) await admin.from('payments').update({ status: 'captured', captured_cents: fees.totalChargeCents, application_fee_cents: fees.applicationFeeCents }).eq('id', p.id);
+    if (done) await admin.from('payments').update({ status: 'captured', captured_cents: fees.totalChargeCents - withheld, withholding_cents: withheld, application_fee_cents: fees.applicationFeeCents }).eq('id', p.id);
     else ok = false;
   }
   await admin.from('calls').update({
@@ -119,9 +124,11 @@ export async function extendCall(admin: Admin, call: CallRow, minutes: number): 
   if (!claim) return 'busy';
   const fail = async () => { await admin.from('calls').update({ extending_since: null }).eq('id', call.id); return 'failed' as const; };
   try {
-    const { data: first } = await admin.from('payments').select('stripe_payment_intent_id, stripe_account_id').eq('call_id', call.id).eq('call_block', 0).single();
+    const { data: found } = await admin.from('payments').select(`stripe_payment_intent_id, stripe_account_id, ${CLIENT_COLUMNS}`).eq('call_id', call.id).eq('call_block', 0).single();
     const { data: seller } = await admin.from('profiles').select(SELLER_PRICING_COLUMNS).eq('id', call.seller_id).single();
+    const first = found as unknown as { stripe_payment_intent_id: string; stripe_account_id: string } | null;
     if (!first) return await fail();
+    const client = Object.fromEntries(Object.entries(first as unknown as Record<string, unknown>).filter(([k]) => k.startsWith('client_')));
     const prev = await stripeRequest<{ payment_method: string | null; customer: string | null }>('GET', `/v1/payment_intents/${first.stripe_payment_intent_id}`, undefined, { stripeAccount: first.stripe_account_id });
     if (!prev.payment_method || !prev.customer) return await fail();
     const block = call.blocks_held; // indice del nuovo blocco (0 = primo)
@@ -137,7 +144,7 @@ export async function extendCall(admin: Admin, call: CallRow, minutes: number): 
     }
     await admin.from('payments').insert({
       payer_id: call.client_id, seller_id: call.seller_id, stripe_account_id: first.stripe_account_id, stripe_payment_intent_id: pi.id,
-      status: 'authorized', amount_cents: fees.totalChargeCents, application_fee_cents: fees.applicationFeeCents, call_id: call.id, call_block: block, call_minutes: minutes,
+      status: 'authorized', amount_cents: fees.totalChargeCents, application_fee_cents: fees.applicationFeeCents, call_id: call.id, call_block: block, call_minutes: minutes, ...client,
     });
     await admin.from('calls').update({ blocks_held: call.blocks_held + 1, authorized_minutes: heldMinutes(call) + minutes, extending_since: null, extend_failed: false }).eq('id', call.id);
     return 'ok';

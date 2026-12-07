@@ -47,14 +47,23 @@ Deno.serve(async (req) => {
 
   const { data: payment } = await admin
     .from('payments')
-    .select('id, status, amount_cents, application_fee_cents, refunded_cents, application_fee_refunded_cents, stripe_payment_intent_id, stripe_account_id')
+    .select('id, status, amount_cents, application_fee_cents, refunded_cents, application_fee_refunded_cents, withholding_cents, stripe_payment_intent_id, stripe_account_id')
     .eq(booking.package_id ? 'package_id' : 'booking_id', booking.package_id ?? booking.id)
     .maybeSingle();
 
   const pct =byClient ? refundPercent(booking.cancel_tiers as Tier[], startsAt) : 100;
   const paid = payment?.status === 'captured';
   // importo pagato per QUESTA sessione: per i pacchetti la sua quota del pagamento unico
-  const shareCents = booking.package_id ? booking.price_cents + booking.extra_cents + booking.client_fee_cents : (payment?.amount_cents ?? 0);
+  // un'azienda con ritenuta ha pagato il netto: dalla quota della sessione si toglie la sua parte di ritenuta
+  let shareCents = payment?.amount_cents ?? 0;
+  if (booking.package_id) {
+    shareCents = booking.price_cents + booking.extra_cents + booking.client_fee_cents;
+    if (payment?.withholding_cents) {
+      const { data: all } = await admin.from('bookings').select('price_cents, extra_cents').eq('package_id', booking.package_id);
+      const total = (all ?? []).reduce((sum, b) => sum + b.price_cents + b.extra_cents, 0);
+      if (total > 0) shareCents -= Math.round((payment.withholding_cents * (booking.price_cents + booking.extra_cents)) / total);
+    }
+  }
   const remaining = paid ? payment!.amount_cents - payment!.refunded_cents : 0;
   const refundCents = paid ? Math.min(refundAmount(shareCents, pct), remaining) : 0;
 

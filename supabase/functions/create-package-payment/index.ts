@@ -9,6 +9,8 @@ import { corsHeaders, json } from '../_shared/http.ts';
 import { packageFees, SELLER_PRICING_COLUMNS } from '../_shared/fees.ts';
 import { STANDARD_TIERS } from '../_shared/cancel.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
+import { businessFor } from '../_shared/business.ts';
+import { cancelUnpaidAttempts } from '../_shared/retry.ts';
 
 type PI = { id: string; client_secret: string };
 
@@ -27,7 +29,7 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return json({ error: 'unauthorized' }, 401);
   const user = userData.user;
 
-  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string[]; place?: string; client_address?: string };
+  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string[]; place?: string; client_address?: string; as_business?: boolean };
   const starts = Array.isArray(body.starts_at) ? body.starts_at.map((s) => new Date(s)) : [];
   if (!body.service_id || starts.length === 0 || starts.some((d) => Number.isNaN(d.getTime())) || !['online', 'sede', 'domicilio'].includes(body.place ?? '')) {
     return json({ error: 'bad_request' }, 400);
@@ -63,6 +65,7 @@ Deno.serve(async (req) => {
   if (!account?.charges_enabled) return json({ error: 'seller_not_ready' }, 409);
   // nuove vendite sospese (documenti fiscali in ritardo): le sessioni già vendute restano valide
   if (seller?.selling_blocked_at) return json({ error: 'seller_blocked' }, 409);
+  await cancelUnpaidAttempts(admin, user.id, service.seller_id, sorted.map((s) => ({ start: s, end: new Date(s.getTime() + durationMin * 60_000) })));
   // ogni sessione deve stare in una finestra continua della disponibilità del servizio (o generale), non chiusa e non occupata
   for (const s of sorted) {
     const { data: covered, error: coverError } = await admin.rpc('schedule_covers', {
@@ -76,7 +79,9 @@ Deno.serve(async (req) => {
 
   const extraEach = place === 'domicilio' ? seller!.travel_fee_cents : place === 'sede' ? service.space_fee_cents : 0;
   const baseTotal = service.price_cents! + extraEach * sessions;
-  const fees = packageFees(baseTotal, seller);
+  const business = await businessFor(admin, user.id, service.seller_id, body.as_business === true);
+  if (business.error) return json({ error: business.error }, 409);
+  const fees = packageFees(baseTotal, seller, business.withholding);
   const priceParts = split(service.price_cents!, sessions);
   const clientFeeParts = split(fees.clientFeeCents, sessions);
   const sellerFeeParts = split(fees.sellerFeeCents, sessions);
@@ -116,10 +121,11 @@ Deno.serve(async (req) => {
       payer_id: user.id, seller_id: service.seller_id, stripe_account_id: account.stripe_account_id,
       stripe_payment_intent_id: pi.id, status: 'pending', amount_cents: fees.totalChargeCents,
       application_fee_cents: fees.applicationFeeCents, package_id: packageId,
+      withholding_cents: fees.withholdingCents, ...business.fields,
     });
     if (payError) throw payError;
 
-    return json({ package_id: packageId, client_secret: pi.client_secret, stripe_account: account.stripe_account_id, amount_cents: fees.totalChargeCents });
+    return json({ package_id: packageId, client_secret: pi.client_secret, stripe_account: account.stripe_account_id, amount_cents: fees.totalChargeCents, withholding_cents: fees.withholdingCents });
   } catch (error) {
     await undo();
     if (error instanceof StripeError) {

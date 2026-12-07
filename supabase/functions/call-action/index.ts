@@ -1,6 +1,7 @@
 // Chiamate al minuto: tutte le azioni dell'utente in un'unica funzione.
 // Corpo: { action, ... }
-//  - start        { service_id, minutes }  il cliente avvia la chiamata: crea il blocco sulla carta (minuti scelti, 5–60, × tariffa) → { call_id, client_secret, stripe_account, amount_cents }
+//  - start        { service_id, minutes, as_business? }  per un'azienda il blocco è sul lordo, l'incasso a fine chiamata è al netto della ritenuta;
+//                 il cliente avvia la chiamata: crea il blocco sulla carta (minuti scelti, 5–60, × tariffa) → { call_id, client_secret, stripe_account, amount_cents }
 //  - confirm_hold { call_id }     il cliente ha confermato la carta: la chiamata squilla per 60 secondi
 //  - resume       { call_id }     il cliente riprende un pagamento rimasto a metà (stessa chiamata, stesso blocco) → come start, più `authorized` se la carta è già bloccata
 //  - accept       { call_id }     il venditore risponde: parte il conteggio dei minuti
@@ -19,6 +20,7 @@ import { CALL_COLUMNS, cancelHolds, closeWithoutCharge, extendCall, finishCall, 
 
 const EXTRA_MINUTES = [5, 10, 15, 30];
 import { livekitConfigured, livekitToken } from '../_shared/livekit.ts';
+import { businessFor } from '../_shared/business.ts';
 
 type PI = { id: string; client_secret: string; status: string };
 
@@ -44,10 +46,10 @@ Deno.serve(async (req) => {
   const user = userData.user;
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string; service_id?: string; call_id?: string; minutes?: number };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; service_id?: string; call_id?: string; minutes?: number; as_business?: boolean };
 
   try {
-    if (body.action === 'start') return await start(admin, user.id, user.email ?? undefined, body.service_id, body.minutes);
+    if (body.action === 'start') return await start(admin, user.id, user.email ?? undefined, body.service_id, body.minutes, body.as_business === true);
 
     if (!body.call_id) return json({ error: 'bad_request' }, 400);
     const { data: found } = await admin.from('calls').select(CALL_COLUMNS).eq('id', body.call_id).maybeSingle();
@@ -151,7 +153,7 @@ Deno.serve(async (req) => {
   }
 });
 
-async function start(admin: ReturnType<typeof createClient>, userId: string, email: string | undefined, serviceId: string | undefined, minutesIn: number | undefined): Promise<Response> {
+async function start(admin: ReturnType<typeof createClient>, userId: string, email: string | undefined, serviceId: string | undefined, minutesIn: number | undefined, asBusiness: boolean): Promise<Response> {
   if (!serviceId) return json({ error: 'bad_request' }, 400);
   const minutes = minutesIn === undefined ? CALL_BLOCK_MIN : Number(minutesIn);
   if (!Number.isInteger(minutes) || minutes < 5 || minutes > CALL_MAX_MIN || minutes % 5 !== 0) return json({ error: 'bad_minutes' }, 400);
@@ -178,6 +180,8 @@ async function start(admin: ReturnType<typeof createClient>, userId: string, ema
   if (live?.length || busyBooking?.length) return json({ error: 'seller_busy' }, 409);
   if (myLive?.length) return json({ error: 'call_in_progress' }, 409);
 
+  const business = await businessFor(admin as never, userId, service.seller_id, asBusiness);
+  if (business.error) return json({ error: business.error }, 409);
   const base = minutes * service.rate_cents_per_min;
   const fees = callBlockFees(base, true, seller);
 
@@ -205,6 +209,7 @@ async function start(admin: ReturnType<typeof createClient>, userId: string, ema
     const { error: payError } = await admin.from('payments').insert({
       payer_id: userId, seller_id: service.seller_id, stripe_account_id: account.stripe_account_id, stripe_payment_intent_id: pi.id,
       status: 'pending', amount_cents: fees.totalChargeCents, application_fee_cents: fees.applicationFeeCents, call_id: call.id, call_block: 0, call_minutes: minutes,
+      ...business.fields,
     });
     if (payError) throw payError;
     return json({ call_id: call.id, client_secret: pi.client_secret, stripe_account: account.stripe_account_id, amount_cents: fees.totalChargeCents, ring_seconds: CALL_RING_SECONDS });

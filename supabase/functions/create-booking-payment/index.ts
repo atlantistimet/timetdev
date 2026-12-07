@@ -4,7 +4,8 @@
 // Con offer_id vale il prezzo scontato e la durata dell'offerta, se lo slot rientra nella sua validità.
 // Con instant: true ("Prenota subito", venditore Disponibile ora) la sessione parte adesso, anche a tempo o a più blocchi,
 // purché finisca entro la sua disponibilità.
-// Risposta: { booking_id, client_secret, stripe_account, amount_cents }
+// Con as_business: true si compra per la propria attività (dati verificati da `vat-check`): se il venditore subisce
+// ritenuta si addebita il netto. Risposta: { booking_id, client_secret, stripe_account, amount_cents, withholding_cents }
 // Il prezzo, le commissioni e l'orario si leggono dal database: dal client si fidano solo gli identificativi.
 // La prenotazione nasce "confirmed" (il vincolo del database impedisce le sovrapposizioni) e viene annullata
 // se il pagamento non parte o fallisce (webhook).
@@ -14,6 +15,8 @@ import { bookingFees, SELLER_PRICING_COLUMNS } from '../_shared/fees.ts';
 import { STANDARD_TIERS } from '../_shared/cancel.ts';
 import { discountedCents, offerApplies, type Validity } from '../_shared/validity.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
+import { businessFor } from '../_shared/business.ts';
+import { cancelUnpaidAttempts } from '../_shared/retry.ts';
 
 type PI = { id: string; client_secret: string };
 
@@ -29,7 +32,7 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return json({ error: 'unauthorized' }, 401);
   const user = userData.user;
 
-  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string; place?: string; client_address?: string; offer_id?: string; code?: string; instant?: boolean; slots?: number; duration_min?: number };
+  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string; place?: string; client_address?: string; offer_id?: string; code?: string; instant?: boolean; slots?: number; duration_min?: number; as_business?: boolean };
   const instant = body.instant === true;
   if (instant && body.code) return json({ error: 'bad_request' }, 400);
   let startsAt = instant ? new Date() : body.starts_at ? new Date(body.starts_at) : null;
@@ -138,6 +141,7 @@ Deno.serve(async (req) => {
   if (!account?.charges_enabled) return json({ error: 'seller_not_ready' }, 409);
   // nuove vendite sospese (documenti fiscali in ritardo): le sessioni già vendute restano valide
   if (seller?.selling_blocked_at) return json({ error: 'seller_blocked' }, 409);
+  await cancelUnpaidAttempts(admin, user.id, service.seller_id, [{ start: startsAt, end: endsAt }]);
   // Disponibilità risolta (offerta → servizio → generale), giorni chiusi e occupato: il controllo vero sta nel database.
   // Un link "Invia slot" ha giorni e fasce propri e non usa questa disponibilità (resta il vincolo anti-sovrapposizione sulle prenotazioni).
   if (instant) {
@@ -145,20 +149,6 @@ Deno.serve(async (req) => {
     if (!seller!.available_until || new Date(seller!.available_until).getTime() <= Date.now()) return json({ error: 'not_available_now' }, 409);
     // la sessione deve finire entro la fine della disponibilità: altrimenti si sceglie una durata più breve
     if (endsAt.getTime() > new Date(seller!.available_until).getTime()) return json({ error: 'not_enough_time' }, 409);
-    // Un tentativo precedente dello stesso cliente, mai pagato, non deve bloccare il nuovo: lo si annulla (anche su Stripe).
-    const { data: mine } = await admin.from('payments')
-      .select('id, booking_id, stripe_payment_intent_id, stripe_account_id, bookings!inner(seller_id, instant, status)')
-      .eq('payer_id', user.id).eq('status', 'pending').eq('bookings.seller_id', service.seller_id).eq('bookings.instant', true).eq('bookings.status', 'confirmed');
-    for (const old of mine ?? []) {
-      try {
-        await stripeRequest('POST', `/v1/payment_intents/${old.stripe_payment_intent_id}/cancel`, {}, { stripeAccount: old.stripe_account_id, idempotencyKey: `timeet-retry-${old.id}` });
-      } catch (e) {
-        console.error('Annullamento tentativo precedente fallito', old.stripe_payment_intent_id, e instanceof StripeError ? JSON.stringify(e.body) : e);
-        continue; // magari è già stato pagato: allora resta e il controllo sotto lo vede
-      }
-      await admin.from('payments').update({ status: 'canceled' }).eq('id', old.id).eq('status', 'pending');
-      await admin.from('bookings').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).eq('id', old.booking_id).eq('status', 'confirmed');
-    }
     const guardEnd = new Date(endsAt.getTime() + 15 * 60_000);
     const { count: clashes } = await admin.from('bookings').select('id', { count: 'exact', head: true })
       .eq('seller_id', service.seller_id).eq('status', 'confirmed')
@@ -178,7 +168,9 @@ Deno.serve(async (req) => {
   const extraCents = link
     ? place === 'domicilio' ? link.extra_travel_cents : place === 'sede' ? link.extra_space_cents : 0
     : place === 'domicilio' ? seller!.travel_fee_cents : place === 'sede' ? service.space_fee_cents : 0;
-  const fees = bookingFees(priceCents + extraCents, seller);
+  const business = await businessFor(admin, user.id, service.seller_id, body.as_business === true);
+  if (business.error) return json({ error: business.error }, 409);
+  const fees = bookingFees(priceCents + extraCents, seller, business.withholding);
 
   const { data: booking, error: bookingError } = await admin
     .from('bookings')
@@ -211,10 +203,11 @@ Deno.serve(async (req) => {
       payer_id: user.id, seller_id: service.seller_id, stripe_account_id: account.stripe_account_id,
       stripe_payment_intent_id: pi.id, status: 'pending', amount_cents: fees.totalChargeCents,
       application_fee_cents: fees.applicationFeeCents, booking_id: booking.id,
+      withholding_cents: fees.withholdingCents, ...business.fields,
     });
     if (payError) throw payError;
 
-    return json({ booking_id: booking.id, client_secret: pi.client_secret, stripe_account: account.stripe_account_id, amount_cents: fees.totalChargeCents });
+    return json({ booking_id: booking.id, client_secret: pi.client_secret, stripe_account: account.stripe_account_id, amount_cents: fees.totalChargeCents, withholding_cents: fees.withholdingCents });
   } catch (error) {
     // Il pagamento non è partito: libera lo slot.
     await admin.from('bookings').update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: user.id }).eq('id', booking.id);

@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
 
   await admin.from('services').update({ active: false, deleted_at: nowIso }).eq('seller_id', uid).is('deleted_at', null);
   await admin.from('posts').update({ deleted_at: nowIso }).eq('author_id', uid).is('deleted_at', null);
+  await admin.from('client_billing_profiles').delete().eq('user_id', uid); // dati dell'attività del cliente
   await admin.from('user_blocks').delete().or(`blocker_id.eq.${uid},blocked_id.eq.${uid}`);
 
   const { error: profileError } = await admin
