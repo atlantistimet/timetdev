@@ -377,7 +377,9 @@
     "nextInMin": "In {{count}} min",
     "nextInHours": "In {{h}} h {{m}} min",
     "nextInDays_one": "In {{count}} day",
-    "nextInDays_other": "In {{count}} days"
+    "nextInDays_other": "In {{count}} days",
+    "callSub": "{{time}} · {{name}} · {{role}} · Call · {{count}} min",
+    "callTitle": "Call"
   },
   "tabs": {
     "feed": "Feed",

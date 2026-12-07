@@ -377,7 +377,9 @@
     "nextInMin": "Tra {{count}} min",
     "nextInHours": "Tra {{h}} h {{m}} min",
     "nextInDays_one": "Tra {{count}} giorno",
-    "nextInDays_other": "Tra {{count}} giorni"
+    "nextInDays_other": "Tra {{count}} giorni",
+    "callSub": "{{time}} · {{name}} · {{role}} · Chiamata · {{count}} min",
+    "callTitle": "Chiamata"
   },
   "tabs": {
     "feed": "Feed",

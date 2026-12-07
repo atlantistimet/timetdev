@@ -12,11 +12,14 @@ import { ErrorText, LoadingView, Screen } from '@/components/ui';
 import { Group, Section } from '@/components/settings';
 import { useAuth } from '@/lib/auth';
 import { listMyBookings, type MyBooking } from '@/lib/booking';
+import { listMyCalls } from '@/lib/calls';
 import { confirmAttended, isInProgress, loadSeenNoShows, markNoShowSeen, noShowLeftMs } from '@/lib/checkin';
 import { fonts, useTheme } from '@/theme';
 
 type Tab = 'upcoming' | 'past' | 'cancelled';
 type Filter = 'all' | 'bought' | 'sold';
+type MyCall = Awaited<ReturnType<typeof listMyCalls>>[number];
+type Entry = { at: string; booking?: MyBooking; call?: MyCall };
 
 export default function BookingsScreen() {
   const { t, i18n } = useTranslation();
@@ -24,6 +27,7 @@ export default function BookingsScreen() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const [bookings, setBookings] = useState<MyBooking[] | null>(null);
+  const [calls, setCalls] = useState<MyCall[]>([]);
   const [listError, setListError] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
@@ -45,16 +49,17 @@ export default function BookingsScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const r = await listMyBookings();
+      const [r, c] = await Promise.all([listMyBookings(), userId ? listMyCalls(userId) : Promise.resolve([])]);
       if (!active) return;
       setBookings(r.bookings);
+      setCalls(c);
       setListError(r.errorKey);
       setNow(Date.now());
     })();
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, userId]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
@@ -87,9 +92,12 @@ export default function BookingsScreen() {
 
   const dayLabel = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' });
   const groups = (() => {
-    const out: { key: string; label: string; items: MyBooking[] }[] = [];
-    for (const b of shown) {
-      const d = new Date(b.starts_at);
+    const out: { key: string; label: string; items: Entry[] }[] = [];
+    const callEntries: Entry[] = tab === 'past' ? calls.filter((c) => (filter === 'bought' ? c.client_id === userId : filter === 'sold' ? c.seller_id === userId : true)).map((c) => ({ at: c.started_at ?? c.created_at, call: c })) : [];
+    const entries: Entry[] = [...shown.map((b): Entry => ({ at: b.starts_at, booking: b })), ...callEntries];
+    if (callEntries.length > 0) entries.sort((x, y) => y.at.localeCompare(x.at));
+    for (const b of entries) {
+      const d = new Date(b.at);
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
       const last = out[out.length - 1];
       if (last?.key === key) last.items.push(b);
@@ -100,7 +108,7 @@ export default function BookingsScreen() {
     }
     return out;
   })();
-  const empty = shown.length === 0 && pending.length === 0;
+  const empty = groups.length === 0 && pending.length === 0;
   const toggles: [Tab, string][] = [['upcoming', t('bookings.tabUpcoming')], ['past', t('bookings.tabPast')], ['cancelled', t('bookings.tabCancelled')]];
   const filters: [Filter, string][] = [['all', t('bookings.filterAll')], ['bought', t('bookings.filterBought')], ['sold', t('bookings.filterSold')]];
   const role = (b: MyBooking) => t(mineOf(b) ? 'bookings.roleBought' : 'bookings.roleSold');
@@ -233,7 +241,25 @@ export default function BookingsScreen() {
       {groups.map((g) => (
         <Section key={g.key} label={g.label}>
           <Group>
-            {g.items.map((b) => {
+            {g.items.map((entry) => {
+              const c = entry.call;
+              if (c) {
+                const mine = c.client_id === userId;
+                const otherId = mine ? c.seller_id : c.client_id;
+                const name = c.other_name ?? '—';
+                const sub = t('bookings.callSub', { time: timeFmt.format(new Date(entry.at)), name: name.split(' ')[0], role: t(mine ? 'bookings.roleBought' : 'bookings.roleSold'), count: c.billed_minutes });
+                return (
+                  <Pressable key={c.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/call/[id]', params: { id: c.id } })} style={styles.item}>
+                    <ProfileTap userId={otherId}><Avatar name={name} seed={otherId} size={44} path={c.other_avatar} /></ProfileTap>
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={[styles.itemTitle, { color: theme.text }]}>{c.service_title ?? t('bookings.callTitle')}</Text>
+                      <Text numberOfLines={1} style={[styles.itemSub, { color: theme.muted }]}>{sub}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+                  </Pressable>
+                );
+              }
+              const b = entry.booking!;
               const o = otherOf(b);
               const sub = `${timeFmt.format(new Date(b.starts_at))} · ${o.name.split(' ')[0]} · ${role(b)}${tab === 'upcoming' ? '' : ` · ${t(`bookings.status.${b.status}`)}`}${b.package_id ? ` · ${t('bookings.package')}` : ''}`;
               return (

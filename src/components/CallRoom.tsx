@@ -17,7 +17,8 @@ try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   lk = require('@livekit/react-native') as LiveKitNative;
   lk.registerGlobals();
-} catch {
+} catch (error) {
+  console.warn('LiveKit nativo non disponibile in questa build', error);
   lk = null;
 }
 

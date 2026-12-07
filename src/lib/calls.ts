@@ -105,16 +105,19 @@ export async function loadLiveCall(userId: string): Promise<CallRow | null> {
   return (data?.[0] as CallRow | undefined) ?? null;
 }
 
-export async function listMyCalls(userId: string): Promise<(CallRow & { other_name: string | null; created_at: string })[]> {
+export async function listMyCalls(userId: string): Promise<(CallRow & { other_name: string | null; other_avatar: string | null; created_at: string })[]> {
   const { data } = await supabase.from('calls').select(`${ROW_COLUMNS}, created_at`).or(`client_id.eq.${userId},seller_id.eq.${userId}`).in('status', ['ended']).order('created_at', { ascending: false }).limit(50);
   const rows = (data ?? []) as (CallRow & { created_at: string })[];
   const ids = [...new Set(rows.map((r) => (r.client_id === userId ? r.seller_id : r.client_id)))];
-  const names = new Map<string, string>();
+  const people = new Map<string, { full_name: string; avatar_path: string | null }>();
   if (ids.length) {
-    const { data: profiles } = await supabase.from('profiles').select('id, full_name').in('id', ids);
-    for (const p of (profiles ?? []) as { id: string; full_name: string }[]) names.set(p.id, p.full_name);
+    const { data: profiles } = await supabase.from('profiles').select('id, full_name, avatar_path').in('id', ids);
+    for (const p of (profiles ?? []) as { id: string; full_name: string; avatar_path: string | null }[]) people.set(p.id, p);
   }
-  return rows.map((r) => ({ ...r, other_name: names.get(r.client_id === userId ? r.seller_id : r.client_id) ?? null }));
+  return rows.map((r) => {
+    const other = people.get(r.client_id === userId ? r.seller_id : r.client_id);
+    return { ...r, other_name: other?.full_name ?? null, other_avatar: other?.avatar_path ?? null };
+  });
 }
 
 export type CallService = { id: string; seller_id: string; title: string; description: string | null; rate_cents_per_min: number; active: boolean };
