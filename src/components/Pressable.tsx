@@ -1,6 +1,9 @@
-import { forwardRef } from 'react';
-import { Pressable as RNPressable, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
+import { createContext, forwardRef, useContext } from 'react';
+import { Platform, Pressable as RNPressable, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+/** Dentro un altro Pressable: sul web un <button> dentro un <button> non è permesso, quindi quello interno non dichiara il ruolo «button». */
+const InsidePressable = createContext(false);
 
 const AnimatedPressable = Animated.createAnimatedComponent(RNPressable);
 
@@ -45,13 +48,17 @@ export function buzz(kind: Haptic = 'light'): void {
 
 /** Come Pressable, ma al tocco si rimpicciolisce un poco e torna con una molla. Stessa API di quello di React Native. */
 export const Pressable = forwardRef<View, Props>(function Pressable({ style, scaleTo = 0.96, haptic, onPressIn, onPressOut, onPress, ...rest }, ref) {
+  const inside = useContext(InsidePressable);
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const resolved: StyleProp<ViewStyle> = typeof style === 'function' ? style({ pressed: false, hovered: false }) : style;
+  const nestedOnWeb = inside && Platform.OS === 'web';
   return (
+    <InsidePressable.Provider value>
     <AnimatedPressable
       ref={ref}
       {...rest}
+      accessibilityRole={nestedOnWeb ? undefined : rest.accessibilityRole}
       onPressIn={(e: GestureResponderEvent) => {
         scale.value = withTiming(scaleTo, { duration: 110, easing: Easing.out(Easing.quad) });
         onPressIn?.(e);
@@ -66,5 +73,6 @@ export const Pressable = forwardRef<View, Props>(function Pressable({ style, sca
       }}
       style={[resolved, animated]}
     />
+    </InsidePressable.Provider>
   );
 });
