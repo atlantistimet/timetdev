@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
   } else original = original.eq('call_id', target.id);
   const { data: business } = await original;
   const client = (business?.[0] ?? {}) as Record<string, unknown>;
-  const withholding = !!business?.length && (await sellerWithholding(admin, target.seller_id));
+  const withholding = !!business?.length && client.client_tax_regime !== 'forfettario' && (await sellerWithholding(admin, target.seller_id));
   if (withholding && (await setting(admin, 'tips_disabled_on_withholding', true))) return json({ error: 'tips_disabled' }, 409);
   const fees = tipFees(amount!, seller, withholding);
   const fee = fees.applicationFeeCents;

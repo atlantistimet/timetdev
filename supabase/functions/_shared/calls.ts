@@ -27,7 +27,7 @@ export const CALL_COLUMNS =
   'id, client_id, seller_id, service_id, service_title, rate_cents_per_min, status, started_at, ended_at, created_at, ring_expires_at, last_seen_client, last_seen_seller, blocks_held, authorized_minutes, block_minutes, extend_failed, extending_since, settled_at, livekit_room';
 
 type Admin = SupabaseClient;
-type PayRow = { id: string; stripe_payment_intent_id: string; stripe_account_id: string; status: string; call_block: number | null; call_minutes: number | null; payer_id: string; seller_id: string; client_is_business: boolean; seller_withholding: boolean | null };
+type PayRow = { id: string; stripe_payment_intent_id: string; stripe_account_id: string; status: string; call_block: number | null; call_minutes: number | null; payer_id: string; seller_id: string; client_is_business: boolean; seller_withholding: boolean | null; client_tax_regime: string | null };
 
 const ms = (v: string | null) => (v ? Date.parse(v) : NaN);
 
@@ -81,7 +81,7 @@ export async function settleCall(admin: Admin, call: CallRow): Promise<void> {
 
   const [{ data: seller }, { data: pays }] = await Promise.all([
     admin.from('profiles').select(SELLER_PRICING_COLUMNS).eq('id', call.seller_id).single(),
-    admin.from('payments').select('id, stripe_payment_intent_id, stripe_account_id, status, call_block, call_minutes, payer_id, seller_id, client_is_business, seller_withholding').eq('call_id', call.id).order('call_block'),
+    admin.from('payments').select('id, stripe_payment_intent_id, stripe_account_id, status, call_block, call_minutes, payer_id, seller_id, client_is_business, seller_withholding, client_tax_regime').eq('call_id', call.id).order('call_block'),
   ]);
   let base = 0, clientFee = 0, sellerFee = 0, ok = true, offset = 0; // offset = minuti dei blocchi precedenti
   // ritenuta (cliente azienda): 20% dell'imponibile di tutti i minuti usati, ripartita sui blocchi senza arrotondare due volte
@@ -100,7 +100,7 @@ export async function settleCall(admin: Admin, call: CallRow): Promise<void> {
     }
     const blockBase = used * call.rate_cents_per_min;
     const fees = callBlockFees(blockBase, block === 0, seller);
-    const withheld = p.client_is_business && p.seller_withholding ? withheldOn(base + blockBase) - withheldOn(base) : 0;
+    const withheld = p.client_is_business && p.seller_withholding && p.client_tax_regime !== 'forfettario' ? withheldOn(base + blockBase) - withheldOn(base) : 0;
     base += blockBase; clientFee += fees.clientFeeCents; sellerFee += fees.sellerFeeCents;
     if (p.status === 'captured') continue;
     const done = await stripeSafe(() => stripeRequest('POST', `/v1/payment_intents/${p.stripe_payment_intent_id}/capture`, {

@@ -6,16 +6,18 @@ import { supabase } from '@/lib/supabase';
  * qui si leggono, e si legge sul pagamento com'è stata comprata una sessione o una chiamata.
  */
 export type BuyerKind = 'privato' | 'societa';
+/** Regime di chi compra come società: il forfettario non trattiene la ritenuta. */
+export type ClientRegime = 'ordinario' | 'forfettario';
 export type Billing = {
   kind: BuyerKind; billing_name: string; email: string; tax_code: string; vat_number: string | null; street: string; postal_code: string; city: string; province: string;
-  sdi_code: string | null; pec: string | null; doc_request: 'fattura' | 'ricevuta'; use_by_default: boolean;
+  sdi_code: string | null; pec: string | null; doc_request: 'fattura' | 'ricevuta'; use_by_default: boolean; tax_regime: ClientRegime | null;
 };
 export type BillingProfiles = Record<BuyerKind, Billing | null>;
 
 export type CheckoutInfo = { withholding: boolean; business_blocked: boolean; vat_rate: number; invoice_available: boolean };
 
 export async function loadBilling(): Promise<BillingProfiles> {
-  const { data } = await supabase.from('client_billing_profiles').select('kind, billing_name, email, tax_code, vat_number, street, postal_code, city, province, sdi_code, pec, doc_request, use_by_default');
+  const { data } = await supabase.from('client_billing_profiles').select('*');
   const rows = (data ?? []) as Billing[];
   return { privato: rows.find((r) => r.kind === 'privato') ?? null, societa: rows.find((r) => r.kind === 'societa') ?? null };
 }
@@ -26,7 +28,7 @@ export async function loadCheckoutInfo(sellerId: string): Promise<CheckoutInfo> 
   return { withholding: !!row?.withholding, business_blocked: !!row?.business_blocked, vat_rate: Number(row?.vat_rate ?? 0), invoice_available: row?.invoice_available !== false };
 }
 
-const ERRORS = ['vat_invalid', 'vat_not_found', 'vat_unavailable', 'sdi_invalid', 'sdi_required', 'name_required', 'tax_code_invalid', 'address_invalid', 'email_invalid'];
+const ERRORS = ['vat_invalid', 'vat_not_found', 'vat_unavailable', 'sdi_invalid', 'sdi_required', 'name_required', 'tax_code_invalid', 'address_invalid', 'email_invalid', 'regime_required'];
 
 async function invoke<T>(body: Record<string, unknown>): Promise<{ data: T | null; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<T>('vat-check', { body });
@@ -42,7 +44,7 @@ export const lookupVat = (vat: string) => invoke<{ name: string | null }>({ acti
 
 export type BillingInput = {
   kind: BuyerKind; name: string; email: string; tax_code: string; street: string; postal_code: string; city: string; province: string;
-  sdi_code?: string; pec?: string; vat_number?: string; doc_request?: 'fattura' | 'ricevuta';
+  sdi_code?: string; pec?: string; vat_number?: string; doc_request?: 'fattura' | 'ricevuta'; tax_regime?: ClientRegime;
 };
 export const saveBilling = (input: BillingInput) => invoke<{ ok: boolean }>({ action: 'save', ...input });
 export const setBillingDefault = (kind: BuyerKind, use: boolean) => invoke<{ ok: boolean }>({ action: 'set_default', kind, use });
@@ -75,14 +77,14 @@ export async function loadBusinessPurchase(target: PurchaseTarget, me: string): 
   if (!value) return null;
   const { data } = await supabase
     .from('payments')
-    .select('status, amount_cents, captured_cents, withholding_cents, vat_rate, seller_id, created_at, client_billing_name, client_vat_number, client_billing_address, client_sdi_code, client_pec, client_email, client_is_business, client_tax_code, client_doc_request')
+    .select('*')
     .eq(column, value)
     .not('client_billing_name', 'is', null)
     .in('status', ['authorized', 'captured', 'refunded'])
     .order('created_at');
   const rows = (data ?? []) as {
     status: string; amount_cents: number; captured_cents: number; withholding_cents: number; vat_rate: number | null; seller_id: string; created_at: string;
-    client_billing_name: string; client_vat_number: string | null; client_is_business: boolean; client_tax_code: string | null; client_doc_request: 'fattura' | 'ricevuta' | null; client_billing_address: string | null; client_sdi_code: string | null; client_pec: string | null; client_email: string | null;
+    client_billing_name: string; client_vat_number: string | null; client_is_business: boolean; client_tax_code: string | null; client_doc_request: 'fattura' | 'ricevuta' | null; client_billing_address: string | null; client_sdi_code: string | null; client_pec: string | null; client_email: string | null; client_tax_regime?: ClientRegime | null;
   }[];
   const first = rows[0];
   if (!first) return null;
@@ -104,6 +106,6 @@ export async function loadBusinessPurchase(target: PurchaseTarget, me: string): 
     vatRate: Number(first.vat_rate ?? 0),
     sellerId: first.seller_id,
     paidAt: first.created_at,
-    tipsDisabled: first.client_is_business && !!row?.tips_disabled,
+    tipsDisabled: first.client_is_business && first.client_tax_regime !== 'forfettario' && !!row?.tips_disabled,
   };
 }

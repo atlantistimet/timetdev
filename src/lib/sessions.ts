@@ -53,7 +53,7 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
   const row = data as unknown as Row;
   const [service, payments, tips, review, requests, pack] = await Promise.all([
     row.service_id ? supabase.from('services').select('description').eq('id', row.service_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from('payments').select('status, withholding_cents, client_is_business').or(row.package_id ? `package_id.eq.${row.package_id}` : `booking_id.eq.${row.id}`),
+    supabase.from('payments').select('*').or(row.package_id ? `package_id.eq.${row.package_id}` : `booking_id.eq.${row.id}`),
     supabase.from('payments').select('captured_cents, status').eq('tip_booking_id', row.id),
     supabase.from('reviews').select('rating, body').eq('booking_id', row.id).maybeSingle(),
     supabase.from('invoice_requests').select('kind, status').eq('booking_id', row.id),
@@ -62,12 +62,12 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
   const packRows = (pack.data ?? []) as { id: string; price_cents: number; extra_cents: number }[];
   const packIds = packRows.map((b) => b.id);
   // acquisto come azienda: la ritenuta di questa sessione (per un pacchetto, la sua quota) e se le mance sono spente
-  const bought = (payments.data ?? []) as { status: string; withholding_cents: number; client_is_business: boolean }[];
+  const bought = (payments.data ?? []) as { status: string; withholding_cents: number; client_is_business: boolean; client_tax_regime?: string | null }[];
   const withheld = bought.reduce((s, p) => s + (p.status === 'canceled' ? 0 : p.withholding_cents), 0);
   const packTotal = packRows.reduce((s, b) => s + b.price_cents + b.extra_cents, 0);
   const withholdingCents = packTotal > 0 ? Math.round((withheld * (row.price_cents + row.extra_cents)) / packTotal) : withheld;
   let tipsDisabled = false;
-  if (bought.some((p) => p.client_is_business)) {
+  if (bought.some((p) => p.client_is_business && p.client_tax_regime !== 'forfettario')) {
     const { data: info } = await supabase.rpc('checkout_info', { p_seller: row.seller_id });
     tipsDisabled = !!((Array.isArray(info) ? info[0] : info) as { tips_disabled?: boolean } | null)?.tips_disabled;
   }

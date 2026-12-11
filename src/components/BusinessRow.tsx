@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
 import { ErrorText, TextField } from '@/components/ui';
-import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo } from '@/lib/business';
+import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo, type ClientRegime } from '@/lib/business';
 import { splitAddress } from '@/lib/address';
 import { useAuth } from '@/lib/auth';
 import { fonts, useTheme } from '@/theme';
@@ -51,13 +51,15 @@ export function useBusiness(sellerId: string | null | undefined): BusinessState 
     setData((d) => ({ ...d, profiles }));
   };
   const mode = choice ?? (data.profiles.societa?.use_by_default ? 'societa' : 'privato');
-  const asBusiness = mode === 'societa' && !!data.profiles.societa && !data.info.business_blocked;
+  const regime = data.profiles.societa?.tax_regime;
+  // il forfettario non trattiene nulla: il blocco per ritenuta non lo riguarda
+  const asBusiness = mode === 'societa' && !!regime && !(data.info.business_blocked && regime !== 'forfettario');
   return {
     ...data,
     mode,
     asBusiness,
     incomplete: mode === 'societa' && !asBusiness,
-    withholding: asBusiness && data.info.withholding,
+    withholding: asBusiness && regime === 'ordinario' && data.info.withholding,
     setMode: (next) => {
       setChoice(next);
       if (data.profiles.societa) void setBillingDefault('societa', next === 'societa');
@@ -77,7 +79,7 @@ export function BusinessRow({ business, note }: { business: BusinessState; note?
   const [open, setOpen] = useState(false);
   const { mode, profiles, info } = business;
   const company = mode === 'societa';
-  const blocked = company && info.business_blocked;
+  const blocked = company && info.business_blocked && profiles.societa?.tax_regime !== 'forfettario';
   const saved = company ? profiles.societa : profiles.privato?.use_by_default ? profiles.privato : null;
 
   const title = saved ? saved.billing_name : t(company ? 'business.addData' : 'business.wantInvoice');
@@ -85,7 +87,9 @@ export function BusinessRow({ business, note }: { business: BusinessState; note?
     ? t('business.blocked')
     : saved
       ? company
-        ? t('business.savedCompany', { vat: saved.vat_number })
+        ? saved.tax_regime
+          ? t('business.savedCompany', { vat: saved.vat_number })
+          : t('business.errors.regime_required')
         : t(saved.doc_request === 'ricevuta' ? 'business.savedReceipt' : 'business.savedInvoice')
       : null;
 
@@ -142,6 +146,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
       if (a) return { ...f, street: a.street, postal_code: a.postalCode, city: a.city, province: a.province || f.province };
       return { ...f, [key]: key === 'postal_code' ? value.replace(/\D/g, '').slice(0, 5) : value };
     });
+  const [regime, setRegime] = useState<ClientRegime | null>(saved?.tax_regime ?? null);
   const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved?.vat_number ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -168,7 +173,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
   // Registro che non risponde: si può premere comunque, il server riprova la verifica al salvataggio.
   const rejected = checked?.errorKey === 'business.errors.vat_invalid' || checked?.errorKey === 'business.errors.vat_not_found';
   const filled = [form.name, form.street, form.postal_code, form.city, form.province, form.tax_code, form.email].every((v) => v.trim().length > 0);
-  const ready = filled && !busy && (!company || (!!checked && !rejected && form.dest.trim().length > 0));
+  const ready = filled && !busy && (!company || (!!checked && !rejected && !!regime && form.dest.trim().length > 0));
 
   const save = async () => {
     setBusy(true);
@@ -177,7 +182,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
     const r = await saveBilling({
       kind: business.mode, name: form.name, email: form.email, tax_code: form.tax_code, street: form.street, postal_code: form.postal_code, city: form.city, province: form.province,
       ...(dest.includes('@') ? { pec: dest } : { sdi_code: dest }),
-      ...(company ? { vat_number: digits } : { doc_request: docRequest }),
+      ...(company ? { vat_number: digits, tax_regime: regime ?? undefined } : { doc_request: docRequest }),
     });
     if (r.errorKey) {
       setBusy(false);
@@ -227,6 +232,20 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
             <>
               <TextField label={t('business.vat')} value={form.vat} onChangeText={set('vat')} keyboardType="number-pad" maxLength={13} error={checked?.errorKey ? t(checked.errorKey) : null} hint={verified ? t('business.verified') : undefined} />
               {checking ? <ActivityIndicator color={theme.text} /> : null}
+              <Text style={[styles.label, { color: theme.text }]}>{t('business.regime')}</Text>
+              <View style={[styles.toggle, { backgroundColor: theme.bg }]}>
+                {(['ordinario', 'forfettario'] as const).map((r) => (
+                  <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: regime === r }} onPress={() => setRegime(r)} style={[styles.option, regime === r && { backgroundColor: theme.ink }]}>
+                    <Text style={[styles.optionText, { color: regime === r ? theme.inkOn : theme.text }]}>{t(`business.regimes.${r}`)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {regime === 'forfettario' ? (
+                <View style={[styles.note, { backgroundColor: theme.accent }]}>
+                  <Ionicons name="information-circle-outline" size={18} color={theme.onAccent} />
+                  <Text style={[styles.noteText, { color: theme.onAccent }]}>{t('business.noWithholding')}</Text>
+                </View>
+              ) : null}
             </>
           ) : null}
           <TextField label={t('business.taxCode')} value={form.tax_code} onChangeText={set('tax_code')} autoCapitalize="characters" autoCorrect={false} maxLength={16} />
@@ -269,6 +288,7 @@ const styles = StyleSheet.create({
   grabber: { width: 44, height: 5, borderRadius: 3, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 10 },
   x: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: fonts.semibold, fontSize: 14, marginBottom: -4 },
   sheetTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 22, letterSpacing: -0.6 },
   pair: { flexDirection: 'row', gap: 8 },
   small: { width: 92 },

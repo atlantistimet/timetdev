@@ -3,7 +3,7 @@
 // Corpo: { action, ... }
 //  - lookup      { vat_number }                  → { name }
 //  - save        { kind: 'societa' | 'privato', name, email, tax_code, street, postal_code, city, province, sdi_code?, pec?,
-//                  vat_number? (società), doc_request? (privato: 'fattura' | 'ricevuta') } → { ok: true }
+//                  vat_number? e tax_regime? (società: 'ordinario' | 'forfettario'), doc_request? (privato: 'fattura' | 'ricevuta') } → { ok: true }
 //  - set_default { kind, use: boolean }          → { ok: true }  l'ultima scelta
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
 
   const body = (await req.json().catch(() => ({}))) as {
     action?: string; kind?: string; use?: boolean; vat_number?: string; sdi_code?: string; pec?: string; name?: string; email?: string;
-    tax_code?: string; street?: string; postal_code?: string; city?: string; province?: string; doc_request?: string;
+    tax_code?: string; street?: string; postal_code?: string; city?: string; province?: string; doc_request?: string; tax_regime?: string;
   };
   const text = (v: string | undefined, max = 200) => (v ?? '').trim().slice(0, max);
   const kind = body.kind === 'privato' ? 'privato' : 'societa';
@@ -88,6 +88,9 @@ Deno.serve(async (req) => {
 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'email_invalid' }, 400);
 
+  const regime = kind === 'societa' && (body.tax_regime === 'ordinario' || body.tax_regime === 'forfettario') ? body.tax_regime : null;
+  if (kind === 'societa' && !regime) return json({ error: 'regime_required' }, 400);
+
   const now = new Date().toISOString();
   let checkedAt: string | null = null;
   if (kind === 'societa') {
@@ -101,7 +104,7 @@ Deno.serve(async (req) => {
     user_id: userId, kind, billing_name: name, email, tax_code: taxCode, vat_number: kind === 'societa' ? vat : null,
     street, postal_code: postalCode, city, province, sdi_code: sdi, pec,
     doc_request: kind === 'privato' && body.doc_request === 'ricevuta' ? 'ricevuta' : 'fattura',
-    vat_checked_at: checkedAt, use_by_default: true, updated_at: now,
+    vat_checked_at: checkedAt, tax_regime: regime, use_by_default: true, updated_at: now,
   }, { onConflict: 'user_id,kind' });
   if (error) { console.error('vat-check save', error); return json({ error: 'server_error' }, 500); }
   return json({ ok: true });

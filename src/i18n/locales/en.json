@@ -1929,6 +1929,12 @@
     }
   },
   "business": {
+    "regime": "Your tax regime",
+    "regimes": {
+      "ordinario": "Ordinary",
+      "forfettario": "Flat-rate"
+    },
+    "noWithholding": "You don’t need to withhold tax.",
     "email": "Email",
     "change": "Change",
     "blocked": "This seller is subject to withholding tax: you can only buy as a private individual.",
@@ -1949,6 +1955,7 @@
     "clientWithholding": "{{amount}} withholding to pay with form F24, code 1040, by {{date}}.",
     "billedTo": "Invoiced to {{name}}",
     "errors": {
+      "regime_required": "Choose your tax regime",
       "email_invalid": "Invalid email",
       "vat_invalid": "Invalid VAT number",
       "vat_not_found": "This VAT number is not in the EU register (VIES)",
