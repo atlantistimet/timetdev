@@ -1,38 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '@/components/Pressable';
+import { Segmented } from '@/components/Segmented';
 import { SheetModal } from '@/components/SheetModal';
 import { WithholdingCard } from '@/components/WithholdingCard';
 import { ErrorText, LoadingView, Screen } from '@/components/ui';
 import { cleanTitle, formatEuro } from '@/lib/booking';
-import { docTypeKey, isLate, isOpen, listSellerDocs, openDocFile, pickFile, pickPhoto, uploadDoc, type FiscalDoc } from '@/lib/fiscal-docs';
+import { docTypeKey, isLate, isOpen, listMyDocs, openDocFile, openDocSupport, pickFile, pickPhoto, uploadDoc, type FiscalDoc } from '@/lib/fiscal-docs';
 import { fonts, useTheme } from '@/theme';
 
 type Loaded = { docs: FiscalDoc[]; errorKey: string | null; nowMs: number };
 
-/** Documenti fiscali del venditore: «Da completare» (manca il file) e «Completati». Tocco su una riga → foglio per caricare. */
+/**
+ * Documenti fiscali. «Emessi» (da venditore): da completare e completati, il foglio serve a caricare il file.
+ * «Ricevuti» (da cliente): in arrivo e disponibili, il foglio serve ad aprirlo o a segnalare un ritardo.
+ */
 export default function DocumentsScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const params = useLocalSearchParams<{ doc?: string }>();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [tab, setTab] = useState<'issued' | 'received'>('issued');
   const [openId, setOpenId] = useState<string | null>(params.doc ?? null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [doneKey, setDoneKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const r = await listSellerDocs();
+    const r = await listMyDocs();
     setLoaded({ ...r, nowMs: Date.now() });
   }, []);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const r = await listSellerDocs();
+      const r = await listMyDocs();
       if (alive) setLoaded({ ...r, nowMs: Date.now() });
     })();
     return () => {
@@ -48,8 +53,10 @@ export default function DocumentsScreen() {
   const typeOf = (d: FiscalDoc) => t(`fiscalDocs.type.${docTypeKey(d)}`);
   const titleOf = (d: FiscalDoc) => (d.kind === 'nota_credito' ? typeOf(d) : d.title ? cleanTitle(d.title) : t(`fiscalDocs.subject.${d.subject_type}`));
 
-  const open = docs.filter(isOpen).sort((a, b) => a.due_at.localeCompare(b.due_at));
-  const done = docs.filter((d) => !isOpen(d)).sort((a, b) => (b.released_at ?? b.created_at).localeCompare(a.released_at ?? a.created_at));
+  const issued = tab === 'issued';
+  const mine = docs.filter((d) => d.role === (issued ? 'seller' : 'client'));
+  const open = mine.filter(isOpen).sort((a, b) => a.due_at.localeCompare(b.due_at));
+  const done = mine.filter((d) => !isOpen(d)).sort((a, b) => (b.released_at ?? b.created_at).localeCompare(a.released_at ?? a.created_at));
   const current = docs.find((d) => d.id === openId) ?? null;
 
   const close = () => {
@@ -75,13 +82,20 @@ export default function DocumentsScreen() {
     if (current && !(await openDocFile(current))) setErrorKey('errors.generic');
   };
 
+  const goTo = (d: FiscalDoc) => {
+    close();
+    if (d.booking_id) router.push({ pathname: '/session/[id]', params: { id: d.booking_id } });
+    else if (d.call_id) router.push({ pathname: '/call/[id]', params: { id: d.call_id } });
+    else router.push('/bookings');
+  };
+
   const row = (d: FiscalDoc, i: number) => {
     const late = isOpen(d) && isLate(d, nowMs);
     const sub = isOpen(d)
       ? t(late ? 'fiscalDocs.late' : 'fiscalDocs.due', { date: day(d.due_at) })
       : d.status === 'annullato'
         ? t('fiscalDocs.cancelled')
-        : t('fiscalDocs.uploadedOn', { date: day(d.released_at ?? d.created_at) });
+        : t(issued ? 'fiscalDocs.uploadedOn' : 'fiscalDocs.receivedOn', { date: day(d.released_at ?? d.created_at) });
     const tint = late ? theme.danger : isOpen(d) ? theme.ink : d.status === 'annullato' ? theme.muted : theme.success;
     const bg = late ? theme.errorSoft : isOpen(d) ? theme.accent : d.status === 'annullato' ? theme.fill : theme.successSoft;
     return (
@@ -103,12 +117,17 @@ export default function DocumentsScreen() {
   };
 
   const sheetSub = (d: FiscalDoc) =>
-    isOpen(d) ? t(isLate(d, nowMs) ? 'fiscalDocs.sheetLate' : 'fiscalDocs.sheetDue', { date: day(d.due_at) }) : d.status === 'annullato' ? t('fiscalDocs.cancelled') : t('fiscalDocs.sheetDone', { date: day(d.released_at ?? d.created_at) });
+    isOpen(d) ? t(isLate(d, nowMs) ? 'fiscalDocs.sheetLate' : 'fiscalDocs.sheetDue', { date: day(d.due_at) }) : d.status === 'annullato' ? t('fiscalDocs.cancelled') : t(issued ? 'fiscalDocs.sheetDone' : 'fiscalDocs.receivedOn', { date: day(d.released_at ?? d.created_at) });
 
   return (
     <Screen back>
       <Text style={[styles.title, { color: theme.text }]}>{t('fiscalDocs.title')}</Text>
-      <Text style={[styles.intro, { color: theme.muted }]}>{t('fiscalDocs.intro')}</Text>
+      <Segmented
+        value={tab}
+        onChange={(v) => { setTab(v); setDoneKey(null); }}
+        options={[{ key: 'issued', label: t('fiscalDocs.issued') }, { key: 'received', label: t('fiscalDocs.received') }]}
+      />
+      <Text style={[styles.intro, { color: theme.muted }]}>{t(issued ? 'fiscalDocs.intro' : 'fiscalDocs.receivedIntro')}</Text>
       {loaded.errorKey ? <ErrorText>{t(loaded.errorKey)}</ErrorText> : null}
       {doneKey ? (
         <View style={[styles.note, { backgroundColor: theme.accent }]}>
@@ -117,15 +136,15 @@ export default function DocumentsScreen() {
       ) : null}
 
       <Text style={[styles.section, { color: theme.text }]}>
-        {t('fiscalDocs.toComplete')} {open.length > 0 ? `· ${open.length}` : ''}
+        {t(issued ? 'fiscalDocs.toComplete' : 'fiscalDocs.incoming')} {open.length > 0 ? `· ${open.length}` : ''}
       </Text>
       <View style={[styles.list, { backgroundColor: theme.surface }]}>
-        {open.length > 0 ? open.map(row) : <Text style={[styles.empty, { color: theme.muted }]}>{t('fiscalDocs.emptyOpen')}</Text>}
+        {open.length > 0 ? open.map(row) : <Text style={[styles.empty, { color: theme.muted }]}>{t(issued ? 'fiscalDocs.emptyOpen' : 'fiscalDocs.emptyIncoming')}</Text>}
       </View>
 
-      <Text style={[styles.section, { color: theme.text }]}>{t('fiscalDocs.completed')}</Text>
+      <Text style={[styles.section, { color: theme.text }]}>{t(issued ? 'fiscalDocs.completed' : 'fiscalDocs.available')}</Text>
       <View style={[styles.list, { backgroundColor: theme.surface }]}>
-        {done.length > 0 ? done.map(row) : <Text style={[styles.empty, { color: theme.muted }]}>{t('fiscalDocs.emptyDone')}</Text>}
+        {done.length > 0 ? done.map(row) : <Text style={[styles.empty, { color: theme.muted }]}>{t(issued ? 'fiscalDocs.emptyDone' : 'fiscalDocs.emptyAvailable')}</Text>}
       </View>
 
       <SheetModal visible={!!current} onRequestClose={close}>
@@ -137,10 +156,10 @@ export default function DocumentsScreen() {
               <Text style={[styles.sheetTitle, { color: theme.text }]} numberOfLines={2}>
                 {titleOf(current)} · {euro(current.total_cents)}
               </Text>
-              <Text style={[styles.sheetSub, { color: theme.text }]}>{t('fiscalDocs.sheetFor', { type: typeOf(current), name: current.other_name })}</Text>
+              <Text style={[styles.sheetSub, { color: theme.text }]}>{t(issued ? 'fiscalDocs.sheetFor' : 'fiscalDocs.sheetFrom', { type: typeOf(current), name: current.other_name })}</Text>
               <Text style={[styles.sheetSub, { color: isOpen(current) && isLate(current, nowMs) ? theme.danger : theme.muted }]}>{sheetSub(current)}</Text>
             </View>
-            {current.status !== 'annullato' ? (
+            {issued && current.status !== 'annullato' ? (
               <Text style={[styles.help, { color: theme.muted }]}>
                 {current.kind === 'nota_credito' ? t('fiscalDocs.creditHelp', { amount: euro(current.total_cents) }) : t('fiscalDocs.help')}
               </Text>
@@ -148,7 +167,7 @@ export default function DocumentsScreen() {
             <WithholdingCard bookingId={current.booking_id ?? undefined} callId={current.call_id ?? undefined} packageId={current.package_id} />
             {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
             {busy ? <ActivityIndicator color={theme.text} style={styles.spinner} /> : null}
-            {current.status !== 'annullato' && !busy ? (
+            {issued && current.status !== 'annullato' && !busy ? (
               <>
                 <Pressable accessibilityRole="button" onPress={() => void upload('file')} style={[styles.btn, { backgroundColor: theme.accent }]}>
                   <Ionicons name="cloud-upload-outline" size={20} color={theme.onAccent} />
@@ -164,6 +183,16 @@ export default function DocumentsScreen() {
               <Pressable accessibilityRole="button" onPress={() => void view()} style={[styles.btn, { backgroundColor: theme.ink }]}>
                 <Ionicons name="eye-outline" size={20} color="#FFFFFF" />
                 <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{t('fiscalDocs.view')}</Text>
+              </Pressable>
+            ) : null}
+            {!issued && isOpen(current) && isLate(current, nowMs) ? (
+              <Pressable accessibilityRole="button" onPress={() => { close(); openDocSupport(current.id); }} style={[styles.btn, { backgroundColor: theme.ink }]}>
+                <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{t('fiscalDocs.client.report')}</Text>
+              </Pressable>
+            ) : null}
+            {!issued ? (
+              <Pressable accessibilityRole="button" onPress={() => goTo(current)} style={[styles.btn, { backgroundColor: theme.bg }]}>
+                <Text style={[styles.btnText, { color: theme.text }]}>{t(current.call_id ? 'transactions.goCall' : 'transactions.goBooking')}</Text>
               </Pressable>
             ) : null}
           </View>

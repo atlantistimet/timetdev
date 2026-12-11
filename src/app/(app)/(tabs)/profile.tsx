@@ -25,7 +25,6 @@ export default function ProfileScreen() {
   const unread = useUnreadCount(userId);
   const [mine, setMine] = useState<MyProfile | null>(null);
   const [stats, setStats] = useState<MyStats | null>(null);
-  const [now, setNow] = useState(0);
   const [langOpen, setLangOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [section, setSection] = useState<'space' | 'settings'>('space');
@@ -38,7 +37,6 @@ export default function ProfileScreen() {
       if (!alive) return;
       setMine(p);
       setStats(s);
-      setNow(Date.now());
     })();
     return () => {
       alive = false;
@@ -48,7 +46,6 @@ export default function ProfileScreen() {
   const name = profile?.full_name ?? '';
   const first = name.split(' ')[0] || t('tabs.profile');
   const handle = mine?.handle ?? null;
-  const available = !!mine?.available_until && new Date(mine.available_until).getTime() > now;
   const num = (n: number) => n.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
 
   const share = async () => {
@@ -63,12 +60,11 @@ export default function ProfileScreen() {
     setNote(failure ? t(failure) : t('safety.exportSent'));
   };
 
-  type Row = { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; value?: string; badge?: boolean; danger?: boolean; onPress: () => void };
+  type Row = { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; sub?: string; value?: string; badge?: boolean; danger?: boolean; onPress: () => void };
   const space: Row[] = [
-    { key: 'seller', icon: 'storefront-outline', label: t('home.sellerArea'), onPress: () => router.push('/seller') },
-    { key: 'services', icon: 'briefcase-outline', label: t('myServices.title'), value: stats ? String(stats.services) : undefined, onPress: () => router.push('/my-services') },
-    { key: 'availability', icon: 'flash-outline', label: t('profile.availability'), value: available ? t('profile.availableNow') : t('profile.availableOff'), onPress: () => router.push('/availability') },
-    { key: 'payments', icon: 'card-outline', label: t('profile.payments'), value: 'Stripe', onPress: () => router.push('/earnings') },
+    { key: 'seller', icon: 'storefront-outline', label: t('home.sellerArea'), sub: t('profile.sellerSub'), onPress: () => router.push('/seller') },
+    { key: 'transactions', icon: 'swap-horizontal-outline', label: t('transactions.title'), onPress: () => router.push('/transactions') },
+    { key: 'documents', icon: 'folder-open-outline', label: t('fiscalDocs.title'), onPress: () => router.push('/documents') },
     { key: 'notifications', icon: 'notifications-outline', label: t('notifications.title'), badge: unread > 0, value: unread > 0 ? String(unread) : undefined, onPress: () => router.push('/notifications') },
   ];
   const lang: Row = { key: 'language', icon: 'language-outline', label: t('settings.language'), value: languageNames[i18n.language] ?? i18n.language, onPress: () => setLangOpen(true) };
@@ -143,7 +139,10 @@ export default function ProfileScreen() {
                 <Ionicons name={r.icon} size={20} color={r.danger ? theme.danger : theme.ink} />
                 {r.badge ? <View style={[styles.dot, { backgroundColor: theme.accent, borderColor: theme.surface }]} /> : null}
               </View>
-              <Text style={[styles.rowLabel, { color: r.danger ? theme.danger : theme.text }]}>{r.label}</Text>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowName, { color: r.danger ? theme.danger : theme.text }]}>{r.label}</Text>
+                {r.sub ? <Text style={[styles.rowSub, { color: theme.muted }]}>{r.sub}</Text> : null}
+              </View>
               {r.value ? <Text style={[styles.rowValue, { color: theme.muted }]}>{r.value}</Text> : null}
               <Ionicons name="chevron-forward" size={18} color={theme.muted} />
             </Pressable>
@@ -205,6 +204,9 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   rowLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 15 },
+  rowTexts: { flex: 1, minWidth: 0 },
+  rowName: { fontFamily: fonts.semibold, fontSize: 15 },
+  rowSub: { fontFamily: fonts.regular, fontSize: 12 },
   rowValue: { fontFamily: fonts.regular, fontSize: 14 },
   backdrop: { flex: 1 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 36, borderTopRightRadius: 36, padding: 16, paddingBottom: 34, gap: 10 },

@@ -18,7 +18,7 @@ import { loadMyPrivate } from '@/lib/my-private';
 import { fonts, useTheme } from '@/theme';
 
 const MENU: { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: string; href: string }[] = [
-  { key: 'earnings', icon: 'wallet-outline', labelKey: 'earnings.menu', href: '/earnings' },
+  { key: 'earnings', icon: 'wallet-outline', labelKey: 'earnings.menu', href: '/transactions' },
   { key: 'services', icon: 'briefcase-outline', labelKey: 'myServices.hub', href: '/my-services' },
   { key: 'avail', icon: 'calendar-outline', labelKey: 'availability.link', href: '/availability' },
   { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },
@@ -256,7 +256,7 @@ export default function SellerScreen() {
       </View>
 
       <View style={styles.tiles}>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/earnings')} style={[styles.tile, { backgroundColor: theme.accent }]}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/transactions')} style={[styles.tile, { backgroundColor: theme.accent }]}>
           <Text style={[styles.tileBig, { color: theme.onAccent }]}>{formatEuro(summary.cents, i18n.language).replace(/[,.]00(?=\D|$)/, '')}</Text>
           <Text style={[styles.tileSmall, { color: theme.onAccent }]}>{t('seller.panel.week')}</Text>
         </Pressable>

@@ -1303,20 +1303,13 @@
   },
   "earnings": {
     "year": "Anno",
-    "netIn": "netto incassato · {{period}}",
-    "payments": "pagamenti",
-    "fees": "commissioni",
-    "latest": "Ultimi movimenti",
-    "on": "su {{gross}} · comm. {{fee}}",
     "call": "Chiamata {{minutes}} min",
     "package": "Pacchetto",
     "tip": "Mancia",
     "session": "Sessione",
-    "empty": "Nessun movimento in questo periodo.",
     "payouts": "Bonifici su Stripe",
     "tax": "Dati fiscali",
-    "menu": "Incassi",
-    "withheld": "ritenuta {{amount}} dal cliente"
+    "menu": "Incassi"
   },
   "profile": {
     "edit": "Modifica",
@@ -1325,13 +1318,10 @@
     "withPeople_one": "con {{count}} persona",
     "withPeople_other": "con {{count}} persone",
     "moments": "momenti",
-    "availability": "Disponibilità",
-    "availableNow": "ora",
-    "availableOff": "da impostare",
-    "payments": "Pagamenti",
     "tabSpace": "Il mio spazio",
     "tabSettings": "Impostazioni",
-    "servicesCount": "servizi"
+    "servicesCount": "servizi",
+    "sellerSub": "Servizi, disponibilità"
   },
   "svc": {
     "typeTitle": "Che tipo di tempo vendi?",
@@ -1926,7 +1916,16 @@
       "size": "Il file supera 10 MB.",
       "document_cancelled": "Questo documento è stato annullato: il pagamento è stato rimborsato.",
       "file_missing": "Il file non è arrivato: riprova."
-    }
+    },
+    "issued": "Emessi",
+    "received": "Ricevuti",
+    "receivedIntro": "Le fatture e le ricevute dei venditori da cui hai acquistato.",
+    "incoming": "In arrivo",
+    "available": "Disponibili",
+    "emptyIncoming": "Nessun documento in arrivo.",
+    "emptyAvailable": "Qui trovi i documenti ricevuti.",
+    "receivedOn": "Ricevuto il {{date}}",
+    "sheetFrom": "{{type}} da {{name}}"
   },
   "business": {
     "regime": "Il tuo regime fiscale",
@@ -2006,5 +2005,34 @@
     "taxCode": "Codice fiscale",
     "destPrivate": "Codice univoco o PEC (facoltativo)",
     "noDocument": "Non mi serve"
+  },
+  "transactions": {
+    "title": "Transazioni",
+    "in": "Entrate",
+    "out": "Uscite",
+    "netIn": "Netto incassato · {{period}}",
+    "spentIn": "Speso · {{period}}",
+    "count_one": "1 pagamento",
+    "count_other": "{{count}} pagamenti",
+    "fees": "commissioni {{amount}}",
+    "emptyIn": "Nessuna entrata in questo periodo.",
+    "emptyOut": "Nessuna uscita in questo periodo.",
+    "date": "Data",
+    "paidByClient": "Pagato dal cliente",
+    "fee": "Commissione",
+    "refunded": "Rimborsato",
+    "withholding": "Ritenuta",
+    "stateLabel": "Stato",
+    "state": {
+      "received": "Incassato",
+      "paid": "Pagato",
+      "refunded": "Rimborsato",
+      "partlyRefunded": "Rimborsato in parte"
+    },
+    "openDoc": "Apri: {{type}}",
+    "uploadDoc": "Carica: {{type}}",
+    "noDoc": "Nessun documento per questo pagamento.",
+    "goBooking": "Vai alla prenotazione",
+    "goCall": "Vai alla chiamata"
   }
 }

@@ -33,10 +33,10 @@ src/app/                        schermate (Expo Router): ogni file è una route
     call, call-start            chiamate al minuto
     chat                        conversazioni
     my-services, service-edit,  strumenti del venditore: servizi, offerte, link "Slot singolo", disponibilità,
-    my-offers, offer-edit,      policy di cancellazione, incassi
+    my-offers, offer-edit,      policy di cancellazione, transazioni
     slot-links, slot-link-edit,
     availability, policies,
-    policy-edit, earnings
+    policy-edit, transactions
     new-post, notifications,    social e account: nuovo post, notifiche, collegamenti (follower/seguiti), profili bloccati,
     connections, blocked,       assistenza, privacy e legale, eliminazione account
     support, legal,

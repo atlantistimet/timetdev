@@ -1303,20 +1303,13 @@
   },
   "earnings": {
     "year": "Year",
-    "netIn": "net earned · {{period}}",
-    "payments": "payments",
-    "fees": "fees",
-    "latest": "Latest movements",
-    "on": "of {{gross}} · fee {{fee}}",
     "call": "Call {{minutes}} min",
     "package": "Package",
     "tip": "Tip",
     "session": "Session",
-    "empty": "No movements in this period.",
     "payouts": "Payouts on Stripe",
     "tax": "Tax details",
-    "menu": "Earnings",
-    "withheld": "{{amount}} withheld by client"
+    "menu": "Earnings"
   },
   "profile": {
     "edit": "Edit",
@@ -1325,13 +1318,10 @@
     "withPeople_one": "with {{count}} person",
     "withPeople_other": "with {{count}} people",
     "moments": "moments",
-    "availability": "Availability",
-    "availableNow": "now",
-    "availableOff": "not set",
-    "payments": "Payments",
     "tabSpace": "My space",
     "tabSettings": "Settings",
-    "servicesCount": "services"
+    "servicesCount": "services",
+    "sellerSub": "Services, availability"
   },
   "svc": {
     "typeTitle": "What kind of time do you sell?",
@@ -1926,7 +1916,16 @@
       "size": "The file is larger than 10 MB.",
       "document_cancelled": "This document was cancelled: the payment was refunded.",
       "file_missing": "The file didn't arrive: try again."
-    }
+    },
+    "issued": "Issued",
+    "received": "Received",
+    "receivedIntro": "Invoices and receipts from the sellers you bought from.",
+    "incoming": "On the way",
+    "available": "Available",
+    "emptyIncoming": "No documents on the way.",
+    "emptyAvailable": "Documents you receive appear here.",
+    "receivedOn": "Received on {{date}}",
+    "sheetFrom": "{{type}} from {{name}}"
   },
   "business": {
     "regime": "Your tax regime",
@@ -2006,5 +2005,34 @@
     "taxCode": "Tax code",
     "destPrivate": "Recipient code or certified email (optional)",
     "noDocument": "I don't need it"
+  },
+  "transactions": {
+    "title": "Transactions",
+    "in": "Money in",
+    "out": "Money out",
+    "netIn": "Net earned · {{period}}",
+    "spentIn": "Spent · {{period}}",
+    "count_one": "1 payment",
+    "count_other": "{{count}} payments",
+    "fees": "fees {{amount}}",
+    "emptyIn": "No money in for this period.",
+    "emptyOut": "No money out for this period.",
+    "date": "Date",
+    "paidByClient": "Paid by the client",
+    "fee": "Fee",
+    "refunded": "Refunded",
+    "withholding": "Withholding tax",
+    "stateLabel": "Status",
+    "state": {
+      "received": "Received",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "partlyRefunded": "Partly refunded"
+    },
+    "openDoc": "Open: {{type}}",
+    "uploadDoc": "Upload: {{type}}",
+    "noDoc": "No document for this payment.",
+    "goBooking": "Go to booking",
+    "goCall": "Go to call"
   }
 }

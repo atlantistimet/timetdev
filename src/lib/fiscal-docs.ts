@@ -54,6 +54,13 @@ export async function listSellerDocs(): Promise<{ docs: FiscalDoc[]; errorKey: s
   return { docs: (data ?? []) as unknown as FiscalDoc[], errorKey: null };
 }
 
+/** Tutti i miei documenti: quelli che emetto come venditore e quelli che ricevo comprando. */
+export async function listMyDocs(): Promise<{ docs: FiscalDoc[]; errorKey: string | null }> {
+  const { data, error } = await supabase.rpc('my_fiscal_documents').select(COLUMNS);
+  if (error) return { docs: [], errorKey: 'errors.generic' };
+  return { docs: (data ?? []) as unknown as FiscalDoc[], errorKey: null };
+}
+
 /** Documenti di una prenotazione (anche del suo pacchetto e delle mance) o di una chiamata. */
 export async function listDocsFor(target: { bookingId?: string; callId?: string; packageId?: string | null }): Promise<FiscalDoc[]> {
   const ors = [target.bookingId ? `booking_id.eq.${target.bookingId}` : null, target.callId ? `call_id.eq.${target.callId}` : null, target.packageId ? `package_id.eq.${target.packageId}` : null].filter(Boolean);
