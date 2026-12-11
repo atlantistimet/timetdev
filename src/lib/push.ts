@@ -43,18 +43,22 @@ async function ensureChannel(): Promise<void> {
   });
 }
 
-// ultimo token già legato all'utente: chiedere il token fa scattare il listener del token, che richiamerebbe questa funzione all'infinito
+// ultimo token già legato all'utente, per non ripetere la chiamata al server
 let boundToken: string | null = null;
 
-/** Se il permesso c'è già, ottiene il token e lo lega all'utente connesso. Ritorna il token, o null. */
-export async function registerPushDevice(force = false): Promise<string | null> {
+/**
+ * Se il permesso c'è già, ottiene il token e lo lega all'utente connesso. Ritorna il token, o null.
+ * Chiedere il token nativo fa scattare il listener del token: dal listener va passato `devicePushToken`,
+ * altrimenti la richiesta si ripete all'infinito (anche se il server non viene più chiamato) e l'app si chiude.
+ */
+export async function registerPushDevice(force = false, devicePushToken?: Notifications.DevicePushToken): Promise<string | null> {
   if (!PUSH_SUPPORTED) return null;
   try {
     if ((await AsyncStorage.getItem(OFF_KEY)) === '1') return null;
     if ((await getPushPermission()).state !== 'granted') return null;
     await ensureChannel();
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    const token = (await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data;
     if (!force && token === boundToken) return token;
     const { error } = await supabase.rpc('register_push_device', { p_token: token, p_platform: Platform.OS });
     if (error) return null;
@@ -173,8 +177,8 @@ export function usePushSync(userId: string | null): void {
   useEffect(() => {
     if (!userId) return;
     void registerPushDevice(true);
-    // se il token cambia lo si ripete (qui non si chiede il token nativo, quindi niente cicli)
-    const sub = Notifications.addPushTokenListener(() => void registerPushDevice());
+    // se il token cambia lo si ripete, con il token appena arrivato
+    const sub = Notifications.addPushTokenListener((token) => void registerPushDevice(false, token));
     return () => sub.remove();
   }, [userId]);
 
