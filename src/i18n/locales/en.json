@@ -1307,7 +1307,7 @@
     "package": "Package",
     "tip": "Tip",
     "session": "Session",
-    "payouts": "Payouts on Stripe",
+    "stripeProfile": "Stripe profile",
     "tax": "Tax details",
     "menu": "Earnings"
   },

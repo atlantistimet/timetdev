@@ -1307,7 +1307,7 @@
     "package": "Pacchetto",
     "tip": "Mancia",
     "session": "Sessione",
-    "payouts": "Bonifici su Stripe",
+    "stripeProfile": "Profilo Stripe",
     "tax": "Dati fiscali",
     "menu": "Incassi"
   },

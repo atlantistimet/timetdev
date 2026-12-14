@@ -193,11 +193,11 @@ export default function TransactionsScreen() {
         <>
           {!selected && errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
           <View style={styles.buttons}>
-            <Pressable accessibilityRole="button" disabled={opening} onPress={() => void stripe()} style={[styles.half, { backgroundColor: theme.surface }]}>
-              <Text style={[styles.btnText, { color: theme.text }]}>{t('earnings.payouts')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/fiscal-profile')} style={[styles.half, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.btnText, { color: theme.text }]}>{t('earnings.tax')}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" disabled={opening} onPress={() => void stripe()} style={[styles.half, { backgroundColor: theme.ink }]}>
-              <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{t('earnings.tax')}</Text>
+              <Text style={[styles.btnText, { color: '#FFFFFF' }]}>{t('earnings.stripeProfile')}</Text>
             </Pressable>
           </View>
         </>
