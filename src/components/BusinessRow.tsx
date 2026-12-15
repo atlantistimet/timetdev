@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '@/components/Pressable';
 import { SheetModal } from '@/components/SheetModal';
 import { ErrorText, TextField } from '@/components/ui';
-import { loadBilling, loadCheckoutInfo, lookupVat, saveBilling, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo, type ClientRegime } from '@/lib/business';
+import { loadBilling, loadCheckoutInfo, saveBilling, validItalianVat, setBillingDefault, type BillingProfiles, type BuyerKind, type CheckoutInfo, type ClientRegime } from '@/lib/business';
 import { splitAddress } from '@/lib/address';
 import { useAuth } from '@/lib/auth';
 import { fonts, useTheme } from '@/theme';
@@ -147,33 +147,13 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
       return { ...f, [key]: key === 'postal_code' ? value.replace(/\D/g, '').slice(0, 5) : value };
     });
   const [regime, setRegime] = useState<ClientRegime | null>(saved?.tax_regime ?? null);
-  const [found, setFound] = useState<{ vat: string; name: string | null; errorKey: string | null } | null>(saved?.vat_number ? { vat: saved.vat_number, name: saved.billing_name, errorKey: null } : null);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
   const digits = form.vat.replace(/\D/g, '');
-  const checked = company && found?.vat === digits ? found : null;
-  const checking = company && digits.length === 11 && !checked;
-
-  useEffect(() => {
-    if (!company || digits.length !== 11 || found?.vat === digits) return;
-    let alive = true;
-    (async () => {
-      const r = await lookupVat(digits);
-      if (!alive) return;
-      setFound({ vat: digits, name: r.data?.name ?? null, errorKey: r.errorKey });
-      if (r.data?.name) setForm((f) => ({ ...f, name: r.data!.name! }));
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [company, digits, found]);
-
-  const verified = !!checked && !checked.errorKey;
-  // Registro che non risponde: si può premere comunque, il server riprova la verifica al salvataggio.
-  const rejected = checked?.errorKey === 'business.errors.vat_invalid' || checked?.errorKey === 'business.errors.vat_not_found';
+  const vatInvalid = company && digits.length === 11 && !validItalianVat(digits);
   const filled = [form.name, form.street, form.postal_code, form.city, form.province, form.tax_code, form.email].every((v) => v.trim().length > 0);
-  const ready = filled && !busy && (!company || (!!checked && !rejected && !!regime && form.dest.trim().length > 0));
+  const ready = filled && !busy && (!company || (validItalianVat(digits) && !!regime && form.dest.trim().length > 0));
 
   const save = async () => {
     setBusy(true);
@@ -221,7 +201,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
               {canInvoice ? null : <Text style={[styles.sub, { color: theme.muted }]}>{t('business.noInvoice')}</Text>}
             </>
           )}
-          <TextField label={t(company ? 'business.name' : 'business.fullName')} value={form.name} onChangeText={set('name')} autoComplete={company ? 'organization' : 'name'} textContentType={company ? 'organizationName' : 'name'} editable={!(verified && checked.name)} hint={verified && checked.name ? t('business.nameFromRegistry') : undefined} />
+          <TextField label={t(company ? 'business.name' : 'business.fullName')} value={form.name} onChangeText={set('name')} autoComplete={company ? 'organization' : 'name'} textContentType={company ? 'organizationName' : 'name'} />
           <TextField label={t('business.street')} value={form.street} onChangeText={setAddress('street')} autoComplete="address-line1" textContentType="streetAddressLine1" />
           <View style={styles.pair}>
             <View style={styles.small}><TextField label={t('business.postalCode')} value={form.postal_code} onChangeText={setAddress('postal_code')} keyboardType="number-pad" autoComplete="postal-code" textContentType="postalCode" /></View>
@@ -230,8 +210,7 @@ function BillingSheet({ business, onClose }: { business: BusinessState; onClose:
           </View>
           {company ? (
             <>
-              <TextField label={t('business.vat')} value={form.vat} onChangeText={set('vat')} keyboardType="number-pad" maxLength={13} error={checked?.errorKey ? t(checked.errorKey) : null} hint={verified ? t('business.verified') : undefined} />
-              {checking ? <ActivityIndicator color={theme.text} /> : null}
+              <TextField label={t('business.vat')} value={form.vat} onChangeText={set('vat')} keyboardType="number-pad" maxLength={13} error={vatInvalid ? t('business.errors.vat_invalid') : null} />
               <Text style={[styles.label, { color: theme.text }]}>{t('business.regime')}</Text>
               <View style={[styles.toggle, { backgroundColor: theme.bg }]}>
                 {(['ordinario', 'forfettario'] as const).map((r) => (

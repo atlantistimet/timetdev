@@ -28,7 +28,19 @@ export async function loadCheckoutInfo(sellerId: string): Promise<CheckoutInfo> 
   return { withholding: !!row?.withholding, business_blocked: !!row?.business_blocked, vat_rate: Number(row?.vat_rate ?? 0), invoice_available: row?.invoice_available !== false };
 }
 
-const ERRORS = ['vat_invalid', 'vat_not_found', 'vat_unavailable', 'sdi_invalid', 'sdi_required', 'name_required', 'tax_code_invalid', 'address_invalid', 'email_invalid', 'regime_required'];
+/** Controllo formale della partita IVA italiana (11 cifre con cifra di controllo): lo stesso del server. */
+export function validItalianVat(v: string): boolean {
+  if (!/^\d{11}$/.test(v) || v === '00000000000') return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) {
+    let n = Number(v[i]);
+    if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+  }
+  return (10 - (sum % 10)) % 10 === Number(v[10]);
+}
+
+const ERRORS = ['vat_invalid', 'sdi_invalid', 'sdi_required', 'name_required', 'tax_code_invalid', 'address_invalid', 'email_invalid', 'regime_required'];
 
 async function invoke<T>(body: Record<string, unknown>): Promise<{ data: T | null; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<T>('vat-check', { body });
@@ -39,8 +51,6 @@ async function invoke<T>(body: Record<string, unknown>): Promise<{ data: T | nul
   }
   return { data: null, errorKey: 'errors.generic' };
 }
-
-export const lookupVat = (vat: string) => invoke<{ name: string | null }>({ action: 'lookup', vat_number: vat });
 
 export type BillingInput = {
   kind: BuyerKind; name: string; email: string; tax_code: string; street: string; postal_code: string; city: string; province: string;

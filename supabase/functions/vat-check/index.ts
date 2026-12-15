@@ -1,7 +1,6 @@
-// Dati del cliente per il documento (migrazione 0051). La partita IVA di una società si verifica, non si autodichiara:
-// controllo formale (11 cifre con cifra di controllo) più il registro europeo VIES, che dà anche il nome.
+// Dati del cliente per il documento (migrazione 0051). La partita IVA di una società ha solo il controllo formale
+// (11 cifre con cifra di controllo): il registro europeo VIES è stato tolto il 15 dicembre 2026, il nome lo scrive il cliente.
 // Corpo: { action, ... }
-//  - lookup      { vat_number }                  → { name }
 //  - save        { kind: 'societa' | 'privato', name, email, tax_code, street, postal_code, city, province, sdi_code?, pec?,
 //                  vat_number? e tax_regime? (società: 'ordinario' | 'forfettario'), doc_request? (privato: 'fattura' | 'ricevuta') } → { ok: true }
 //  - set_default { kind, use: boolean }          → { ok: true }  l'ultima scelta
@@ -17,23 +16,6 @@ function validItalianVat(v: string): boolean {
     sum += n;
   }
   return (10 - (sum % 10)) % 10 === Number(v[10]);
-}
-
-type Lookup = { ok: true; name: string | null } | { ok: false; error: 'vat_not_found' | 'vat_unavailable' };
-
-async function vies(vat: string): Promise<Lookup> {
-  try {
-    const res = await fetch(`https://ec.europa.eu/taxation_customs/vies/rest-api/ms/IT/vat/${vat}`, { signal: AbortSignal.timeout(12_000) });
-    const body = (await res.json()) as { isValid?: boolean; userError?: string; name?: string };
-    // «VALID» e «INVALID» sono risposte del registro; il resto (servizio nazionale occupato o fermo) no
-    if (!res.ok || (body.userError !== 'VALID' && body.userError !== 'INVALID')) return { ok: false, error: 'vat_unavailable' };
-    if (!body.isValid) return { ok: false, error: 'vat_not_found' };
-    const clean = (s?: string) => (s && s.trim() !== '---' ? s.replace(/\s+/g, ' ').trim() : null);
-    return { ok: true, name: clean(body.name) };
-  } catch (error) {
-    console.error('VIES', error);
-    return { ok: false, error: 'vat_unavailable' };
-  }
 }
 
 Deno.serve(async (req) => {
@@ -60,19 +42,13 @@ Deno.serve(async (req) => {
     const { error } = await admin.from('client_billing_profiles').update({ use_by_default: body.use === true }).eq('user_id', userId).eq('kind', kind);
     return error ? json({ error: 'server_error' }, 500) : json({ ok: true });
   }
-  if (body.action !== 'lookup' && body.action !== 'save') return json({ error: 'bad_request' }, 400);
+  if (body.action !== 'save') return json({ error: 'bad_request' }, 400);
 
   const vat = (body.vat_number ?? '').replace(/\s/g, '').replace(/^IT/i, '');
-  const needsVat = body.action === 'lookup' || kind === 'societa';
+  const needsVat = kind === 'societa';
   if (needsVat && !validItalianVat(vat)) return json({ error: 'vat_invalid' }, 400);
 
-  if (body.action === 'lookup') {
-    const found = await vies(vat);
-    if (!found.ok) return json({ error: found.error }, found.error === 'vat_not_found' ? 404 : 503);
-    return json({ name: found.name });
-  }
-
-  let name = text(body.name);
+  const name = text(body.name);
   const email = text(body.email).toLowerCase();
   const taxCode = text(body.tax_code, 16).toUpperCase();
   const street = text(body.street);
@@ -92,13 +68,7 @@ Deno.serve(async (req) => {
   if (kind === 'societa' && !regime) return json({ error: 'regime_required' }, 400);
 
   const now = new Date().toISOString();
-  let checkedAt: string | null = null;
-  if (kind === 'societa') {
-    const found = await vies(vat);
-    if (!found.ok) return json({ error: found.error }, found.error === 'vat_not_found' ? 404 : 503);
-    name = found.name ?? name; // il nome del registro vale più di quello scritto
-    checkedAt = now;
-  }
+  const checkedAt = kind === 'societa' ? now : null; // controllo formale superato
   if (!name) return json({ error: 'name_required' }, 400);
   const { error } = await admin.from('client_billing_profiles').upsert({
     user_id: userId, kind, billing_name: name, email, tax_code: taxCode, vat_number: kind === 'societa' ? vat : null,
