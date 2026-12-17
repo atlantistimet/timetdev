@@ -590,7 +590,17 @@
     "weeklyHours": "{{value}} / settimana",
     "saveCta": "Salva disponibilità",
     "hoursUnit": "ore",
-    "minutesUnit": "minuti"
+    "minutesUnit": "minuti",
+    "stepTitle": "Ogni quanto si può prenotare",
+    "stepHint": "Gli orari che vede il cliente partono a questi intervalli (di base ogni 15 minuti). Vale per tutti i tuoi servizi.",
+    "step": {
+      "5": "5 min",
+      "15": "15 min",
+      "30": "30 min",
+      "45": "45 min",
+      "60": "1 ora",
+      "75": "1 ora e 15"
+    }
   },
   "places": {
     "online": "Online",
@@ -616,12 +626,15 @@
       "handle": "Nome utente non valido.",
       "handleTaken": "Nome utente già in uso.",
       "travel": "Costo di trasferta non valido.",
-      "handleReserved": "Questo nome è riservato a una pagina di Timeet: scegline un altro."
+      "handleReserved": "Questo nome è riservato a una pagina di Timeet: scegline un altro.",
+      "tradeName": "Il nome commerciale deve avere da 2 a 80 caratteri"
     },
     "photoAdd": "Aggiungi foto",
     "photoChange": "Cambia foto",
     "photoRemove": "Togli foto",
-    "linkHint": "Il tuo sito o portfolio, se vuoi."
+    "linkHint": "Il tuo sito o portfolio, se vuoi.",
+    "tradeName": "Nome commerciale (facoltativo)",
+    "tradeNameHint": "L'insegna con cui ti presenti: compare sul tuo profilo sopra il tuo nome. Nei documenti fiscali resta il nome legale."
   },
   "photos": {
     "title": "Foto",
@@ -1716,14 +1729,14 @@
     "subject": {
       "privato_occasionale": "Come privato",
       "professionista": "Libero professionista",
-      "impresa_individuale": "Con un'attività",
+      "impresa_individuale": "Ditta individuale",
       "societa": "Con una società",
       "associazione": "Associazione o ente"
     },
     "subjectSubs": {
       "privato_occasionale": "Occasionalmente, senza partita IVA",
       "professionista": "Con partita IVA",
-      "impresa_individuale": "Artigiano, commerciante, ditta",
+      "impresa_individuale": "Artigiano, commerciante, impresa individuale",
       "societa": "Srl, sas, snc…",
       "associazione": "Sportiva, culturale, terzo settore"
     },

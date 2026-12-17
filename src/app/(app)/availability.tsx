@@ -6,12 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { AvailabilityPanel } from '@/components/AvailabilityPanel';
 import { AvailableNowCard } from '@/components/AvailableNowCard';
 import { DateField } from '@/components/DateField';
-import { Body, Button, Card, ErrorText, LoadingView, Screen, Spacer, TextField, Title } from '@/components/ui';
+import { Body, Button, Card, Chip, ChipRow, ErrorText, LoadingView, Screen, Spacer, TextField, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   addClosedDay, bookingsOutsideSchedule, cloneDraft, emptyDraft, listClosedDays, loadSchedule, loadWindows, removeClosedDay,
-  saveSchedule, todayRome, validateDraft, type ClosedDay, type ScheduleDraft, type Window,
+  saveSchedule, saveSlotStep, todayRome, validateDraft, type ClosedDay, type ScheduleDraft, type Window,
 } from '@/lib/availability';
+import { loadSlotStep } from '@/lib/booking';
+import { SLOT_STEPS } from '@/lib/slots';
 import { localParts } from '@/lib/validity';
 
 const nowMs = () => Date.now();
@@ -33,6 +35,7 @@ export default function AvailabilityScreen() {
   const [closedDay, setClosedDay] = useState('');
   const [closedNote, setClosedNote] = useState('');
   const [reload, setReload] = useState(0);
+  const [step, setStep] = useState<number | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -57,6 +60,15 @@ export default function AvailabilityScreen() {
     };
   }, [userId, reload]);
 
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void loadSlotStep(userId).then((m) => alive && setStep(m));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
   const errors = useMemo(() => (draft ? validateDraft(draft) : {}), [draft]);
 
   if (!draft) return <LoadingView />;
@@ -76,6 +88,18 @@ export default function AvailabilityScreen() {
     setSaving(false);
     setMessage(t('availability.saved'));
     setReload((n) => n + 1);
+  };
+
+  const pickStep = async (minutes: number) => {
+    if (!userId) return;
+    const previous = step;
+    setStep(minutes);
+    setErrorKey(null);
+    const failure = await saveSlotStep(userId, minutes);
+    if (failure) {
+      setStep(previous);
+      setErrorKey(failure);
+    }
   };
 
   const addClosed = async () => {
@@ -125,6 +149,16 @@ export default function AvailabilityScreen() {
       <Body muted>{t('availability.generalHint')}</Body>
       <Spacer size={8} />
       <AvailabilityPanel draft={draft} onChange={setDraft} errors={errors} />
+
+      <Spacer />
+      <Title>{t('availability.stepTitle')}</Title>
+      <Body muted>{t('availability.stepHint')}</Body>
+      <Spacer size={8} />
+      <ChipRow>
+        {SLOT_STEPS.map((m) => (
+          <Chip key={m} label={t(`availability.step.${m}`)} selected={step === m} onPress={() => void pickStep(m)} />
+        ))}
+      </ChipRow>
 
       <Spacer />
       {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}

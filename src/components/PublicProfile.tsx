@@ -183,8 +183,8 @@ export default function PublicProfileScreen() {
             <Avatar name={profile.full_name} seed={profile.id} size={callableNow ? 96 : 108} round={callableNow ? 48 : 54} path={seller?.avatar_path} />
           </View>
           <View style={styles.headRight}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.name, { color: theme.text }]}>{profile.full_name}</Text>
-            {profile.role_title || profile.city ? <Text numberOfLines={1} style={[styles.sub, { color: theme.muted }]}>{[profile.role_title, profile.city].filter(Boolean).join(' · ')}</Text> : null}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.name, { color: theme.text }]}>{profile.trade_name || profile.full_name}</Text>
+            {profile.trade_name || profile.role_title || profile.city ? <Text numberOfLines={1} style={[styles.sub, { color: theme.muted }]}>{[profile.trade_name ? profile.full_name : null, profile.role_title, profile.city].filter(Boolean).join(' · ')}</Text> : null}
             <View style={styles.counters}>
               <View style={styles.counter}>
                 <Text numberOfLines={1} style={[styles.numBig, { color: theme.text }]}>{String(stats?.sessions_count ?? 0)}</Text>

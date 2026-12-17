@@ -5,6 +5,7 @@ export type PublicProfile = {
   handle: string | null;
   full_name: string;
   role_title: string | null;
+  trade_name: string | null;
   city: string | null;
   bio: string | null;
   place_type: string | null;
@@ -16,7 +17,7 @@ export type PublicProfile = {
   avatar_path: string | null;
 };
 
-const COLUMNS = 'id, handle, full_name, role_title, city, bio, place_type, place_address, service_area, travel_fee_cents, is_verified, available_until, avatar_path';
+const COLUMNS = 'id, handle, full_name, role_title, trade_name, city, bio, place_type, place_address, service_area, travel_fee_cents, is_verified, available_until, avatar_path';
 
 export async function loadProfileByHandle(handle: string): Promise<PublicProfile | null> {
   const { data } = await supabase.from('profiles').select(COLUMNS).eq('handle', handle.toLowerCase()).maybeSingle();

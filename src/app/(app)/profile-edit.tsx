@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { centsToEuroText } from '@/lib/my-services';
 import { loadCategories, loadMyCategories, saveMyCategories, setAvailableNow, MAX_CATEGORIES, type Category } from '@/lib/explore';
 import { loadMyProfile, saveMyProfile } from '@/lib/profile-edit';
+import { loadMyPrivate } from '@/lib/my-private';
 import { loadProfileLink, saveProfileLink } from '@/lib/public-profile';
 
 export default function ProfileEditScreen() {
@@ -20,6 +21,8 @@ export default function ProfileEditScreen() {
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [handle, setHandle] = useState('');
   const [roleTitle, setRoleTitle] = useState('');
+  const [tradeName, setTradeName] = useState('');
+  const [canTradeName, setCanTradeName] = useState(false);
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
   const [link, setLink] = useState('');
@@ -46,10 +49,14 @@ export default function ProfileEditScreen() {
       setAvatarPath(p?.avatar_path ?? null);
       setFullName(profile?.full_name ?? '');
       setLink((await loadProfileLink(userId)) ?? '');
+      const priv = await loadMyPrivate();
+      if (!active) return;
+      setCanTradeName(!!priv.data?.seller_subject && priv.data.seller_subject !== 'privato_occasionale');
       setNow(Date.now());
       if (p) {
         setHandle(p.handle ?? '');
         setRoleTitle(p.role_title ?? '');
+        setTradeName(p.trade_name ?? '');
         setCity(p.city ?? '');
         setBio(p.bio ?? '');
         setPlaceType(p.place_type ?? '');
@@ -99,7 +106,7 @@ export default function ProfileEditScreen() {
     if (!userId) return;
     setSaving(true);
     setErrorKey(null);
-    const failure = (await saveMyProfile(userId, { handle, roleTitle, city, bio, placeType, placeAddress, serviceArea, travelFee })) ?? (await saveProfileLink(userId, link)) ?? (await saveMyCategories(userId, picked));
+    const failure = (await saveMyProfile(userId, { handle, roleTitle, tradeName: canTradeName ? tradeName : '', city, bio, placeType, placeAddress, serviceArea, travelFee })) ?? (await saveProfileLink(userId, link)) ?? (await saveMyCategories(userId, picked));
     setSaving(false);
     if (failure) setErrorKey(failure);
     else router.replace('/seller');
@@ -116,6 +123,7 @@ export default function ProfileEditScreen() {
       </View>
       <Spacer />
       <TextField label={t('profileEdit.handle')} value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30} hint={t('profileEdit.handleHint')} />
+      {canTradeName ? <TextField label={t('profileEdit.tradeName')} value={tradeName} onChangeText={setTradeName} maxLength={80} hint={t('profileEdit.tradeNameHint')} /> : null}
       <TextField label={t('profileEdit.roleTitle')} value={roleTitle} onChangeText={setRoleTitle} maxLength={60} />
       <TextField label={t('profileEdit.city')} value={city} onChangeText={setCity} maxLength={60} />
       <TextField label={t('profileEdit.bio')} value={bio} onChangeText={setBio} multiline maxLength={500} />

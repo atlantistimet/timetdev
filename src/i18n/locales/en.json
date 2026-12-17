@@ -590,7 +590,17 @@
     "weeklyHours": "{{value}} / week",
     "saveCta": "Save availability",
     "hoursUnit": "hours",
-    "minutesUnit": "minutes"
+    "minutesUnit": "minutes",
+    "stepTitle": "How often people can book",
+    "stepHint": "The times clients see start at these intervals (every 15 minutes by default). Applies to all your services.",
+    "step": {
+      "5": "5 min",
+      "15": "15 min",
+      "30": "30 min",
+      "45": "45 min",
+      "60": "1 hour",
+      "75": "1 hour 15"
+    }
   },
   "places": {
     "online": "Online",
@@ -616,12 +626,15 @@
       "handle": "Invalid username.",
       "handleTaken": "Username already taken.",
       "travel": "Invalid travel fee.",
-      "handleReserved": "This name is reserved for a Timeet page: pick another one."
+      "handleReserved": "This name is reserved for a Timeet page: pick another one.",
+      "tradeName": "The trade name must be 2 to 80 characters"
     },
     "photoAdd": "Add photo",
     "photoChange": "Change photo",
     "photoRemove": "Remove photo",
-    "linkHint": "Your website or portfolio, if you like."
+    "linkHint": "Your website or portfolio, if you like.",
+    "tradeName": "Trade name (optional)",
+    "tradeNameHint": "The name you trade under: shown on your profile above your own name. Tax documents keep your legal name."
   },
   "photos": {
     "title": "Photos",
@@ -1716,14 +1729,14 @@
     "subject": {
       "privato_occasionale": "As a private person",
       "professionista": "Freelance professional",
-      "impresa_individuale": "With a business",
+      "impresa_individuale": "Sole trader",
       "societa": "With a company",
       "associazione": "Association or body"
     },
     "subjectSubs": {
       "privato_occasionale": "Occasionally, without a VAT number",
       "professionista": "With a VAT number",
-      "impresa_individuale": "Craftsperson, shop, sole trader",
+      "impresa_individuale": "Craftsperson, shopkeeper, sole proprietorship",
       "societa": "Srl, sas, snc…",
       "associazione": "Sports, cultural, third sector"
     },

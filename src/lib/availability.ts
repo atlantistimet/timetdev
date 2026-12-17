@@ -157,3 +157,9 @@ export async function listSpecificIds(sellerId: string): Promise<{ services: Set
     offers: new Set(rows.filter((r) => r.scope === 'offer' && r.offer_id).map((r) => r.offer_id as string)),
   };
 }
+
+/** Salva ogni quanti minuti partono gli orari prenotabili (migrazione 0053). Restituisce la chiave dell'errore o null. */
+export async function saveSlotStep(userId: string, minutes: number): Promise<string | null> {
+  const { error } = await supabase.from('profiles').update({ slot_step_min: minutes }).eq('id', userId);
+  return error ? 'errors.generic' : null;
+}

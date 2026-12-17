@@ -2,7 +2,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { type Tier } from '@/lib/cancel-policy';
 import { type Place } from '@/lib/my-services';
 import { loadWindows } from '@/lib/availability';
-import { startsInWindows } from '@/lib/slots';
+import { DEFAULT_SLOT_STEP, startsInWindows } from '@/lib/slots';
 import { romeToDate } from '@/lib/time';
 import { supabase } from '@/lib/supabase';
 
@@ -103,11 +103,17 @@ export async function loadLinkService(code: string): Promise<SlotService | null>
   return row ?? null;
 }
 
+/** Ogni quanti minuti partono gli orari prenotabili del venditore (migrazione 0053). */
+export async function loadSlotStep(sellerId: string): Promise<number> {
+  const { data } = await supabase.from('profiles').select('slot_step_min').eq('id', sellerId).maybeSingle();
+  return Number((data as { slot_step_min?: number } | null)?.slot_step_min ?? DEFAULT_SLOT_STEP);
+}
+
 /** Orari prenotabili nei prossimi 30 giorni: la disponibilità risolta (offerta → servizio → generale) è calcolata dal database. */
 export async function loadOpenSlots(sellerId: string, serviceId: string, offerId: string | null, durationMin: number): Promise<OpenSlot[]> {
   const now = Date.now();
-  const windows = await loadWindows(sellerId, serviceId, offerId, now, now + 30 * 86_400_000);
-  return toSlots(startsInWindows(windows, durationMin, now), durationMin);
+  const [windows, step] = await Promise.all([loadWindows(sellerId, serviceId, offerId, now, now + 30 * 86_400_000), loadSlotStep(sellerId)]);
+  return toSlots(startsInWindows(windows, durationMin, now, step), durationMin);
 }
 
 /** Link "Slot singolo" con giorni e fasce propri: non usa la disponibilità, ma toglie gli orari già occupati. */
@@ -120,11 +126,11 @@ export async function loadLinkSlots(sellerId: string, days: string[], ranges: { 
   const { data } = await supabase.rpc('seller_busy', { p_seller: sellerId, p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() });
   const busy = ((data ?? []) as { starts_at: string; ends_at: string }[]).map((r) => ({ from: Date.parse(r.starts_at), to: Date.parse(r.ends_at) }));
   const free = mine.flatMap((w) => busy.reduce<{ from: number; to: number }[]>((parts, b) => parts.flatMap((p) => (b.to <= p.from || b.from >= p.to ? [p] : [{ from: p.from, to: Math.max(p.from, b.from) }, { from: Math.min(p.to, b.to), to: p.to }].filter((x) => x.to > x.from))), [w]));
-  return toSlots(startsInWindows(free, durationMin, now), durationMin);
+  return toSlots(startsInWindows(free, durationMin, now, await loadSlotStep(sellerId)), durationMin);
 }
 
 const toSlots = (starts: number[], durationMin: number): OpenSlot[] =>
-  starts.slice(0, 60).map((ms) => ({ id: String(ms), starts_at: new Date(ms).toISOString(), ends_at: new Date(ms + durationMin * 60_000).toISOString() }));
+  starts.slice(0, 2000).map((ms) => ({ id: String(ms), starts_at: new Date(ms).toISOString(), ends_at: new Date(ms + durationMin * 60_000).toISOString() }));
 
 /** Link a orario preciso: l'unico slot, se è nel futuro e il venditore non è già occupato. */
 export async function loadExactSlot(sellerId: string, startsAt: string, durationMin: number): Promise<OpenSlot[]> {
