@@ -17,14 +17,22 @@ import { supabase } from '@/lib/supabase';
 import { loadMyPrivate } from '@/lib/my-private';
 import { fonts, useTheme } from '@/theme';
 
-const MENU: { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: string; href: string }[] = [
-  { key: 'earnings', icon: 'wallet-outline', labelKey: 'earnings.menu', href: '/transactions' },
-  { key: 'services', icon: 'briefcase-outline', labelKey: 'myServices.hub', href: '/my-services' },
-  { key: 'avail', icon: 'calendar-outline', labelKey: 'availability.link', href: '/availability' },
-  { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },
-  { key: 'profile', icon: 'person-outline', labelKey: 'sellerProfile.title', href: '/seller-profile' },
-  { key: 'fiscal', icon: 'document-text-outline', labelKey: 'fiscal.menu', href: '/fiscal-profile' },
-  { key: 'docs', icon: 'folder-open-outline', labelKey: 'fiscalDocs.title', href: '/documents' },
+type MenuItem = { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: string; href: string };
+/** Il menu dell'Area venditore, in tre blocchi: chi sei, cosa offri, i soldi e le carte. */
+const MENU: MenuItem[][] = [
+  [
+    { key: 'profile', icon: 'person-outline', labelKey: 'sellerProfile.title', href: '/seller-profile' },
+    { key: 'fiscal', icon: 'document-text-outline', labelKey: 'fiscal.menu', href: '/fiscal-profile' },
+  ],
+  [
+    { key: 'services', icon: 'briefcase-outline', labelKey: 'myServices.hub', href: '/my-services' },
+    { key: 'avail', icon: 'calendar-outline', labelKey: 'availability.link', href: '/availability' },
+    { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },
+  ],
+  [
+    { key: 'earnings', icon: 'wallet-outline', labelKey: 'earnings.menu', href: '/transactions' },
+    { key: 'docs', icon: 'folder-open-outline', labelKey: 'fiscalDocs.title', href: '/documents' },
+  ],
 ];
 
 const minutesOf = (b: MyBooking) => Math.max(0, Math.round((new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime()) / 60000));
@@ -297,17 +305,19 @@ export default function SellerScreen() {
         </View>
       </View>
 
-      <View style={[styles.list, { backgroundColor: theme.surface }]}>
-        {MENU.map((m, i) => (
-          <Pressable key={m.key} accessibilityRole="button" onPress={() => router.push(m.href as never)} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.fill }]}>
-            <View style={[styles.icon, { backgroundColor: theme.bg }]}>
-              <Ionicons name={m.icon} size={20} color={theme.text} />
-            </View>
-            <Text style={[styles.rowName, styles.flex, { color: theme.text }]}>{t(m.labelKey)}</Text>
-            <Ionicons name="chevron-forward" size={18} color={theme.muted} />
-          </Pressable>
-        ))}
-      </View>
+      {MENU.map((group, g) => (
+        <View key={g} style={[styles.list, g > 0 && styles.listGap, { backgroundColor: theme.surface }]}>
+          {group.map((m, i) => (
+            <Pressable key={m.key} accessibilityRole="button" onPress={() => router.push(m.href as never)} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.fill }]}>
+              <View style={[styles.icon, { backgroundColor: theme.bg }]}>
+                <Ionicons name={m.icon} size={20} color={theme.text} />
+              </View>
+              <Text style={[styles.rowName, styles.flex, { color: theme.text }]}>{t(m.labelKey)}</Text>
+              <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+            </Pressable>
+          ))}
+        </View>
+      ))}
 
     </Screen>
   );
@@ -338,6 +348,7 @@ const styles = StyleSheet.create({
   tileBig: { fontFamily: fonts.semibold, fontSize: 24, letterSpacing: -1 },
   tileSmall: { fontFamily: fonts.medium, fontSize: 12 },
   list: { borderRadius: 30, padding: 6, marginBottom: 10 },
+  listGap: { marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 },
   time: { fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.6, width: 56 },
   rowName: { fontFamily: fonts.semibold, fontSize: 15 },
