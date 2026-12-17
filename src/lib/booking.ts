@@ -115,15 +115,25 @@ export async function loadSlotStep(sellerId: string): Promise<number> {
   return Number((data as { slot_step_min?: number } | null)?.slot_step_min ?? DEFAULT_SLOT_STEP);
 }
 
+/** Passo degli orari di un servizio: il suo, se l'ha scelto, altrimenti quello generale del venditore (migrazione 0055). */
+export async function loadServiceStep(sellerId: string, serviceId: string | null): Promise<number> {
+  if (serviceId) {
+    const { data } = await supabase.from('services').select('slot_step_min').eq('id', serviceId).maybeSingle();
+    const own = (data as { slot_step_min?: number | null } | null)?.slot_step_min;
+    if (own) return Number(own);
+  }
+  return loadSlotStep(sellerId);
+}
+
 /** Orari prenotabili nei prossimi 30 giorni: la disponibilità risolta (offerta → servizio → generale) è calcolata dal database. */
 export async function loadOpenSlots(sellerId: string, serviceId: string, offerId: string | null, durationMin: number): Promise<OpenSlot[]> {
   const now = Date.now();
-  const [windows, step] = await Promise.all([loadWindows(sellerId, serviceId, offerId, now, now + 30 * 86_400_000), loadSlotStep(sellerId)]);
+  const [windows, step] = await Promise.all([loadWindows(sellerId, serviceId, offerId, now, now + 30 * 86_400_000), loadServiceStep(sellerId, serviceId)]);
   return toSlots(startsInWindows(windows, durationMin, now, step), durationMin);
 }
 
 /** Link "Slot singolo" con giorni e fasce propri: non usa la disponibilità, ma toglie gli orari già occupati. */
-export async function loadLinkSlots(sellerId: string, days: string[], ranges: { from: string; to: string }[], durationMin: number): Promise<OpenSlot[]> {
+export async function loadLinkSlots(sellerId: string, days: string[], ranges: { from: string; to: string }[], durationMin: number, serviceId: string | null = null): Promise<OpenSlot[]> {
   const now = Date.now();
   const mine = days.flatMap((day) => ranges.map((r) => ({ from: romeToDate(day, r.from).getTime(), to: romeToDate(day, r.to).getTime() }))).filter((w) => w.to > now && w.to > w.from);
   if (mine.length === 0) return [];
@@ -132,7 +142,7 @@ export async function loadLinkSlots(sellerId: string, days: string[], ranges: { 
   const { data } = await supabase.rpc('seller_busy', { p_seller: sellerId, p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() });
   const busy = ((data ?? []) as { starts_at: string; ends_at: string }[]).map((r) => ({ from: Date.parse(r.starts_at), to: Date.parse(r.ends_at) }));
   const free = mine.flatMap((w) => busy.reduce<{ from: number; to: number }[]>((parts, b) => parts.flatMap((p) => (b.to <= p.from || b.from >= p.to ? [p] : [{ from: p.from, to: Math.max(p.from, b.from) }, { from: Math.min(p.to, b.to), to: p.to }].filter((x) => x.to > x.from))), [w]));
-  return toSlots(startsInWindows(free, durationMin, now, await loadSlotStep(sellerId)), durationMin);
+  return toSlots(startsInWindows(free, durationMin, now, await loadServiceStep(sellerId, serviceId)), durationMin);
 }
 
 const toSlots = (starts: number[], durationMin: number): OpenSlot[] =>

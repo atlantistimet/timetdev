@@ -1419,7 +1419,9 @@
     "perHourHint": "Circa {{price}} all'ora",
     "perSessionHint": "{{price}} a sessione",
     "skipForNow": "Salta per ora",
-    "travelFee": "Costo di trasferta in euro (facoltativo)"
+    "travelFee": "Costo di trasferta in euro (facoltativo)",
+    "stepHint": "Ogni quanto parte un orario prenotabile per questo servizio. Il generale, impostato in Disponibilità, è: {{step}}.",
+    "stepGeneral": "Come il generale"
   },
   "safety": {
     "report": "Segnala",

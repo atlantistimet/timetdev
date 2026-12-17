@@ -14,6 +14,8 @@ export type MyService = {
   /** Null = usa il costo del profilo (migrazione 0054). */
   space_fee_cents: number | null;
   travel_fee_cents: number | null;
+  /** Null = passo generale del venditore (migrazione 0055). */
+  slot_step_min: number | null;
   kind: 'slot' | 'package' | 'per_minute';
   sessions: number | null;
   rate_cents_per_min: number | null;
@@ -27,7 +29,7 @@ export type MyService = {
 export type Place = 'online' | 'sede' | 'domicilio';
 export const PLACES: Place[] = ['online', 'sede', 'domicilio'];
 
-const COLUMNS = 'id, title, description, price_cents, duration_min, active, cancel_tiers, places, includes, space_fee_cents, travel_fee_cents, kind, sessions, rate_cents_per_min, category_key, pricing, max_consecutive, max_duration_min, deleted_at';
+const COLUMNS = 'id, title, description, price_cents, duration_min, active, cancel_tiers, places, includes, space_fee_cents, travel_fee_cents, slot_step_min, kind, sessions, rate_cents_per_min, category_key, pricing, max_consecutive, max_duration_min, deleted_at';
 
 /** Servizi del venditore (anche quelli in pausa). Di norma solo a slot: offerte e link non valgono per i pacchetti. */
 export async function listMyServices(sellerId: string, kinds: ('slot' | 'package' | 'per_minute')[] = ['slot'], includeTimed = kinds.length > 1): Promise<{ services: MyService[]; errorKey: string | null }> {
@@ -82,6 +84,7 @@ export async function saveService(input: {
   includes: string[];
   spaceFeeCents: number | null;
   travelFeeCents: number | null;
+  slotStepMin?: number | null;
   kind?: 'slot' | 'package' | 'per_minute';
   sessions?: number | null;
   rateCents?: number;
@@ -111,6 +114,7 @@ export async function saveService(input: {
     includes: input.includes,
     space_fee_cents: input.places.includes('sede') ? input.spaceFeeCents : null,
     travel_fee_cents: input.places.includes('domicilio') ? input.travelFeeCents : null,
+    slot_step_min: input.slotStepMin ?? null,
     sessions: input.kind === 'package' ? input.sessions ?? null : null,
     category_key: input.categoryKey ?? null,
     pricing: input.pricing ?? 'slot',

@@ -14,7 +14,8 @@ import { TierEditor, fromRows, rowsIncomplete, toRows, type TierRow } from '@/co
 import { TierLines } from '@/components/TierLines';
 import { Button, ErrorText, LoadingView, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { formatEuro } from '@/lib/booking';
+import { formatEuro, loadSlotStep } from '@/lib/booking';
+import { DEFAULT_SLOT_STEP, SLOT_STEPS } from '@/lib/slots';
 import { loadMyProfile } from '@/lib/profile-edit';
 import { listPolicies, STANDARD_TIERS, validateTiers, type CancelPolicy, type Tier } from '@/lib/cancel-policy';
 import { CALL_MIN_RATE_CENTS } from '@/lib/calls';
@@ -56,6 +57,8 @@ export default function ServiceEditScreen() {
   const [places, setPlaces] = useState<Place[]>(['online']);
   const [spaceFee, setSpaceFee] = useState('');
   const [travelFee, setTravelFee] = useState('');
+  const [slotStep, setSlotStep] = useState<number | null>(null);
+  const [generalStep, setGeneralStep] = useState(DEFAULT_SLOT_STEP);
   // costi di partenza del profilo: si usano finché il servizio non ne ha di propri
   const [profileFees, setProfileFees] = useState({ travel: 0, space: 0 });
   const [includes, setIncludes] = useState<string[]>([]);
@@ -75,6 +78,7 @@ export default function ServiceEditScreen() {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
+    void loadSlotStep(userId).then((m) => alive && setGeneralStep(m));
     void loadMyProfile(userId).then((p) => alive && p && setProfileFees({ travel: p.travel_fee_cents ?? 0, space: p.space_fee_cents ?? 0 }));
     return () => {
       alive = false;
@@ -114,6 +118,7 @@ export default function ServiceEditScreen() {
         setPlaces(service.places);
         setSpaceFee(service.space_fee_cents !== null ? centsToEuroText(service.space_fee_cents) : '');
         setTravelFee(service.travel_fee_cents !== null ? centsToEuroText(service.travel_fee_cents) : '');
+        setSlotStep(service.slot_step_min ?? null);
         setIncludes(service.includes);
         setCustom(service.cancel_tiers !== null);
         setCategoryKey(service.category_key);
@@ -185,7 +190,7 @@ export default function ServiceEditScreen() {
         cancelTiers: custom ? fromRows(rows) : null, places, includes: lines,
         spaceFeeCents: places.includes('sede') && spaceFee.trim() ? parseEuroToCents(spaceFee) ?? 0 : null,
         travelFeeCents: places.includes('domicilio') && travelFee.trim() ? parseEuroToCents(travelFee) ?? 0 : null,
-        kind, sessions: kind === 'package' ? sessions : null, categoryKey,
+        slotStepMin: slotStep, kind, sessions: kind === 'package' ? sessions : null, categoryKey,
         pricing: timed ? 'timed' : 'slot', maxConsecutive: kind === 'slot' && !timed ? maxConsecutive : 1, maxDurationMin: timed ? maxDur : null,
       });
     }
@@ -551,6 +556,17 @@ export default function ServiceEditScreen() {
                   </Pressable>
                 );
               })}
+              <View style={[styles.card, { backgroundColor: theme.surface }]}>
+                <Text style={[styles.rowTitle, { color: theme.text, fontSize: 17 }]}>{t('availability.stepTitle')}</Text>
+                <Text style={[styles.rowSub, { color: theme.muted }]}>{t('svc.stepHint', { step: t(`availability.step.${generalStep}`) })}</Text>
+                <View style={styles.stepRow}>
+                  {[null, ...SLOT_STEPS].map((m) => (
+                    <Pressable key={String(m)} accessibilityRole="button" accessibilityState={{ selected: slotStep === m }} onPress={() => setSlotStep(m)} style={[styles.durChip, { backgroundColor: slotStep === m ? theme.ink : theme.bg }]}>
+                      <Text style={[styles.durChipText, { color: slotStep === m ? theme.inkOn : theme.text }]}>{m === null ? t('svc.stepGeneral') : t(`availability.step.${m}`)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
               {availability.specific && availability.draft ? <AvailabilityPanel draft={availability.draft} onChange={availability.setDraft} errors={availability.errors} /> : null}
               {WeekPreview(availability.specific && availability.draft ? availability.draft : general)}
             </>
@@ -665,6 +681,7 @@ const styles = StyleSheet.create({
   check: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   catChip: { height: 38, paddingLeft: 5, paddingRight: 12, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   durChip: { height: 38, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
   durChipText: { fontFamily: fonts.semibold, fontSize: 14 },
   addRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingLeft: 16, paddingRight: 4, height: 50 },

@@ -117,6 +117,7 @@ Si applicano in ordine dal SQL editor di Supabase o con la Supabase CLI (`supaba
 | 0052 `client_tax_regime` | Regime fiscale di chi compra come società (`client_billing_profiles.tax_regime`, `payments.client_tax_regime`): il forfettario non trattiene la ritenuta e paga il prezzo pieno |
 | 0053 `trade_name_slot_step` | `profiles.trade_name` (nome commerciale facoltativo, non per il privato, mostrato sul profilo pubblico) e `profiles.slot_step_min` (ogni quanti minuti partono gli orari prenotabili: 5, 15, 30, 45, 60 o 75; di base 15). Entrambe colonne pubbliche. Nessuna funzione da ripubblicare |
 | 0054 `place_fees` | Costi aggiuntivi del luogo con importi diversi: `profiles.space_fee_cents` (ricezione nel luogo del venditore, pubblica) accanto a `travel_fee_cents` (trasferta); `services.travel_fee_cents` nuovo e `services.space_fee_cents` ora nullable: null sul servizio = usa quello del profilo. Funzioni da ripubblicare insieme: `create-booking-payment`, `create-package-payment` |
+| 0055 `service_slot_step` | `services.slot_step_min` (null = passo generale del venditore, `profiles.slot_step_min`): ogni servizio può avere il proprio intervallo degli orari prenotabili (5, 15, 30, 45, 60, 75 min). |
 
 ## Avvio
 

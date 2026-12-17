@@ -87,7 +87,7 @@ export default function BookScreen() {
         const open = exact
           ? await loadExactSlot(service.seller_id, exact, durationMin)
           : link
-            ? await loadLinkSlots(service.seller_id, link.days, link.ranges, durationMin)
+            ? await loadLinkSlots(service.seller_id, link.days, link.ranges, durationMin, service.id)
             : await loadOpenSlots(service.seller_id, service.id, offer?.id ?? null, durationMin);
         // l'offerta può restringere a date precise ("giorni"); il resto della sua disponibilità lo calcola il database
         const validity: Validity | null = link ? null : offer?.validity ?? null;

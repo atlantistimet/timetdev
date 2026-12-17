@@ -1419,7 +1419,9 @@
     "perHourHint": "About {{price}} per hour",
     "perSessionHint": "{{price}} per session",
     "skipForNow": "Skip for now",
-    "travelFee": "Travel fee in euros (optional)"
+    "travelFee": "Travel fee in euros (optional)",
+    "stepHint": "How often a bookable time starts for this service. Your general setting, in Availability, is: {{step}}.",
+    "stepGeneral": "Same as general"
   },
   "safety": {
     "report": "Report",
