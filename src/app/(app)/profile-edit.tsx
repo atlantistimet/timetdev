@@ -1,96 +1,66 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { fonts, useTheme } from '@/theme';
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
-import { pickAndSetAvatar, removeAvatar } from '@/lib/media';
-import { Body, Button, Card, Chip, ChipRow, ErrorText, LoadingView, Screen, SectionLabel, Spacer, TextField, Title } from '@/components/ui';
+import { Pressable } from '@/components/Pressable';
+import { Body, ErrorText, LoadingView, Screen, Spacer, TextField } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { centsToEuroText } from '@/lib/my-services';
-import { loadCategories, loadMyCategories, saveMyCategories, setAvailableNow, MAX_CATEGORIES, type Category } from '@/lib/explore';
+import { pickAndSetAvatar, removeAvatar } from '@/lib/media';
 import { loadMyProfile, saveMyProfile } from '@/lib/profile-edit';
-import { loadMyPrivate } from '@/lib/my-private';
 import { loadProfileLink, saveProfileLink } from '@/lib/public-profile';
+import { fonts, useTheme } from '@/theme';
 
-export default function ProfileEditScreen() {
-  const { t, i18n } = useTranslation();
+/** Una riga del profilo: nome a sinistra, valore da scrivere a destra. */
+function InfoRow({ label, last, ...input }: { label: string; last?: boolean } & TextInputProps) {
   const theme = useTheme();
-  const { session, profile } = useAuth();
+  return (
+    <View style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
+      <Text style={[styles.rowLabel, { color: theme.muted }]}>{label}</Text>
+      <TextInput accessibilityLabel={label} placeholderTextColor={theme.muted} style={[styles.rowInput, { color: theme.text }]} {...input} />
+    </View>
+  );
+}
+
+/** «Profilo» della persona, dal tab Profilo: foto, nome, nome utente, città, link e bio. Il resto sta nell'Area venditore. */
+export default function ProfileEditScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { session, profile, reloadProfile } = useAuth();
   const userId = session?.user.id ?? null;
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [fullName, setFullName] = useState('');
   const [handle, setHandle] = useState('');
-  const [roleTitle, setRoleTitle] = useState('');
-  const [tradeName, setTradeName] = useState('');
-  const [canTradeName, setCanTradeName] = useState(false);
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
   const [link, setLink] = useState('');
-  const [placeType, setPlaceType] = useState('');
-  const [placeAddress, setPlaceAddress] = useState('');
-  const [serviceArea, setServiceArea] = useState('');
-  const [travelFee, setTravelFee] = useState('');
-  const [spaceFee, setSpaceFee] = useState('');
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [until, setUntil] = useState<string | null>(null);
-  const [now, setNow] = useState(0);
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('');
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
     (async () => {
-      const [p, cats, mine] = await Promise.all([loadMyProfile(userId), loadCategories(i18n.language), loadMyCategories(userId)]);
+      const [p, l] = await Promise.all([loadMyProfile(userId), loadProfileLink(userId)]);
       if (!active) return;
-      setCategories(cats);
-      setPicked(mine);
-      setUntil(p?.available_until ?? null);
-      setAvatarPath(p?.avatar_path ?? null);
       setFullName(profile?.full_name ?? '');
-      setLink((await loadProfileLink(userId)) ?? '');
-      const priv = await loadMyPrivate();
-      if (!active) return;
-      setCanTradeName(!!priv.data?.seller_subject && priv.data.seller_subject !== 'privato_occasionale');
-      setNow(Date.now());
+      setLink(l ?? '');
+      setAvatarPath(p?.avatar_path ?? null);
       if (p) {
         setHandle(p.handle ?? '');
-        setRoleTitle(p.role_title ?? '');
-        setTradeName(p.trade_name ?? '');
         setCity(p.city ?? '');
         setBio(p.bio ?? '');
-        setPlaceType(p.place_type ?? '');
-        setPlaceAddress(p.place_address ?? '');
-        setServiceArea(p.service_area ?? '');
-        setTravelFee(p.travel_fee_cents ? centsToEuroText(p.travel_fee_cents) : '');
-        setSpaceFee(p.space_fee_cents ? centsToEuroText(p.space_fee_cents) : '');
       }
       setReady(true);
     })();
     return () => {
       active = false;
     };
-  }, [userId, i18n.language, profile?.full_name]);
+  }, [userId, profile?.full_name]);
 
   if (!ready) return <LoadingView />;
-
-  const toggleCategory = (key: string) =>
-    setPicked((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : cur.length >= MAX_CATEGORIES ? cur : [...cur, key]));
-
-  const setAvailability = async (hours: number | null) => {
-    if (!userId) return;
-    const failure = await setAvailableNow(userId, hours);
-    if (failure) setErrorKey(failure);
-    else {
-      const t0 = Date.now();
-      setNow(t0);
-      setUntil(hours ? new Date(t0 + hours * 3_600_000).toISOString() : null);
-    }
-  };
-  const activeUntil = until && new Date(until).getTime() > now ? new Date(until).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }) : null;
 
   const changeAvatar = async () => {
     if (!userId) return;
@@ -110,74 +80,67 @@ export default function ProfileEditScreen() {
     if (!userId) return;
     setSaving(true);
     setErrorKey(null);
-    const failure = (await saveMyProfile(userId, { handle, roleTitle, tradeName: canTradeName ? tradeName : '', city, bio, placeType, placeAddress, serviceArea, travelFee, spaceFee })) ?? (await saveProfileLink(userId, link)) ?? (await saveMyCategories(userId, picked));
+    const failure = (await saveMyProfile(userId, { fullName, handle, city, bio })) ?? (await saveProfileLink(userId, link));
     setSaving(false);
-    if (failure) setErrorKey(failure);
-    else router.replace('/seller');
+    if (failure) return setErrorKey(failure);
+    reloadProfile();
+    router.back();
   };
 
   return (
-    <Screen back>
-      <Title>{t('profileEdit.title')}</Title>
-      <Spacer />
-      <Card>
-        <SectionLabel>{t('profileEdit.secIntro')}</SectionLabel>
-        <View style={styles.avatarRow}>
-          <Avatar name={fullName || '?'} seed={userId ?? undefined} size={64} path={avatarPath} />
-          <View style={styles.avatarButtons}>
-            <Button title={avatarPath ? t('profileEdit.photoChange') : t('profileEdit.photoAdd')} variant="ghost" onPress={() => void changeAvatar()} />
-            {avatarPath ? <Button title={t('profileEdit.photoRemove')} variant="ghost" onPress={() => void clearAvatar()} /> : null}
-          </View>
+    <Screen
+      back
+      footer={
+        <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={[styles.save, { backgroundColor: theme.primary, opacity: saving ? 0.6 : 1 }]}>
+          <Text style={[styles.saveText, { color: theme.onPrimary }]}>{saving ? t('common.loading') : t('policy.save')}</Text>
+        </Pressable>
+      }>
+      <View style={styles.head}>
+        <View>
+          <Avatar name={fullName || '?'} seed={userId ?? undefined} size={72} path={avatarPath} />
+          <Pressable accessibilityRole="button" accessibilityLabel={avatarPath ? t('profileEdit.photoChange') : t('profileEdit.photoAdd')} onPress={() => void changeAvatar()} style={[styles.cam, { backgroundColor: theme.ink, borderColor: theme.bg }]}>
+            <Ionicons name="camera" size={14} color="#FFFFFF" />
+          </Pressable>
         </View>
-        <TextField label={t('profileEdit.handle')} value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30} hint={t('profileEdit.handleHint')} />
-        {canTradeName ? <TextField label={t('profileEdit.tradeName')} value={tradeName} onChangeText={setTradeName} maxLength={80} hint={t('profileEdit.tradeNameHint')} /> : null}
-        <View style={styles.pair}>
-          <View style={styles.half}><TextField label={t('profileEdit.roleTitle')} value={roleTitle} onChangeText={setRoleTitle} maxLength={60} /></View>
-          <View style={styles.half}><TextField label={t('profileEdit.city')} value={city} onChangeText={setCity} maxLength={60} /></View>
+        <View style={styles.flex}>
+          <Text style={[styles.title, { color: theme.text }]}>{t('profileEdit.title')}</Text>
+          {handle ? <Text style={[styles.handle, { color: theme.muted }]}>@{handle.trim().toLowerCase()}</Text> : null}
+          {avatarPath ? (
+            <Pressable accessibilityRole="button" onPress={() => void clearAvatar()}>
+              <Text style={[styles.remove, { color: theme.muted }]}>{t('profileEdit.photoRemove')}</Text>
+            </Pressable>
+          ) : null}
         </View>
-        <TextField label={t('profileEdit.bio')} value={bio} onChangeText={setBio} multiline maxLength={500} />
-        <TextField label={t('profileEdit.link')} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={200} hint={t('profileEdit.linkHint')} />
-      </Card>
-      <Card>
-        <SectionLabel>{t('profileEdit.secPlace')}</SectionLabel>
-        <TextField label={t('profileEdit.placeType')} value={placeType} onChangeText={setPlaceType} maxLength={40} hint={t('profileEdit.placeTypeHint')} />
-        <TextField label={t('profileEdit.placeAddress')} value={placeAddress} onChangeText={setPlaceAddress} maxLength={160} hint={t('profileEdit.placeAddressHint')} />
-        <TextField label={t('profileEdit.serviceArea')} value={serviceArea} onChangeText={setServiceArea} maxLength={120} />
-        <View style={styles.pair}>
-          <View style={styles.half}><TextField label={t('profileEdit.spaceFee')} value={spaceFee} onChangeText={setSpaceFee} keyboardType="decimal-pad" placeholder="0" /></View>
-          <View style={styles.half}><TextField label={t('profileEdit.travelFee')} value={travelFee} onChangeText={setTravelFee} keyboardType="decimal-pad" placeholder="0" /></View>
-        </View>
-        <Text style={[styles.hint, { color: theme.muted }]}>{t('profileEdit.feesHint')}</Text>
-      </Card>
-      <Card>
-        <SectionLabel>{t('explore.categories')}</SectionLabel>
-        <ChipRow>
-          {categories.map((c) => (
-            <Chip key={c.key} label={c.name} selected={picked.includes(c.key)} onPress={() => toggleCategory(c.key)} />
-          ))}
-        </ChipRow>
-      </Card>
-      <Card>
-        <SectionLabel>{t('explore.availability')}</SectionLabel>
-        <Body muted>{activeUntil ? t('explore.activeUntil', { time: activeUntil }) : t('explore.availabilityHint')}</Body>
-        <ChipRow>
-          <Chip label={t('explore.hours1')} selected={false} onPress={() => void setAvailability(1)} />
-          <Chip label={t('explore.hours2')} selected={false} onPress={() => void setAvailability(2)} />
-          <Chip label={t('explore.hours4')} selected={false} onPress={() => void setAvailability(4)} />
-          <Chip label={t('explore.off')} selected={!activeUntil} onPress={() => void setAvailability(null)} />
-        </ChipRow>
-      </Card>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.surface }]}>
+        <InfoRow label={t('profileEdit.name')} value={fullName} onChangeText={setFullName} autoComplete="name" textContentType="name" maxLength={80} />
+        <InfoRow label={t('profileEdit.handle')} value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30} />
+        <InfoRow label={t('profileEdit.city')} value={city} onChangeText={setCity} maxLength={60} />
+        <InfoRow label={t('profileEdit.link')} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={200} placeholder={t('profileEdit.linkPlaceholder')} last />
+      </View>
+      <Text style={[styles.hint, { color: theme.muted }]}>{t('profileEdit.handleHint')}</Text>
+
+      <Spacer size={8} />
+      <TextField label={t('profileEdit.bio')} value={bio} onChangeText={setBio} multiline maxLength={500} />
+      <Body muted>{t('profileEdit.sellerNote')}</Body>
       {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
-      <Spacer />
-      <Button title={t('policy.save')} onPress={() => void save()} loading={saving} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  avatarButtons: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  pair: { flexDirection: 'row', gap: 8 },
-  half: { flex: 1 },
-  hint: { fontSize: 13, marginTop: -2, fontFamily: fonts.regular },
+  flex: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
+  cam: { position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
+  title: { fontFamily: fonts.semibold, fontSize: 28, letterSpacing: -0.6 },
+  handle: { fontFamily: fonts.regular, fontSize: 14, marginTop: 2 },
+  remove: { fontFamily: fonts.medium, fontSize: 13, marginTop: 6, textDecorationLine: 'underline' },
+  card: { borderRadius: 20, paddingHorizontal: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  rowLabel: { fontFamily: fonts.regular, fontSize: 14, width: 96 },
+  rowInput: { flex: 1, fontFamily: fonts.medium, fontSize: 16, textAlign: 'right', paddingVertical: 12 },
+  hint: { fontFamily: fonts.regular, fontSize: 13, marginTop: 8, marginHorizontal: 4 },
+  save: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontFamily: fonts.semibold, fontSize: 17 },
 });

@@ -611,7 +611,7 @@
     "domicilio": "At your address"
   },
   "profileEdit": {
-    "title": "Seller profile",
+    "title": "Profile",
     "link": "Link",
     "handle": "Username",
     "handleHint": "3–30 characters: lowercase letters, numbers, _ and .",
@@ -630,7 +630,8 @@
       "travel": "Invalid travel fee.",
       "handleReserved": "This name is reserved for a Timeet page: pick another one.",
       "tradeName": "The trade name must be 2 to 80 characters",
-      "space": "Invalid fee for receiving at your place."
+      "space": "Invalid fee for receiving at your place.",
+      "name": "Enter your full name."
     },
     "photoAdd": "Add photo",
     "photoChange": "Change photo",
@@ -639,10 +640,12 @@
     "tradeName": "Trade name (optional)",
     "tradeNameHint": "The name you trade under: shown on your profile above your own name. Tax documents keep your legal name.",
     "spaceFee": "Fee at your place (€)",
-    "secIntro": "Introduction",
+    "secIntro": "How you introduce yourself",
     "secPlace": "Where you meet clients",
-    "secExtra": "Categories and availability",
-    "feesHint": "Added to the price when the client comes to you or you go to them. You can set a different amount on each service."
+    "feesHint": "Added to the price when the client comes to you or you go to them. You can set a different amount on each service.",
+    "name": "Name",
+    "linkPlaceholder": "Add",
+    "sellerNote": "Profession, trade name, place and fees are in the Seller area, under \"Seller profile\"."
   },
   "photos": {
     "title": "Photos",
@@ -2054,5 +2057,8 @@
     "noDoc": "No document for this payment.",
     "goBooking": "Go to booking",
     "goCall": "Go to call"
+  },
+  "sellerProfile": {
+    "title": "Seller profile"
   }
 }

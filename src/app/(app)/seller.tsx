@@ -22,7 +22,7 @@ const MENU: { key: string; icon: keyof typeof Ionicons.glyphMap; labelKey: strin
   { key: 'services', icon: 'briefcase-outline', labelKey: 'myServices.hub', href: '/my-services' },
   { key: 'avail', icon: 'calendar-outline', labelKey: 'availability.link', href: '/availability' },
   { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },
-  { key: 'profile', icon: 'person-outline', labelKey: 'profileEdit.link', href: '/profile-edit' },
+  { key: 'profile', icon: 'person-outline', labelKey: 'sellerProfile.title', href: '/seller-profile' },
   { key: 'fiscal', icon: 'document-text-outline', labelKey: 'fiscal.menu', href: '/fiscal-profile' },
   { key: 'docs', icon: 'folder-open-outline', labelKey: 'fiscalDocs.title', href: '/documents' },
 ];

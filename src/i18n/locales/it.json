@@ -611,7 +611,7 @@
     "domicilio": "A domicilio"
   },
   "profileEdit": {
-    "title": "Profilo venditore",
+    "title": "Profilo",
     "link": "Link",
     "handle": "Nome utente",
     "handleHint": "3–30 caratteri: lettere minuscole, numeri, _ e .",
@@ -630,7 +630,8 @@
       "travel": "Costo di trasferta non valido.",
       "handleReserved": "Questo nome è riservato a una pagina di Timeet: scegline un altro.",
       "tradeName": "Il nome commerciale deve avere da 2 a 80 caratteri",
-      "space": "Costo di ricezione non valido."
+      "space": "Costo di ricezione non valido.",
+      "name": "Scrivi il tuo nome e cognome."
     },
     "photoAdd": "Aggiungi foto",
     "photoChange": "Cambia foto",
@@ -639,10 +640,12 @@
     "tradeName": "Nome commerciale (facoltativo)",
     "tradeNameHint": "L'insegna con cui ti presenti: compare sul tuo profilo sopra il tuo nome. Nei documenti fiscali resta il nome legale.",
     "spaceFee": "Costo nel tuo luogo (€)",
-    "secIntro": "Presentazione",
+    "secIntro": "Come ti presenti",
     "secPlace": "Dove ricevi i clienti",
-    "secExtra": "Categorie e disponibilità",
-    "feesHint": "Si aggiungono al prezzo quando il cliente viene da te o quando vai tu. Su ogni servizio puoi mettere un importo diverso."
+    "feesHint": "Si aggiungono al prezzo quando il cliente viene da te o quando vai tu. Su ogni servizio puoi mettere un importo diverso.",
+    "name": "Nome",
+    "linkPlaceholder": "Aggiungi",
+    "sellerNote": "Professione, nome commerciale, luogo e costi stanno nell'Area venditore, in «Profilo venditore»."
   },
   "photos": {
     "title": "Foto",
@@ -2054,5 +2057,8 @@
     "noDoc": "Nessun documento per questo pagamento.",
     "goBooking": "Vai alla prenotazione",
     "goCall": "Vai alla chiamata"
+  },
+  "sellerProfile": {
+    "title": "Profilo venditore"
   }
 }
