@@ -11,7 +11,9 @@ export type MyService = {
   cancel_tiers: Tier[] | null;
   places: Place[];
   includes: string[];
-  space_fee_cents: number;
+  /** Null = usa il costo del profilo (migrazione 0054). */
+  space_fee_cents: number | null;
+  travel_fee_cents: number | null;
   kind: 'slot' | 'package' | 'per_minute';
   sessions: number | null;
   rate_cents_per_min: number | null;
@@ -25,7 +27,7 @@ export type MyService = {
 export type Place = 'online' | 'sede' | 'domicilio';
 export const PLACES: Place[] = ['online', 'sede', 'domicilio'];
 
-const COLUMNS = 'id, title, description, price_cents, duration_min, active, cancel_tiers, places, includes, space_fee_cents, kind, sessions, rate_cents_per_min, category_key, pricing, max_consecutive, max_duration_min, deleted_at';
+const COLUMNS = 'id, title, description, price_cents, duration_min, active, cancel_tiers, places, includes, space_fee_cents, travel_fee_cents, kind, sessions, rate_cents_per_min, category_key, pricing, max_consecutive, max_duration_min, deleted_at';
 
 /** Servizi del venditore (anche quelli in pausa). Di norma solo a slot: offerte e link non valgono per i pacchetti. */
 export async function listMyServices(sellerId: string, kinds: ('slot' | 'package' | 'per_minute')[] = ['slot'], includeTimed = kinds.length > 1): Promise<{ services: MyService[]; errorKey: string | null }> {
@@ -78,7 +80,8 @@ export async function saveService(input: {
   cancelTiers: Tier[] | null;
   places: Place[];
   includes: string[];
-  spaceFeeCents: number;
+  spaceFeeCents: number | null;
+  travelFeeCents: number | null;
   kind?: 'slot' | 'package' | 'per_minute';
   sessions?: number | null;
   rateCents?: number;
@@ -90,7 +93,7 @@ export async function saveService(input: {
   if (input.kind === 'per_minute') {
     const perMinute = {
       title: input.title.trim(), description: input.description.trim() || null, includes: input.includes, active: input.active,
-      category_key: input.categoryKey ?? null, rate_cents_per_min: input.rateCents ?? null, min_minutes: 5, max_minutes: 60, places: ['online'] as Place[], price_cents: null, duration_min: null, sessions: null, cancel_tiers: null, space_fee_cents: 0,
+      category_key: input.categoryKey ?? null, rate_cents_per_min: input.rateCents ?? null, min_minutes: 5, max_minutes: 60, places: ['online'] as Place[], price_cents: null, duration_min: null, sessions: null, cancel_tiers: null, space_fee_cents: null, travel_fee_cents: null,
     };
     const { data, error } = input.id
       ? await supabase.from('services').update(perMinute).eq('id', input.id).select('id').single()
@@ -106,7 +109,8 @@ export async function saveService(input: {
     cancel_tiers: input.cancelTiers,
     places: input.places,
     includes: input.includes,
-    space_fee_cents: input.places.includes('sede') ? input.spaceFeeCents : 0,
+    space_fee_cents: input.places.includes('sede') ? input.spaceFeeCents : null,
+    travel_fee_cents: input.places.includes('domicilio') ? input.travelFeeCents : null,
     sessions: input.kind === 'package' ? input.sessions ?? null : null,
     category_key: input.categoryKey ?? null,
     pricing: input.pricing ?? 'slot',

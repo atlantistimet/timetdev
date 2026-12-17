@@ -418,7 +418,8 @@
       "places": "Choose at least one place.",
       "spaceFee": "Invalid space cost.",
       "includes": "Max 8 items, each up to 80 characters.",
-      "sessions": "Sessions must be between 2 and 50."
+      "sessions": "Sessions must be between 2 and 50.",
+      "travelFee": "Invalid travel fee."
     },
     "policyCustom": "own policy",
     "policyCustomLabel": "Customize for this offer",
@@ -456,7 +457,9 @@
     "hub": "Services, offers and links",
     "shareShort": "Share",
     "offerHint": "Discount and validity",
-    "offerHintTimed": "Discount on the hourly rate"
+    "offerHintTimed": "Discount on the hourly rate",
+    "travelFeeHint": "Added to the price when you go to the client.",
+    "feeProfileHint": "Leave it empty to use your profile's: {{amount}}."
   },
   "offers": {
     "title": "My offers",
@@ -620,21 +623,26 @@
     "placeAddress": "Place address",
     "placeAddressHint": "Shown to clients who book “at my place”.",
     "serviceArea": "Area covered for home visits",
-    "travelFee": "Travel fee in euros",
-    "travelFeeHint": "Added to at-your-address services.",
+    "travelFee": "Fee for home visits (€)",
     "errors": {
       "handle": "Invalid username.",
       "handleTaken": "Username already taken.",
       "travel": "Invalid travel fee.",
       "handleReserved": "This name is reserved for a Timeet page: pick another one.",
-      "tradeName": "The trade name must be 2 to 80 characters"
+      "tradeName": "The trade name must be 2 to 80 characters",
+      "space": "Invalid fee for receiving at your place."
     },
     "photoAdd": "Add photo",
     "photoChange": "Change photo",
     "photoRemove": "Remove photo",
     "linkHint": "Your website or portfolio, if you like.",
     "tradeName": "Trade name (optional)",
-    "tradeNameHint": "The name you trade under: shown on your profile above your own name. Tax documents keep your legal name."
+    "tradeNameHint": "The name you trade under: shown on your profile above your own name. Tax documents keep your legal name.",
+    "spaceFee": "Fee at your place (€)",
+    "secIntro": "Introduction",
+    "secPlace": "Where you meet clients",
+    "secExtra": "Categories and availability",
+    "feesHint": "Added to the price when the client comes to you or you go to them. You can set a different amount on each service."
   },
   "photos": {
     "title": "Photos",
@@ -1359,7 +1367,7 @@
     "place_domicilio": "At the client's",
     "placeOnlineSub": "no extra cost",
     "placeSedeSub": "you can add a space fee",
-    "placeHomeSub": "the travel fee is set in your profile",
+    "placeHomeSub": "you can change the travel fee",
     "spaceFee": "Space fee in euros (optional)",
     "includes": "What's included",
     "includesTitle": "What's included",
@@ -1407,7 +1415,8 @@
     "maxBlocksHint": "Up to {{minutes}} minutes in one booking.",
     "perHourHint": "About {{price}} per hour",
     "perSessionHint": "{{price}} per session",
-    "skipForNow": "Skip for now"
+    "skipForNow": "Skip for now",
+    "travelFee": "Travel fee in euros (optional)"
   },
   "safety": {
     "report": "Report",
@@ -1792,7 +1801,8 @@
       "registryEntity": "RUNTS or sports register number (optional)",
       "vatNumber": "VAT number",
       "sdiCode": "SDI recipient code",
-      "pec": "PEC"
+      "pec": "PEC",
+      "tradeName": "Trade name (optional)"
     },
     "invoicesTitle": "VAT number and invoices",
     "invoicesSub": "Timeet invoices you its fees: tell us where to send them.",
@@ -1848,7 +1858,8 @@
       "vatNumber": "11-digit VAT number",
       "sdiCode": "6 or 7 characters",
       "pec": "Invalid PEC address"
-    }
+    },
+    "tradeHint": "The name you trade under. It's shown on your public profile above your own name; tax documents keep your legal name."
   },
   "sellStart": {
     "eyebrow": "Start selling",

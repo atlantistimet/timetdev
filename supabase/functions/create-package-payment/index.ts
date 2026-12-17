@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
 
   const { data: service } = await admin
     .from('services')
-    .select('id, seller_id, kind, title, price_cents, duration_min, sessions, places, active, cancel_tiers, space_fee_cents')
+    .select('id, seller_id, kind, title, price_cents, duration_min, sessions, places, active, cancel_tiers, space_fee_cents, travel_fee_cents')
     .eq('id', body.service_id)
     .maybeSingle();
   if (!service || !service.active) return json({ error: 'service_not_found' }, 404);
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
   for (let i = 1; i < sorted.length; i++) if (sorted[i].getTime() < sorted[i - 1].getTime() + durationMin * 60_000) return json({ error: 'slot_unavailable' }, 409);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address, selling_blocked_at`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
   ]);
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
   }
   if (place === 'sede' && !seller!.place_address) return json({ error: 'place_not_offered' }, 400);
 
-  const extraEach = place === 'domicilio' ? seller!.travel_fee_cents : place === 'sede' ? service.space_fee_cents : 0;
+  const extraEach = place === 'domicilio' ? (service.travel_fee_cents ?? seller!.travel_fee_cents) : place === 'sede' ? (service.space_fee_cents ?? seller!.space_fee_cents) : 0; // del servizio se c'è, altrimenti del profilo (0054)
   const baseTotal = service.price_cents! + extraEach * sessions;
   const business = await businessFor(admin, user.id, service.seller_id, body.as_business === true);
   if (business.error) return json({ error: business.error }, 409);

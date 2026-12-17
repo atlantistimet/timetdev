@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
 
   const { data: service } = await admin
     .from('services')
-    .select('id, seller_id, kind, title, price_cents, duration_min, places, active, cancel_tiers, space_fee_cents, pricing, max_consecutive, max_duration_min')
+    .select('id, seller_id, kind, title, price_cents, duration_min, places, active, cancel_tiers, space_fee_cents, travel_fee_cents, pricing, max_consecutive, max_duration_min')
     .eq('id', link ? link.service_id! : body.service_id!)
     .maybeSingle();
   if (!service || !service.active) return json({ error: 'service_not_found' }, 404);
@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
   const endsAt = new Date(startsAt.getTime() + durationMin * 60_000);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, place_address, available_until, selling_blocked_at`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, available_until, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     // fasce proprie dell'offerta, altrimenti policy predefinita del venditore (se non ne ha, vale la standard)
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
   // costi aggiuntivi: trasferta (profilo) a domicilio, spazio (servizio) nel luogo del venditore
   const extraCents = link
     ? place === 'domicilio' ? link.extra_travel_cents : place === 'sede' ? link.extra_space_cents : 0
-    : place === 'domicilio' ? seller!.travel_fee_cents : place === 'sede' ? service.space_fee_cents : 0;
+    : place === 'domicilio' ? (service.travel_fee_cents ?? seller!.travel_fee_cents) : place === 'sede' ? (service.space_fee_cents ?? seller!.space_fee_cents) : 0; // del servizio se c'è, altrimenti del profilo (0054)
   const business = await businessFor(admin, user.id, service.seller_id, body.as_business === true);
   if (business.error) return json({ error: business.error }, 409);
   const fees = bookingFees(priceCents + extraCents, seller, business.withholding);

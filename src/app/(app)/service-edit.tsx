@@ -15,6 +15,7 @@ import { TierLines } from '@/components/TierLines';
 import { Button, ErrorText, LoadingView, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatEuro } from '@/lib/booking';
+import { loadMyProfile } from '@/lib/profile-edit';
 import { listPolicies, STANDARD_TIERS, validateTiers, type CancelPolicy, type Tier } from '@/lib/cancel-policy';
 import { CALL_MIN_RATE_CENTS } from '@/lib/calls';
 import { PLACES, type Place, centsToEuroText, loadMyService, MIN_PRICE_CENTS, parseEuroToCents, saveService } from '@/lib/my-services';
@@ -54,6 +55,9 @@ export default function ServiceEditScreen() {
   const [active, setActive] = useState(true);
   const [places, setPlaces] = useState<Place[]>(['online']);
   const [spaceFee, setSpaceFee] = useState('');
+  const [travelFee, setTravelFee] = useState('');
+  // costi di partenza del profilo: si usano finché il servizio non ne ha di propri
+  const [profileFees, setProfileFees] = useState({ travel: 0, space: 0 });
   const [includes, setIncludes] = useState<string[]>([]);
   const [newInclude, setNewInclude] = useState('');
   const [custom, setCustom] = useState(false);
@@ -68,6 +72,14 @@ export default function ServiceEditScreen() {
   const [vatRate, setVatRate] = useState(0);
   const [done, setDone] = useState<{ id: string; note: string | null } | null>(null);
   const doneId = done?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void loadMyProfile(userId).then((p) => alive && p && setProfileFees({ travel: p.travel_fee_cents ?? 0, space: p.space_fee_cents ?? 0 }));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
   // appena pubblicato il servizio, se serve, si propone di attivare le notifiche
   useEffect(() => {
     if (doneId) void requestPushPrompt('seller');
@@ -100,7 +112,8 @@ export default function ServiceEditScreen() {
         setMaxDur(service.max_duration_min ?? 120);
         setActive(service.active);
         setPlaces(service.places);
-        setSpaceFee(service.space_fee_cents ? centsToEuroText(service.space_fee_cents) : '');
+        setSpaceFee(service.space_fee_cents !== null ? centsToEuroText(service.space_fee_cents) : '');
+        setTravelFee(service.travel_fee_cents !== null ? centsToEuroText(service.travel_fee_cents) : '');
         setIncludes(service.includes);
         setCustom(service.cancel_tiers !== null);
         setCategoryKey(service.category_key);
@@ -140,6 +153,7 @@ export default function ServiceEditScreen() {
     if (s === 'where') {
       if (places.length === 0) return 'myServices.errors.places';
       if (places.includes('sede') && spaceFee.trim() && parseEuroToCents(spaceFee) === null) return 'myServices.errors.spaceFee';
+      if (places.includes('domicilio') && travelFee.trim() && parseEuroToCents(travelFee) === null) return 'myServices.errors.travelFee';
     }
     if (s === 'rules' && custom) {
       if (rowsIncomplete(rows)) return 'policy.errors.empty';
@@ -164,12 +178,13 @@ export default function ServiceEditScreen() {
     const lines = includes.map((x) => x.trim()).filter(Boolean);
     let result;
     if (kind === 'per_minute') {
-      result = await saveService({ id: id ?? null, sellerId: userId, title, description, priceCents: 0, durationMin: 0, active, cancelTiers: null, places: ['online'], includes: lines, spaceFeeCents: 0, kind: 'per_minute', rateCents: parseEuroToCents(rate) ?? 0, categoryKey });
+      result = await saveService({ id: id ?? null, sellerId: userId, title, description, priceCents: 0, durationMin: 0, active, cancelTiers: null, places: ['online'], includes: lines, spaceFeeCents: null, travelFeeCents: null, kind: 'per_minute', rateCents: parseEuroToCents(rate) ?? 0, categoryKey });
     } else {
       result = await saveService({
         id: id ?? null, sellerId: userId, title, description, priceCents: parseEuroToCents(price) ?? 0, durationMin: duration, active,
         cancelTiers: custom ? fromRows(rows) : null, places, includes: lines,
-        spaceFeeCents: places.includes('sede') && spaceFee.trim() ? parseEuroToCents(spaceFee) ?? 0 : 0,
+        spaceFeeCents: places.includes('sede') && spaceFee.trim() ? parseEuroToCents(spaceFee) ?? 0 : null,
+        travelFeeCents: places.includes('domicilio') && travelFee.trim() ? parseEuroToCents(travelFee) ?? 0 : null,
         kind, sessions: kind === 'package' ? sessions : null, categoryKey,
         pricing: timed ? 'timed' : 'slot', maxConsecutive: kind === 'slot' && !timed ? maxConsecutive : 1, maxDurationMin: timed ? maxDur : null,
       });
@@ -449,8 +464,15 @@ export default function ServiceEditScreen() {
           {places.includes('sede') ? (
             <View style={[styles.card, { backgroundColor: theme.surface }]}>
               <Text style={[styles.label, { color: theme.muted }]}>{t('svc.spaceFee')}</Text>
-              <TextInput value={spaceFee} onChangeText={setSpaceFee} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={theme.muted} style={[styles.inputTitle, { color: theme.text }]} />
-              <Text style={[styles.rowSub, { color: theme.muted }]}>{t('myServices.spaceFeeHint')}</Text>
+              <TextInput value={spaceFee} onChangeText={setSpaceFee} keyboardType="decimal-pad" placeholder={centsToEuroText(profileFees.space)} placeholderTextColor={theme.muted} style={[styles.inputTitle, { color: theme.text }]} />
+              <Text style={[styles.rowSub, { color: theme.muted }]}>{t('myServices.spaceFeeHint')} {t('myServices.feeProfileHint', { amount: euro(profileFees.space) })}</Text>
+            </View>
+          ) : null}
+          {places.includes('domicilio') ? (
+            <View style={[styles.card, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.label, { color: theme.muted }]}>{t('svc.travelFee')}</Text>
+              <TextInput value={travelFee} onChangeText={setTravelFee} keyboardType="decimal-pad" placeholder={centsToEuroText(profileFees.travel)} placeholderTextColor={theme.muted} style={[styles.inputTitle, { color: theme.text }]} />
+              <Text style={[styles.rowSub, { color: theme.muted }]}>{t('myServices.travelFeeHint')} {t('myServices.feeProfileHint', { amount: euro(profileFees.travel) })}</Text>
             </View>
           ) : null}
           {IncludesCard()}

@@ -418,7 +418,8 @@
       "places": "Scegli almeno un luogo.",
       "spaceFee": "Costo dello spazio non valido.",
       "includes": "Massimo 8 voci, ognuna fino a 80 caratteri.",
-      "sessions": "Le sessioni devono essere da 2 a 50."
+      "sessions": "Le sessioni devono essere da 2 a 50.",
+      "travelFee": "Costo di trasferta non valido."
     },
     "policyCustom": "policy propria",
     "policyCustomLabel": "Personalizza per questa offerta",
@@ -456,7 +457,9 @@
     "hub": "Servizi, offerte e link",
     "shareShort": "Condividi",
     "offerHint": "Sconto e validità",
-    "offerHintTimed": "Sconto sulla tariffa oraria"
+    "offerHintTimed": "Sconto sulla tariffa oraria",
+    "travelFeeHint": "Si aggiunge al prezzo quando vai dal cliente.",
+    "feeProfileHint": "Se lo lasci vuoto vale quello del profilo: {{amount}}."
   },
   "offers": {
     "title": "Le mie offerte",
@@ -620,21 +623,26 @@
     "placeAddress": "Indirizzo del luogo",
     "placeAddressHint": "Lo vedono i clienti che prenotano “nel mio luogo”.",
     "serviceArea": "Zona coperta a domicilio",
-    "travelFee": "Costo di trasferta in euro",
-    "travelFeeHint": "Si aggiunge ai servizi a domicilio.",
+    "travelFee": "Costo a domicilio (€)",
     "errors": {
       "handle": "Nome utente non valido.",
       "handleTaken": "Nome utente già in uso.",
       "travel": "Costo di trasferta non valido.",
       "handleReserved": "Questo nome è riservato a una pagina di Timeet: scegline un altro.",
-      "tradeName": "Il nome commerciale deve avere da 2 a 80 caratteri"
+      "tradeName": "Il nome commerciale deve avere da 2 a 80 caratteri",
+      "space": "Costo di ricezione non valido."
     },
     "photoAdd": "Aggiungi foto",
     "photoChange": "Cambia foto",
     "photoRemove": "Togli foto",
     "linkHint": "Il tuo sito o portfolio, se vuoi.",
     "tradeName": "Nome commerciale (facoltativo)",
-    "tradeNameHint": "L'insegna con cui ti presenti: compare sul tuo profilo sopra il tuo nome. Nei documenti fiscali resta il nome legale."
+    "tradeNameHint": "L'insegna con cui ti presenti: compare sul tuo profilo sopra il tuo nome. Nei documenti fiscali resta il nome legale.",
+    "spaceFee": "Costo nel tuo luogo (€)",
+    "secIntro": "Presentazione",
+    "secPlace": "Dove ricevi i clienti",
+    "secExtra": "Categorie e disponibilità",
+    "feesHint": "Si aggiungono al prezzo quando il cliente viene da te o quando vai tu. Su ogni servizio puoi mettere un importo diverso."
   },
   "photos": {
     "title": "Foto",
@@ -1359,7 +1367,7 @@
     "place_domicilio": "A domicilio",
     "placeOnlineSub": "nessun costo extra",
     "placeSedeSub": "puoi aggiungere un costo dello spazio",
-    "placeHomeSub": "il costo di trasferta si imposta nel profilo",
+    "placeHomeSub": "puoi cambiare il costo di trasferta",
     "spaceFee": "Costo dello spazio in euro (facoltativo)",
     "includes": "Cosa include",
     "includesTitle": "Cosa include",
@@ -1407,7 +1415,8 @@
     "maxBlocksHint": "Fino a {{minutes}} minuti in una sola prenotazione.",
     "perHourHint": "Circa {{price}} all'ora",
     "perSessionHint": "{{price}} a sessione",
-    "skipForNow": "Salta per ora"
+    "skipForNow": "Salta per ora",
+    "travelFee": "Costo di trasferta in euro (facoltativo)"
   },
   "safety": {
     "report": "Segnala",
@@ -1792,7 +1801,8 @@
       "registryEntity": "Iscrizione RUNTS o registro sportivo (facoltativo)",
       "vatNumber": "Partita IVA",
       "sdiCode": "Codice univoco (SDI)",
-      "pec": "PEC"
+      "pec": "PEC",
+      "tradeName": "Nome commerciale (facoltativo)"
     },
     "invoicesTitle": "Partita IVA e fatture",
     "invoicesSub": "Timeet ti fattura le commissioni: dicci dove riceverle.",
@@ -1848,7 +1858,8 @@
       "vatNumber": "Partita IVA di 11 cifre",
       "sdiCode": "Codice di 6 o 7 caratteri",
       "pec": "Indirizzo PEC non valido"
-    }
+    },
+    "tradeHint": "L'insegna con cui ti presenti ai clienti. Compare sul tuo profilo pubblico sopra il tuo nome; nei documenti fiscali resta il nome legale."
   },
   "sellStart": {
     "eyebrow": "Inizia a vendere",

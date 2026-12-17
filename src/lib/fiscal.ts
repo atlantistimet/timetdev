@@ -32,6 +32,8 @@ export type FiscalForm = {
   postalCode: string;
   province: string;
   legalName: string;
+  /** Nome commerciale (insegna), facoltativo: sta su profiles.trade_name e si mostra sul profilo pubblico. */
+  tradeName: string;
   entityTaxCode: string;
   registryNumber: string;
   vatNumber: string;
@@ -47,7 +49,7 @@ export type FiscalForm = {
 export const EMPTY_FORM: FiscalForm = {
   subject: null, regime: null, vatRate: null, vatNature: '', sanitary: false, entityKind: null, declared: false,
   firstName: '', lastName: '', birthDate: '', phone: '', taxCode: '', line1: '', city: '', postalCode: '', province: '',
-  legalName: '', entityTaxCode: '', registryNumber: '', vatNumber: '', invoiceBy: 'sdi', sdiCode: '', pec: '',
+  legalName: '', tradeName: '', entityTaxCode: '', registryNumber: '', vatNumber: '', invoiceBy: 'sdi', sdiCode: '', pec: '',
   repFirstName: '', repLastName: '', repTaxCode: '', repBirthDate: '',
 };
 
@@ -186,8 +188,8 @@ const s = (v: string | null | undefined) => v ?? '';
 
 export async function loadFiscal(userId: string): Promise<{ form: FiscalForm | null; errorKey: string | null }> {
   // le scelte fiscali sono colonne private del profilo: si leggono con my_profile_private() (solo le proprie)
-  const [p, t] = await Promise.all([loadMyPrivate(), supabase.from('seller_tax_info').select('*').eq('seller_id', userId).maybeSingle()]);
-  if (p.error || t.error) return { form: null, errorKey: 'errors.generic' };
+  const [p, t, pub] = await Promise.all([loadMyPrivate(), supabase.from('seller_tax_info').select('*').eq('seller_id', userId).maybeSingle(), supabase.from('profiles').select('trade_name').eq('id', userId).maybeSingle()]);
+  if (p.error || t.error || pub.error) return { form: null, errorKey: 'errors.generic' };
   const pr = p.data as ProfileRow | null;
   const ti = (t.data ?? {}) as Record<string, string | null>;
   return {
@@ -201,7 +203,7 @@ export async function loadFiscal(userId: string): Promise<{ form: FiscalForm | n
       declared: !!ti.third_party_declared_at,
       firstName: s(ti.first_name), lastName: s(ti.last_name), birthDate: s(ti.birth_date), phone: s(ti.phone),
       taxCode: s(ti.tax_code), line1: s(ti.address_line1), city: s(ti.address_city), postalCode: s(ti.address_postal_code),
-      province: s(ti.address_province), legalName: s(ti.legal_name), entityTaxCode: s(ti.entity_tax_code),
+      province: s(ti.address_province), legalName: s(ti.legal_name), tradeName: s((pub.data as { trade_name: string | null } | null)?.trade_name), entityTaxCode: s(ti.entity_tax_code),
       registryNumber: s(ti.registry_number), vatNumber: s(ti.vat_number), invoiceBy: ti.pec && !ti.sdi_code ? 'pec' : 'sdi',
       sdiCode: s(ti.sdi_code), pec: s(ti.pec), repFirstName: s(ti.rep_first_name), repLastName: s(ti.rep_last_name),
       repTaxCode: s(ti.rep_tax_code), repBirthDate: s(ti.rep_birth_date),
@@ -228,6 +230,8 @@ const nu = (v: string) => (up(v) ? up(v) : null);
 /** Salva il profilo. La dichiarazione dell'associazione prende la data del salvataggio, in cui l'ente la conferma. */
 export async function saveFiscal(userId: string, f: FiscalForm): Promise<string | null> {
   const entity = isEntity(f.subject);
+  const trade = f.subject === 'privato_occasionale' ? null : nn(f.tradeName);
+  if (trade && (trade.length < 2 || trade.length > 80)) return 'profileEdit.errors.tradeName';
   const vatOn = hasInvoiceStep(f.subject) && (needsVat(f.subject) || f.vatNumber.trim() !== '');
   const tax = {
     seller_id: userId,
@@ -265,6 +269,7 @@ export async function saveFiscal(userId: string, f: FiscalForm): Promise<string 
       vat_nature: f.regime === 'ordinario' && f.vatRate === 0 ? nn(f.vatNature) : null,
       sanitary_to_individuals: f.subject === 'professionista' ? f.sanitary : false,
       entity_kind: f.subject === 'associazione' ? f.entityKind : null,
+      trade_name: trade,
     })
     .eq('id', userId);
   return pe ? 'errors.generic' : null;

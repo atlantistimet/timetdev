@@ -13,10 +13,11 @@ export type MyProfile = {
   place_address: string | null;
   service_area: string | null;
   travel_fee_cents: number;
+  space_fee_cents: number;
   avatar_path: string | null;
 };
 
-const COLUMNS = 'handle, available_until, role_title, trade_name, city, bio, place_type, place_address, service_area, travel_fee_cents, avatar_path';
+const COLUMNS = 'handle, available_until, role_title, trade_name, city, bio, place_type, place_address, service_area, travel_fee_cents, space_fee_cents, avatar_path';
 
 export const HANDLE_RE = /^[a-z0-9_.]{3,30}$/;
 
@@ -35,6 +36,7 @@ export type ProfileInput = {
   placeAddress: string;
   serviceArea: string;
   travelFee: string;
+  spaceFee: string;
 };
 
 /** Restituisce la chiave di traduzione dell'errore o null. */
@@ -45,6 +47,8 @@ export async function saveMyProfile(userId: string, input: ProfileInput): Promis
   if (handle && isReservedHandle(handle)) return 'profileEdit.errors.handleReserved';
   const travel = input.travelFee.trim() ? parseEuroToCents(input.travelFee) : 0;
   if (travel === null || travel > 100_000) return 'profileEdit.errors.travel';
+  const space = input.spaceFee.trim() ? parseEuroToCents(input.spaceFee) : 0;
+  if (space === null || space > 100_000) return 'profileEdit.errors.space';
   const orNull = (v: string) => (v.trim() ? v.trim() : null);
   const { error } = await supabase
     .from('profiles')
@@ -58,6 +62,7 @@ export async function saveMyProfile(userId: string, input: ProfileInput): Promis
       place_address: orNull(input.placeAddress),
       service_area: orNull(input.serviceArea),
       travel_fee_cents: travel,
+      space_fee_cents: space,
     })
     .eq('id', userId);
   if (error) return error.code === '23505' ? 'profileEdit.errors.handleTaken' : error.code === '23514' && error.message.includes('handle') ? 'profileEdit.errors.handleReserved' : 'errors.generic';

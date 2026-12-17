@@ -248,6 +248,14 @@ export function FiscalFlow({ userId }: { userId: string | null }) {
                 <Field theme={theme} label={t('fiscal.f.taxCode')} value={form.taxCode} onChangeText={(v) => set({ taxCode: v })} error={err('taxCode')} autoCapitalize="characters" last />
               </View>
             )}
+            {form.subject !== 'privato_occasionale' ? (
+              <>
+                <View style={[styles.card, styles.fields, { backgroundColor: theme.surface }]}>
+                  <Field theme={theme} label={t('fiscal.f.tradeName')} value={form.tradeName} onChangeText={(v) => set({ tradeName: v })} maxLength={80} last />
+                </View>
+                <Text style={[styles.sub, { color: theme.muted, fontSize: 13 }]}>{t('fiscal.tradeHint')}</Text>
+              </>
+            ) : null}
             <Text style={[styles.section, { color: theme.muted }]}>{isEntity(form.subject) ? t('fiscal.seatTitle') : t('fiscal.residenceTitle')}</Text>
             <View style={[styles.card, styles.fields, { backgroundColor: theme.surface }]}>
               <Field theme={theme} label={t('fiscal.f.line1')} value={form.line1} onChangeText={(v) => {

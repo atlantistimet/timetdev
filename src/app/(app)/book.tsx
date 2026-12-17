@@ -30,6 +30,8 @@ import {
   loadSellerPlace,
   loadLinkService,
   loadSlotService,
+  spaceFeeFor,
+  travelFeeFor,
   priceFor,
   minutesLeftNow,
   timedOptions,
@@ -151,7 +153,7 @@ export default function BookScreen() {
   const chosen: Place | null = place && places.includes(place) ? place : places.length === 1 ? places[0] : null;
   const extraCents = link
     ? chosen === 'domicilio' ? link.extra_travel_cents : chosen === 'sede' ? link.extra_space_cents : 0
-    : chosen === 'domicilio' ? sellerPlace.travel_fee_cents : chosen === 'sede' ? service.space_fee_cents : 0;
+    : chosen === 'domicilio' ? travelFeeFor(service, sellerPlace) : chosen === 'sede' ? spaceFeeFor(service, sellerPlace) : 0;
   const isPackage = service.kind === 'package';
   const timed = isTimed(service);
   const blocksMax = service.max_consecutive ?? 1;

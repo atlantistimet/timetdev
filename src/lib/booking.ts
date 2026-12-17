@@ -15,7 +15,9 @@ export type SlotService = {
   duration_min: number;
   places: Place[];
   includes: string[];
-  space_fee_cents: number;
+  /** Null = usa il costo del profilo del venditore (migrazione 0054). */
+  space_fee_cents: number | null;
+  travel_fee_cents: number | null;
   cancel_tiers: Tier[] | null;
   kind: 'slot' | 'package' | 'per_minute';
   sessions: number | null;
@@ -26,7 +28,7 @@ export type SlotService = {
   max_duration_min?: number | null;
 };
 
-export type SellerPlace = { place_type: string | null; place_address: string | null; service_area: string | null; travel_fee_cents: number };
+export type SellerPlace = { place_type: string | null; place_address: string | null; service_area: string | null; travel_fee_cents: number; space_fee_cents: number };
 
 export type OpenSlot = { id: string; starts_at: string; ends_at: string };
 
@@ -38,7 +40,7 @@ export type PaymentIntentInfo = {
   withholding_cents?: number;
 };
 
-const SERVICE_COLUMNS = 'id, seller_id, title, description, price_cents, duration_min, places, includes, space_fee_cents, cancel_tiers, kind, sessions, rate_cents_per_min, pricing, max_consecutive, max_duration_min';
+const SERVICE_COLUMNS = 'id, seller_id, title, description, price_cents, duration_min, places, includes, space_fee_cents, travel_fee_cents, cancel_tiers, kind, sessions, rate_cents_per_min, pricing, max_consecutive, max_duration_min';
 
 export const isTimed = (s: { pricing?: string | null }) => s.pricing === 'timed';
 
@@ -66,9 +68,13 @@ export const fitsNow = (availableUntil: string | null | undefined, nowMs: number
   minutes > 0 && minutesLeftNow(availableUntil, nowMs) >= minutes;
 
 export async function loadSellerPlace(sellerId: string): Promise<SellerPlace> {
-  const { data } = await supabase.from('profiles').select('place_type, place_address, service_area, travel_fee_cents').eq('id', sellerId).maybeSingle();
-  return (data as SellerPlace | null) ?? { place_type: null, place_address: null, service_area: null, travel_fee_cents: 0 };
+  const { data } = await supabase.from('profiles').select('place_type, place_address, service_area, travel_fee_cents, space_fee_cents').eq('id', sellerId).maybeSingle();
+  return (data as SellerPlace | null) ?? { place_type: null, place_address: null, service_area: null, travel_fee_cents: 0, space_fee_cents: 0 };
 }
+
+/** Costo aggiuntivo della trasferta e della sede: quello del servizio, se c'è, altrimenti quello del profilo. */
+export const travelFeeFor = (s: Pick<SlotService, 'travel_fee_cents'>, p: Pick<SellerPlace, 'travel_fee_cents'>): number => s.travel_fee_cents ?? p.travel_fee_cents;
+export const spaceFeeFor = (s: Pick<SlotService, 'space_fee_cents'>, p: Pick<SellerPlace, 'space_fee_cents'>): number => s.space_fee_cents ?? p.space_fee_cents;
 
 /** Servizi a slot attivi di altri venditori. */
 export async function listSlotServices(userId: string): Promise<{ services: SlotService[]; errorKey: string | null }> {

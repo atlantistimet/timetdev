@@ -10,7 +10,7 @@ import { ActionBar, Body, Button, ErrorText, LoadingView, Screen, Spacer, Title 
 import { loadCategories, loadSellerStats, loadSellers, type Seller } from '@/lib/explore';
 import { fonts, pastelFor, radius, useTheme } from '@/theme';
 import { useAuth } from '@/lib/auth';
-import { formatEuro, loadSellerPlace, loadSlotService, type SellerPlace, type SlotService } from '@/lib/booking';
+import { formatEuro, loadSellerPlace, loadSlotService, spaceFeeFor, travelFeeFor, type SellerPlace, type SlotService } from '@/lib/booking';
 import { loadServiceTiers, type Tier } from '@/lib/cancel-policy';
 import { loadProfileById, type PublicProfile } from '@/lib/public-profile';
 import { type MediaItem } from '@/lib/media';
@@ -133,9 +133,9 @@ export default function ServiceDetailScreen() {
                     sub={
                       [
                         p === 'sede' && place.place_address ? place.place_address : null,
-                        p === 'sede' && service.space_fee_cents > 0 ? `+${fmt(service.space_fee_cents)}` : null,
+                        p === 'sede' && spaceFeeFor(service, place) > 0 ? `+${fmt(spaceFeeFor(service, place))}` : null,
                         p === 'domicilio' && place.service_area ? place.service_area : null,
-                        p === 'domicilio' && place.travel_fee_cents > 0 ? `+${fmt(place.travel_fee_cents)}` : null,
+                        p === 'domicilio' && travelFeeFor(service, place) > 0 ? `+${fmt(travelFeeFor(service, place))}` : null,
                       ]
                         .filter(Boolean)
                         .join(' · ') || undefined

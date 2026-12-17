@@ -34,6 +34,7 @@ export default function SlotLinkEditScreen() {
   const [ready, setReady] = useState(false);
   const [services, setServices] = useState<MyService[]>([]);
   const [travelFee, setTravelFee] = useState(0);
+  const [spaceDefault, setSpaceDefault] = useState(0);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [preview, setPreview] = useState<MediaItem[]>([]);
   const [custom, setCustom] = useState(false); // B: slot creato apposta (servizio solo-link)
@@ -75,6 +76,7 @@ export default function SlotLinkEditScreen() {
         setPlaces(['online']);
       }
       setTravelFee(profile?.travel_fee_cents ?? 0);
+      setSpaceDefault(profile?.space_fee_cents ?? 0);
       setReady(true);
     })();
     return () => {
@@ -111,8 +113,10 @@ export default function SlotLinkEditScreen() {
     setPrice(centsToEuroText(s.price_cents));
     setDuration(String(s.duration_min));
     setPlaces(s.places);
-    setSpaceFee(s.space_fee_cents ? centsToEuroText(s.space_fee_cents) : '');
-    setTravel(travelFee ? centsToEuroText(travelFee) : '');
+    const space = s.space_fee_cents ?? spaceDefault;
+    const trip = s.travel_fee_cents ?? travelFee;
+    setSpaceFee(space ? centsToEuroText(space) : '');
+    setTravel(trip ? centsToEuroText(trip) : '');
   };
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
   const updateRange = (i: number, patch: Partial<Range>) => setRanges((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
