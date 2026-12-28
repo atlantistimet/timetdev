@@ -636,7 +636,9 @@
       "tradeName": "Il nome commerciale deve avere da 2 a 80 caratteri",
       "space": "Costo di ricezione non valido.",
       "name": "Scrivi nome e cognome.",
-      "tradeNameNeeded": "Per apparire come attività serve un nome commerciale."
+      "tradeNameNeeded": "Per apparire come attività serve un nome commerciale.",
+      "placeAddress": "Completa l'indirizzo del tuo luogo: via, numero, CAP, città e provincia.",
+      "homeArea": "Per il domicilio scegli il comune e il raggio massimo."
     },
     "photoAdd": "Aggiungi foto",
     "photoChange": "Cambia foto",
@@ -2082,6 +2084,26 @@
     "presentAs": "Come vuoi essere presente su Timeet",
     "asPerson": "Utente",
     "asBusiness": "Attività",
-    "preview": "Gli altri ti vedono così"
+    "preview": "Gli altri ti vedono così",
+    "atPlace": "Ricevi i clienti in un luogo tuo?",
+    "placeTitle": "Il tuo luogo",
+    "spaceFee": "Sovrapprezzo per i servizi resi nel tuo luogo (€)",
+    "homeVisits": "Effettui i tuoi servizi a domicilio?",
+    "areaTitle": "Area a domicilio",
+    "areaCity": "Area urbana di",
+    "areaCityHint": "Scrivi il comune e scegli dall'elenco: il raggio parte dal suo centro.",
+    "radius": "Raggio massimo",
+    "travelFee": "Costo per servizio a domicilio in quest'area (€)",
+    "radiusHint": "Il cliente deve inserire il suo indirizzo prima di prenotare: se è oltre il raggio, non può prenotare a domicilio.",
+    "fieldTitle": "Professione e ambito"
+  },
+  "address": {
+    "street": "Via",
+    "number": "N°",
+    "postalCode": "CAP",
+    "city": "Città",
+    "province": "Prov.",
+    "credit": "Suggerimenti: OpenStreetMap",
+    "pickCity": "Scegli il comune dall'elenco."
   }
 }

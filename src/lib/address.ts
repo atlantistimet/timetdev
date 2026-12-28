@@ -1,3 +1,5 @@
+import type { AddressValue } from '@/lib/geo';
+
 /**
  * Rete di sicurezza per il riempimento automatico: a volte nel campo «Via» arriva l'indirizzo intero.
  * Se contiene un CAP lo divide nei campi; altrimenti ritorna null e il testo resta com'è.
@@ -34,3 +36,16 @@ export function splitAddress(next: string, prev: string): AddressParts | null {
   if (!street || !city) return null;
   return { street, postalCode: cap[1], city, province };
 }
+
+/** «Via Roma 14» o «Via Roma, 14/B» → via e civico. Se non c'è un civico in fondo, il civico resta vuoto. */
+export function splitStreetNumber(text: string): { street: string; number: string } {
+  const m = text.trim().match(/^(.*?\S)[,\s]+(\d+\s?[A-Za-z]?(?:[\/-]\w+)?)$/);
+  return m ? { street: m[1].replace(/[,\s]+$/, ''), number: m[2].replace(/\s+/g, '') } : { street: text.trim(), number: '' };
+}
+
+/** True se l'indirizzo ha tutti i campi che servono (il civico si scrive «snc» se manca). */
+export const addressComplete = (a: AddressValue): boolean => !!(a.street.trim() && a.number.trim() && /^\d{5}$/.test(a.postal_code.trim()) && a.city.trim() && /^[A-Za-z]{2}$/.test(a.province.trim()));
+
+/** «Via Roma 14, 47521 Cesena (FC)» */
+export const formatAddress = (a: AddressValue): string => `${a.street.trim()} ${a.number.trim()}, ${a.postal_code.trim()} ${a.city.trim()} (${a.province.trim().toUpperCase()})`.replace(/\s+/g, ' ');
+

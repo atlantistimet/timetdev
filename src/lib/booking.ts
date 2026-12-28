@@ -29,7 +29,18 @@ export type SlotService = {
   max_duration_min?: number | null;
 };
 
-export type SellerPlace = { place_type: string | null; place_address: string | null; service_area: string | null; travel_fee_cents: number; space_fee_cents: number };
+export type SellerPlace = {
+  place_type: string | null;
+  place_address: string | null;
+  service_area: string | null;
+  travel_fee_cents: number;
+  space_fee_cents: number;
+  /** Le risposte «Sì/No» del Profilo venditore (migrazione 0058): se No, quel luogo non si può scegliere. */
+  receives_at_place: boolean;
+  does_home_visits: boolean;
+  service_city: string | null;
+  service_radius_km: number | null;
+};
 
 export type OpenSlot = { id: string; starts_at: string; ends_at: string };
 
@@ -69,8 +80,8 @@ export const fitsNow = (availableUntil: string | null | undefined, nowMs: number
   minutes > 0 && minutesLeftNow(availableUntil, nowMs) >= minutes;
 
 export async function loadSellerPlace(sellerId: string): Promise<SellerPlace> {
-  const { data } = await supabase.from('profiles').select('place_type, place_address, service_area, travel_fee_cents, space_fee_cents').eq('id', sellerId).maybeSingle();
-  return (data as SellerPlace | null) ?? { place_type: null, place_address: null, service_area: null, travel_fee_cents: 0, space_fee_cents: 0 };
+  const { data } = await supabase.from('profiles').select('place_type, place_address, service_area, travel_fee_cents, space_fee_cents, receives_at_place, does_home_visits, service_city, service_radius_km').eq('id', sellerId).maybeSingle();
+  return (data as SellerPlace | null) ?? { place_type: null, place_address: null, service_area: null, travel_fee_cents: 0, space_fee_cents: 0, receives_at_place: false, does_home_visits: false, service_city: null, service_radius_km: null };
 }
 
 /** Costo aggiuntivo della trasferta e della sede: quello del servizio, se c'è, altrimenti quello del profilo. */

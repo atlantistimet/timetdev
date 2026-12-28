@@ -61,6 +61,8 @@ export default function ServiceEditScreen() {
   const [generalStep, setGeneralStep] = useState(DEFAULT_SLOT_STEP);
   // costi di partenza del profilo: si usano finché il servizio non ne ha di propri
   const [profileFees, setProfileFees] = useState({ travel: 0, space: 0 });
+  // i luoghi disponibili dipendono dalle risposte nel Profilo venditore (migrazione 0058)
+  const [placeFlags, setPlaceFlags] = useState({ sede: false, domicilio: false });
   const [includes, setIncludes] = useState<string[]>([]);
   const [newInclude, setNewInclude] = useState('');
   const [custom, setCustom] = useState(false);
@@ -79,7 +81,7 @@ export default function ServiceEditScreen() {
     if (!userId) return;
     let alive = true;
     void loadSlotStep(userId).then((m) => alive && setGeneralStep(m));
-    void loadMyProfile(userId).then((p) => alive && p && setProfileFees({ travel: p.travel_fee_cents ?? 0, space: p.space_fee_cents ?? 0 }));
+    void loadMyProfile(userId).then((p) => alive && p && (setProfileFees({ travel: p.travel_fee_cents ?? 0, space: p.space_fee_cents ?? 0 }), setPlaceFlags({ sede: p.receives_at_place, domicilio: p.does_home_visits })));
     return () => {
       alive = false;
     };
@@ -449,7 +451,7 @@ export default function ServiceEditScreen() {
         <>
           <Text style={[styles.h1, { color: theme.text }]}>{t('svc.whereTitle')}</Text>
           <View style={[styles.card, { backgroundColor: theme.surface, padding: 6 }]}>
-            {PLACES.map((p) => {
+            {PLACES.filter((p) => p === 'online' || placeFlags[p] || places.includes(p)).map((p) => {
               const on = places.includes(p);
               const sub = p === 'online' ? t('svc.placeOnlineSub') : p === 'sede' ? t('svc.placeSedeSub') : t('svc.placeHomeSub');
               return (

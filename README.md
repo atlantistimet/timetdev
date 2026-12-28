@@ -120,6 +120,7 @@ Si applicano in ordine dal SQL editor di Supabase o con la Supabase CLI (`supaba
 | 0055 `service_slot_step` | `services.slot_step_min` (null = passo generale del venditore, `profiles.slot_step_min`): ogni servizio può avere il proprio intervallo degli orari prenotabili (5, 15, 30, 45, 60, 75 min). |
 | 0056 `avatar_size_limit` | Limite dei file del bucket `avatars` da 2 a 10 MB (l'app riduce comunque la foto a 800 px). |
 | 0057 `identity_logo` | Identità del venditore: `profiles.logo_path` (bucket pubblico `logos`, 10 MB), `display_as` (`person` o `business`: cosa vedono gli altri, serve un nome commerciale), `first_name` e `last_name` (`full_name` resta il valore composto). |
+| 0058 `places_areas` | Luogo e area a domicilio del venditore: `receives_at_place` e `does_home_visits` (le risposte Sì/No: se No, quel luogo non si sceglie nei servizi), indirizzo del luogo in campi separati (`place_street`…`place_province`), comune di riferimento con coordinate (`service_city`, `service_lat/lng`) e `service_radius_km`; `bookings.client_distance_km`; `geocode_cache` (solo server, risultati di OpenStreetMap già cercati). |
 
 ## Avvio
 

@@ -162,7 +162,7 @@ export default function BookScreen() {
 
   const { service, offer, link, slots: baseSlots, tiers, sellerPlace, photos, seller, rating, emoji, nowMs } = loaded;
   // sede solo se il venditore ha indicato l'indirizzo (stessa regola del server)
-  const places = service.places.filter((p) => (!link || link.places.includes(p)) && (p !== 'sede' || !!sellerPlace.place_address));
+  const places = service.places.filter((p) => (!link || link.places.includes(p)) && (p !== 'sede' || sellerPlace.receives_at_place) && (p !== 'domicilio' || sellerPlace.does_home_visits));
   const chosen: Place | null = place && places.includes(place) ? place : places.length === 1 ? places[0] : null;
   const extraCents = link
     ? chosen === 'domicilio' ? link.extra_travel_cents : chosen === 'sede' ? link.extra_space_cents : 0

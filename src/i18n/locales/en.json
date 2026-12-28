@@ -636,7 +636,9 @@
       "tradeName": "The trade name must be 2 to 80 characters",
       "space": "Invalid fee for receiving at your place.",
       "name": "Enter your first and last name.",
-      "tradeNameNeeded": "To appear as a business you need a trade name."
+      "tradeNameNeeded": "To appear as a business you need a trade name.",
+      "placeAddress": "Complete your place's address: street, number, postcode, city and province.",
+      "homeArea": "For home visits pick the town and the maximum radius."
     },
     "photoAdd": "Add photo",
     "photoChange": "Change photo",
@@ -2082,6 +2084,26 @@
     "presentAs": "How do you want to appear on Timeet",
     "asPerson": "Person",
     "asBusiness": "Business",
-    "preview": "This is how others see you"
+    "preview": "This is how others see you",
+    "atPlace": "Do you receive clients at your own place?",
+    "placeTitle": "Your place",
+    "spaceFee": "Surcharge for services at your place (€)",
+    "homeVisits": "Do you offer home visits?",
+    "areaTitle": "Home-visit area",
+    "areaCity": "Urban area of",
+    "areaCityHint": "Type the town and pick from the list: the radius starts from its centre.",
+    "radius": "Maximum radius",
+    "travelFee": "Fee per home visit in this area (€)",
+    "radiusHint": "Clients must enter their address before booking: beyond the radius they cannot book a home visit.",
+    "fieldTitle": "Profession and field"
+  },
+  "address": {
+    "street": "Street",
+    "number": "No.",
+    "postalCode": "Postcode",
+    "city": "City",
+    "province": "Prov.",
+    "credit": "Suggestions: OpenStreetMap",
+    "pickCity": "Pick the town from the list."
   }
 }
