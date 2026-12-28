@@ -62,10 +62,11 @@ type Tone = 'glass' | 'light' | 'accent' | 'danger';
 /** Pulsante tondo della barra dei comandi. `light` = acceso/attivo (bianco), `glass` = normale. */
 export function CallButton({ icon, label, onPress, tone = 'glass', wide, rotate }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; tone?: Tone; wide?: boolean; rotate?: boolean }) {
   const theme = useTheme();
-  const bg = tone === 'light' ? '#FFFFFF' : tone === 'accent' ? theme.accent : tone === 'danger' ? '#D93A3F' : 'rgba(255,255,255,0.18)';
-  const fg = tone === 'light' ? theme.ink : tone === 'accent' ? theme.onAccent : '#FFFFFF';
+  // come la barra del menu: capsula nera, icone nude e cerchio lime sul comando attivo (microfono spento, chat aperta); rosso per riagganciare
+  const bg = tone === 'light' ? theme.accent : tone === 'danger' ? '#D93A3F' : 'transparent';
+  const fg = tone === 'light' ? theme.ink : tone === 'accent' ? theme.accent : '#FFFFFF';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.btn, wide && styles.btnWide, { backgroundColor: bg }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.btn, wide && styles.btnWide, { backgroundColor: bg }, tone === 'accent' && { borderWidth: 1.5, borderColor: theme.accent }]}>
       <Ionicons name={icon} size={22} color={fg} style={rotate ? { transform: [{ rotate: '135deg' }] } : undefined} />
     </Pressable>
   );
@@ -152,7 +153,7 @@ export function CallLayout({ name, seed, avatarPath, myName, remote, local, stat
       )}
       {chat ? <View style={chatOpen ? styles.chatShown : styles.chatHidden}>{chat}</View> : null}
       <View style={chatOpen ? [styles.barFlow, { marginBottom: barBottom }] : [styles.barAbs, { bottom: barBottom }]}>
-        <View style={[styles.bar, { backgroundColor: chatOpen ? theme.ink : 'rgba(21,21,21,0.62)' }]}>{controls}</View>
+        <View style={[styles.bar, { backgroundColor: theme.ink }]}>{controls}</View>
       </View>
     </View>
   );
@@ -170,9 +171,9 @@ const styles = StyleSheet.create({
   pipText: { fontFamily: fonts.semibold, fontSize: 16 },
   chatShown: { flex: 1, padding: 8 },
   chatHidden: { display: 'none' },
-  barAbs: { position: 'absolute', left: MARGIN, right: MARGIN },
-  barFlow: { marginHorizontal: MARGIN, marginTop: 4 },
-  bar: { height: BAR_H, borderRadius: BAR_H / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
+  barAbs: { position: 'absolute', left: MARGIN, right: MARGIN, alignItems: 'center' },
+  barFlow: { marginHorizontal: MARGIN, marginTop: 4, alignItems: 'center' },
+  bar: { height: BAR_H, borderRadius: BAR_H / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 6 },
   btn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  btnWide: { width: 64 },
+  btnWide: { width: 46 },
 });
