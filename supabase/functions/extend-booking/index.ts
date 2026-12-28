@@ -1,6 +1,9 @@
-// Aggiungere tempo a una sessione online prenotata, mentre si svolge (il «+» nella stanza). Solo il cliente.
-// Corpo: { booking_id }                → { options: [{ minutes, amount_cents, available }] }  (cosa si può aggiungere e quanto costa)
-//        { booking_id, minutes }       → { payment_id, client_secret, stripe_account, amount_cents }  (prepara il pagamento)
+// Aggiungere tempo a una sessione online prenotata, mentre si svolge (il «+» nella stanza).
+// Prima lo accetta il venditore (60 secondi, con notifica push), poi paga il cliente (migrazione 0062).
+// Corpo: { booking_id }                       → cliente: { options: [{ minutes, amount_cents, available }] }  (cosa si può aggiungere e quanto costa)
+//        { booking_id, minutes }              → cliente: { request_id, expires_at }  (manda la richiesta al venditore)
+//        { request_id, action: accept|decline } → venditore: risponde alla richiesta ({ status })
+//        { request_id, pay: true }            → cliente, a richiesta accettata: { payment_id, client_secret, stripe_account, amount_cents }
 // Il tempo in più è libero solo se il venditore è libero subito dopo la fine (stessa disponibilità della prenotazione) e si
 // aggiunge ai blocchi (servizio a blocchi: un blocco alla volta, entro il massimo di blocchi di fila) o ai minuti (servizio a
 // tempo: tariffa oraria, entro la durata massima). Prezzi e commissioni sono quelli del servizio, calcolati qui con le stesse
@@ -17,6 +20,8 @@ import { CLIENT_COLUMNS } from '../_shared/business.ts';
 type PI = { id: string; client_secret: string };
 const TIMED_STEPS = [15, 30, 45, 60];
 const GUARD_MS = 15 * 60_000; // a una «immediata» serve libertà anche per il tempo necessario a pagare
+const REQUEST_TTL_MS = 60_000; // tempo del venditore per rispondere
+const PAY_WINDOW_MS = 5 * 60_000; // tempo del cliente per pagare dopo l'accettazione
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -30,22 +35,48 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return json({ error: 'unauthorized' }, 401);
   const user = userData.user;
 
-  const body = (await req.json().catch(() => ({}))) as { booking_id?: unknown; minutes?: unknown };
-  const bookingId = typeof body.booking_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.booking_id) ? body.booking_id : null;
-  if (!bookingId) return json({ error: 'bad_request' }, 400);
-  const wanted = body.minutes === undefined ? null : Number(body.minutes);
+  const body = (await req.json().catch(() => ({}))) as { booking_id?: unknown; minutes?: unknown; request_id?: unknown; action?: unknown; pay?: unknown };
+  const uuid = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+  let bookingId = uuid(body.booking_id);
+  const requestId = uuid(body.request_id);
+  const action = body.action === 'accept' || body.action === 'decline' ? body.action : null;
+  const wantsPay = body.pay === true;
+  let wanted = body.minutes === undefined ? null : Number(body.minutes);
   if (wanted !== null && !Number.isInteger(wanted)) return json({ error: 'bad_request' }, 400);
+  if (requestId && !action && !wantsPay) return json({ error: 'bad_request' }, 400);
 
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  type Req = { id: string; booking_id: string; client_id: string; seller_id: string; minutes: number; status: string; expires_at: string; pay_until: string | null; new_ends_at: string };
+  let request: Req | null = null;
+  if (requestId) {
+    const { data } = await admin.from('booking_extension_requests').select('id, booking_id, client_id, seller_id, minutes, status, expires_at, pay_until, new_ends_at').eq('id', requestId).maybeSingle();
+    if (!data) return json({ error: 'not_found' }, 404);
+    request = data as Req;
+    bookingId = request.booking_id;
+    wanted = request.minutes;
+  }
+  if (!bookingId) return json({ error: 'bad_request' }, 400);
+
   const { data: b } = await admin.from('bookings')
     .select('id, client_id, seller_id, service_id, service_title, place, status, starts_at, ends_at, package_id, slot_link_id, instant, price_cents')
     .eq('id', bookingId).maybeSingle();
-  if (!b || b.client_id !== user.id) return json({ error: 'not_found' }, 404);
+  // chi risponde è il venditore; chi chiede e paga è il cliente
+  if (!b || user.id !== (action ? b.seller_id : b.client_id)) return json({ error: 'not_found' }, 404);
   if (b.place !== 'online' || b.status !== 'confirmed' || !b.service_id) return json({ error: 'not_extendable' }, 409);
   const now = Date.now();
   const start = Date.parse(b.starts_at);
   const end = Date.parse(b.ends_at);
   if (now < start || now >= end) return json({ error: 'not_in_progress' }, 409);
+
+  if (action === 'decline') {
+    if (request!.status !== 'pending') return json({ error: 'request_closed' }, 409);
+    await admin.from('booking_extension_requests').update({ status: 'declined', responded_at: new Date().toISOString() }).eq('id', request!.id).eq('status', 'pending');
+    return json({ status: 'declined' });
+  }
+  if (action === 'accept' && (request!.status !== 'pending' || Date.parse(request!.expires_at) < now)) return json({ error: 'request_closed' }, 409);
+  if (wantsPay && (request!.client_id !== user.id || request!.status !== 'accepted' || !request!.pay_until || Date.parse(request!.pay_until) < now)) return json({ error: 'request_closed' }, 409);
+  // se nel frattempo la fine si è spostata (un'altra richiesta pagata), questa non vale più
+  if (request && end + request.minutes * 60_000 !== Date.parse(request.new_ends_at)) return json({ error: 'request_closed' }, 409);
 
   // il primo pagamento (incassato) è la base: da lì si copiano i dati fiscali e del cliente
   const { data: first } = await admin.from('payments')
@@ -112,12 +143,55 @@ Deno.serve(async (req) => {
     return json({ options: priced.map((c, i) => ({ minutes: c.minutes, amount_cents: c.fees.totalChargeCents, available: availability[i] })) });
   }
 
-  // ---- pagamento del tempo in più ----
   const idx = priced.findIndex((c) => c.minutes === wanted);
-  if (idx < 0) return json({ error: 'bad_request' }, 400);
-  if (!availability[idx]) return json({ error: 'slot_unavailable' }, 409);
+  if (idx < 0) return json({ error: request ? 'request_closed' : 'bad_request' }, request ? 409 : 400);
+  if (!availability[idx]) {
+    if (request) await admin.from('booking_extension_requests').update({ status: 'expired', responded_at: new Date().toISOString() }).eq('id', request.id).in('status', ['pending', 'accepted']);
+    return json({ error: 'slot_unavailable' }, 409);
+  }
   if (seller?.selling_blocked_at) return json({ error: 'seller_blocked' }, 409);
   const pick = priced[idx];
+
+  // ---- il venditore accetta ----
+  if (action === 'accept') {
+    const payUntil = new Date(now + PAY_WINDOW_MS).toISOString();
+    const { data: done } = await admin.from('booking_extension_requests')
+      .update({ status: 'accepted', responded_at: new Date().toISOString(), pay_until: payUntil }).eq('id', request!.id).eq('status', 'pending').select('id');
+    if (!done || done.length === 0) return json({ error: 'request_closed' }, 409);
+    return json({ status: 'accepted', pay_until: payUntil });
+  }
+
+  // ---- il cliente chiede: la richiesta va al venditore, il pagamento viene dopo ----
+  if (!wantsPay) {
+    // incasso del venditore: quello della sessione (prezzo di base + tempo già aggiunto) più questo tempo
+    const { data: done } = await admin.from('payments').select('amount_cents, application_fee_cents, extension_price_cents').eq('extends_booking_id', b.id).eq('status', 'captured');
+    const extPaid = (done ?? []) as { amount_cents: number; application_fee_cents: number; extension_price_cents: number }[];
+    const basePrice = Math.max(0, b.price_cents - extPaid.reduce((n, p) => n + p.extension_price_cents, 0));
+    const baseFees = feesFor(basePrice, seller, withholding);
+    const incomeOf = (f: { totalChargeCents: number; applicationFeeCents: number }) => f.totalChargeCents - f.applicationFeeCents;
+    const extra = incomeOf(pick.fees);
+    const totalIncome = incomeOf(baseFees) + extPaid.reduce((n, p) => n + p.amount_cents - p.application_fee_cents, 0) + extra;
+
+    await admin.from('booking_extension_requests').update({ status: 'canceled', responded_at: new Date().toISOString() }).eq('booking_id', b.id).in('status', ['pending', 'accepted']);
+    const expiresAt = new Date(now + REQUEST_TTL_MS).toISOString();
+    const { data: created, error: insError } = await admin.from('booking_extension_requests').insert({
+      booking_id: b.id, client_id: b.client_id, seller_id: b.seller_id, minutes: pick.minutes, price_cents: pick.priceCents,
+      total_charge_cents: pick.fees.totalChargeCents, extra_income_cents: extra, total_income_cents: totalIncome,
+      total_minutes: curMin + pick.minutes, new_ends_at: new Date(end + pick.minutes * 60_000).toISOString(), expires_at: expiresAt,
+    }).select('id').single();
+    if (insError || !created) { console.error('Richiesta non creata', insError); return json({ error: 'server_error' }, 500); }
+    const { data: who } = await admin.from('profiles').select('full_name').eq('id', b.client_id).maybeSingle();
+    const { error: notifError } = await admin.from('notifications').insert({
+      user_id: b.seller_id, kind: 'extension_request', ref_table: 'bookings', ref_id: b.id,
+      payload: { name: (who as { full_name?: string } | null)?.full_name ?? '', title: b.service_title, minutes: pick.minutes },
+    });
+    if (notifError) console.error('Notifica non creata', notifError);
+    return json({ request_id: created.id, expires_at: expiresAt });
+  }
+
+  // ---- pagamento del tempo in più (richiesta accettata) ----
+  const { count: alreadyPaid } = await admin.from('payments').select('id', { count: 'exact', head: true }).eq('extension_request_id', request!.id).eq('status', 'captured');
+  if ((alreadyPaid ?? 0) > 0) return json({ error: 'request_closed' }, 409);
 
   // un tentativo lasciato a metà (pannello chiuso senza pagare) non deve restare pagabile dopo
   const { data: stale } = await admin.from('payments').select('id, stripe_payment_intent_id, stripe_account_id')
@@ -146,7 +220,7 @@ Deno.serve(async (req) => {
     const { error: payError } = await admin.from('payments').insert({
       id: paymentId, payer_id: user.id, seller_id: b.seller_id, stripe_account_id: account.stripe_account_id, stripe_payment_intent_id: pi.id,
       status: 'pending', amount_cents: pick.fees.totalChargeCents, application_fee_cents: pick.fees.applicationFeeCents,
-      withholding_cents: pick.fees.withholdingCents, extends_booking_id: b.id, extension_minutes: pick.minutes, extension_price_cents: pick.priceCents,
+      withholding_cents: pick.fees.withholdingCents, extends_booking_id: b.id, extension_minutes: pick.minutes, extension_price_cents: pick.priceCents, extension_request_id: request!.id,
       extension_client_fee_cents: pick.fees.clientFeeCents, extension_seller_fee_cents: pick.fees.sellerFeeCents,
       // fiscalità della prima prenotazione: congelata qui, non riletta dal profilo di oggi
       doc_type: first.doc_type, vat_rate: first.vat_rate, seller_withholding: first.seller_withholding, ...client,

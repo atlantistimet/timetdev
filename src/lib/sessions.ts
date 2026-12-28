@@ -170,7 +170,7 @@ export async function loadRoomOpen(me: string): Promise<{ id: string; title: str
 }
 
 export type ExtendOption = { minutes: number; amount_cents: number; available: boolean };
-const EXTEND_ERRORS = ['not_extendable', 'not_in_progress', 'not_paid', 'doc_issued', 'seller_not_ready', 'seller_blocked', 'slot_unavailable', 'payment_in_progress'];
+const EXTEND_ERRORS = ['not_extendable', 'not_in_progress', 'not_paid', 'doc_issued', 'seller_not_ready', 'seller_blocked', 'slot_unavailable', 'payment_in_progress', 'request_closed'];
 
 async function callExtend<T>(body: Record<string, unknown>): Promise<{ data: T | null; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<T>('extend-booking', { body });
@@ -185,9 +185,38 @@ async function callExtend<T>(body: Record<string, unknown>): Promise<{ data: T |
 /** Quanto tempo si può aggiungere a una sessione in corso e quanto costa (solo il cliente; errore se non si può prolungare). */
 export const extendOptions = (bookingId: string) => callExtend<{ options: ExtendOption[] }>({ booking_id: bookingId });
 
-/** Prepara il pagamento del tempo in più; l'app lo paga con il pannello di Stripe e la fine si sposta quando Stripe conferma. */
-export const extendPay = (bookingId: string, minutes: number) =>
-  callExtend<{ payment_id: string; client_secret: string; stripe_account: string; amount_cents: number }>({ booking_id: bookingId, minutes });
+/** Richiesta di tempo in più (migrazione 0062): il cliente la manda, il venditore accetta o rifiuta, poi il cliente paga. */
+export type ExtensionRequest = {
+  id: string; booking_id: string; client_id: string; seller_id: string; minutes: number;
+  price_cents: number; total_charge_cents: number; extra_income_cents: number; total_income_cents: number; total_minutes: number;
+  new_ends_at: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'canceled'; expires_at: string; pay_until: string | null;
+};
+const REQUEST_COLUMNS = 'id, booking_id, client_id, seller_id, minutes, price_cents, total_charge_cents, extra_income_cents, total_income_cents, total_minutes, new_ends_at, status, expires_at, pay_until';
+
+/** Cliente: chiede al venditore di aggiungere tempo (il venditore ha 60 secondi e riceve una notifica). */
+export const extendRequest = (bookingId: string, minutes: number) =>
+  callExtend<{ request_id: string; expires_at: string }>({ booking_id: bookingId, minutes });
+
+/** Venditore: accetta o rifiuta la richiesta. */
+export const extendRespond = (requestId: string, accept: boolean) =>
+  callExtend<{ status: 'accepted' | 'declined' }>({ request_id: requestId, action: accept ? 'accept' : 'decline' });
+
+/** Cliente, a richiesta accettata: prepara il pagamento; l'app lo paga con il pannello di Stripe e la fine si sposta quando Stripe conferma. */
+export const extendPay = (requestId: string) =>
+  callExtend<{ payment_id: string; client_secret: string; stripe_account: string; amount_cents: number }>({ request_id: requestId, pay: true });
+
+export async function loadExtensionRequest(requestId: string): Promise<ExtensionRequest | null> {
+  const { data } = await supabase.from('booking_extension_requests').select(REQUEST_COLUMNS).eq('id', requestId).maybeSingle();
+  return (data as ExtensionRequest | null) ?? null;
+}
+
+/** Venditore: la richiesta ancora aperta (in attesa di risposta e non scaduta) di una sessione, se c'è. */
+export async function loadPendingExtensionRequest(bookingId: string): Promise<ExtensionRequest | null> {
+  const { data } = await supabase.from('booking_extension_requests').select(REQUEST_COLUMNS)
+    .eq('booking_id', bookingId).eq('status', 'pending').gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return (data as ExtensionRequest | null) ?? null;
+}
 
 /** Fine attuale della prenotazione (cambia se qualcuno aggiunge tempo). */
 export async function loadBookingEnd(bookingId: string): Promise<number | null> {

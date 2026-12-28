@@ -1186,7 +1186,34 @@
         "slot_unavailable": "Il venditore non è più libero dopo la fine.",
         "payment_in_progress": "C'è già un pagamento in corso: riprova tra un momento.",
         "declined": "Pagamento non riuscito. Riprova.",
-        "late": "Il pagamento è arrivato ma il tempo non è stato aggiunto: se non vedi il rimborso a breve, scrivici."
+        "late": "Il pagamento è arrivato ma il tempo non è stato aggiunto: se non vedi il rimborso a breve, scrivici.",
+        "request_closed": "La richiesta non è più valida: riprova."
+      },
+      "request": {
+        "title": "Richiesta di tempo in più",
+        "from": "{{name}} chiede di prolungare",
+        "plus": "+ {{minutes}} min",
+        "endAt": "Fine stimata {{time}} · durata totale {{total}}",
+        "extraIncome": "Ulteriore incasso",
+        "totalIncome": "Incasso totale",
+        "countdown": "Rispondi entro {{seconds}} s, poi la richiesta scade",
+        "accept": "Accetto",
+        "decline": "No",
+        "declined": "Hai rifiutato: la sessione resta com'era.",
+        "expired": "La richiesta è scaduta: la sessione resta com'era.",
+        "sending": "Invio la risposta…",
+        "durationH": "{{h}} h",
+        "durationHM": "{{h}} h {{m}} min",
+        "durationM": "{{m}} min"
+      },
+      "client": {
+        "waitingTitle": "In attesa di {{name}}",
+        "waitingBody": "Ho chiesto di aggiungere {{minutes}} minuti. Se accetta, passi al pagamento.",
+        "countdown": "Risposta entro {{seconds}} s",
+        "declined": "{{name}} non ha accettato: la sessione resta com'è.",
+        "expired": "Nessuna risposta: la sessione resta com'è. Puoi riprovare.",
+        "accepted": "{{name}} ha accettato. Ora puoi pagare.",
+        "again": "Riprova"
       }
     }
   },
@@ -1373,7 +1400,8 @@
       "fiscal_doc_late_client": "{{name}} non ha ancora rilasciato il documento per {{what}}. Se ti serve, segnalalo.",
       "fiscal_doc_available": "{{name}} ha rilasciato il documento per {{what}}.",
       "selling_blocked": "Nuove prenotazioni sospese: hai documenti fiscali in ritardo. Rilasciali o contesta.",
-      "session_starting": "Tra pochi minuti: «{{title}}» con {{name}}. Tocca per entrare nella stanza."
+      "session_starting": "Tra pochi minuti: «{{title}}» con {{name}}. Tocca per entrare nella stanza.",
+      "extension_request": "{{name}} vorrebbe aggiungere {{minutes}} minuti alla sessione «{{title}}». Hai 60 secondi: tocca per rispondere."
     },
     "markRead": "Segna lette",
     "today": "Oggi",

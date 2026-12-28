@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { CallChat } from '@/components/CallChat';
 import { CallRoom } from '@/components/CallRoom';
 import { ExtendSessionSheet } from '@/components/ExtendSessionSheet';
+import { ExtensionRequestSheet, type ExtensionOutcome } from '@/components/ExtensionRequestSheet';
 import { Pressable } from '@/components/Pressable';
 import { RoomClock } from '@/components/RoomClock';
 import { SheetModal } from '@/components/SheetModal';
 import { Button, ErrorText, LoadingView } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { bookingRoomToken, extendOptions, loadBookingEnd, loadSession } from '@/lib/sessions';
+import { bookingRoomToken, extendOptions, loadBookingEnd, loadPendingExtensionRequest, loadSession, type ExtensionRequest } from '@/lib/sessions';
 import { supabase } from '@/lib/supabase';
 import { fonts, useTheme } from '@/theme';
 
@@ -39,7 +40,9 @@ export default function BookingRoomScreen() {
   const [hangupOpen, setHangupOpen] = useState(false);
   const [extendOpen, setExtendOpen] = useState(false);
   const [canExtend, setCanExtend] = useState(false);
-  const [extendedNote, setExtendedNote] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [isSeller, setIsSeller] = useState(false);
+  const [incoming, setIncoming] = useState<ExtensionRequest | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -51,6 +54,7 @@ export default function BookingRoomScreen() {
       setOther({ name: p.full_name ?? '', avatar: p.avatar_path, id: p.id });
       setMyName(mine.full_name ?? '');
       setTimes({ start: new Date(s.starts_at).getTime(), end: new Date(s.ends_at).getTime() });
+      setIsSeller(s.seller_id === me);
       if (s.service_id) void supabase.from('services').select('pricing').eq('id', s.service_id).maybeSingle().then(({ data }) => alive && setTimed((data as { pricing?: string } | null)?.pricing === 'timed'));
     });
     return () => {
@@ -85,20 +89,39 @@ export default function BookingRoomScreen() {
     if (end <= endRef.current) return;
     endRef.current = end;
     setTimes((cur) => (cur ? { ...cur, end } : cur));
-    setExtendedNote(true);
-  }, []);
+    setNote(t('session.extend.extended'));
+  }, [t]);
   useEffect(() => {
     if (!id) return;
-    const poll = setInterval(() => void loadBookingEnd(id).then((end) => end && applyEnd(end)), 15_000);
+    const poll = setInterval(() => void loadBookingEnd(id).then((end) => end && applyEnd(end)), 5_000);
     return () => clearInterval(poll);
   }, [id, applyEnd]);
   useEffect(() => {
-    if (!extendedNote) return;
-    const hide = setTimeout(() => setExtendedNote(false), 7000);
+    if (!note) return;
+    const hide = setTimeout(() => setNote(null), 7000);
     return () => clearTimeout(hide);
-  }, [extendedNote]);
+  }, [note]);
+  // il venditore: se il cliente chiede tempo in più, la scheda compare entro pochi secondi (la richiesta vale 60 secondi)
+  useEffect(() => {
+    if (!id || !isSeller) return;
+    let alive = true;
+    const look = () => void loadPendingExtensionRequest(id).then((r) => alive && r && setIncoming((cur) => (cur?.id === r.id ? cur : r)));
+    look();
+    const poll = setInterval(look, 3000);
+    return () => {
+      alive = false;
+      clearInterval(poll);
+    };
+  }, [id, isSeller]);
+  const requestDone = useCallback(
+    (outcome: ExtensionOutcome) => {
+      setIncoming(null);
+      if (outcome !== 'accepted') setNote(t(`session.extend.request.${outcome}`));
+    },
+    [t],
+  );
   // il «+» c'è solo per il cliente e solo se la sessione si può prolungare (il server lo dice)
-  const clientView = !!me && !!other && other.id !== me && !!times;
+  const clientView = !!me && !!other && !isSeller && !!times;
   const endMs = times?.end;
   useEffect(() => {
     if (!id || !clientView) return;
@@ -132,7 +155,7 @@ export default function BookingRoomScreen() {
         total={showTotal ? hms(total) : undefined}
         right={showTotal ? undefined : t('session.room.label')}
         progress={showTotal ? progress : undefined}
-        warn={extendedNote ? t('session.extend.extended') : secondsLeft > 0 && secondsLeft < 180 ? t('session.room.endingSoon', { time: mmss(secondsLeft) }) : undefined}
+        warn={note ?? (secondsLeft > 0 && secondsLeft < 180 ? t('session.room.endingSoon', { time: mmss(secondsLeft) }) : undefined)}
         onAdd={canExtend && clientView ? () => setExtendOpen(true) : undefined}
         addLabel={t('session.extend.title')}
       />
@@ -170,7 +193,8 @@ export default function BookingRoomScreen() {
       ) : (
         <LoadingView />
       )}
-      {id && times ? <ExtendSessionSheet visible={extendOpen} bookingId={id} endMs={times.end} onClose={() => setExtendOpen(false)} onExtended={applyEnd} /> : null}
+      {id && times ? <ExtendSessionSheet visible={extendOpen} bookingId={id} endMs={times.end} sellerName={other?.name ?? ''} onClose={() => setExtendOpen(false)} onExtended={applyEnd} /> : null}
+      <ExtensionRequestSheet request={isSeller ? incoming : null} name={other?.name ?? ''} avatar={other?.avatar ?? null} seed={other?.id} onDone={requestDone} />
       <SheetModal visible={hangupOpen} onRequestClose={() => setHangupOpen(false)}>
         <View style={styles.scrim}>
           <View style={[styles.sheet, { backgroundColor: theme.surface }]}>

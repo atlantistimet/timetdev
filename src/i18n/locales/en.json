@@ -1186,7 +1186,34 @@
         "slot_unavailable": "The seller is no longer free after the end.",
         "payment_in_progress": "A payment is already in progress: try again in a moment.",
         "declined": "Payment failed. Try again.",
-        "late": "Your payment went through but the time was not added: if you don't see the refund soon, contact us."
+        "late": "Your payment went through but the time was not added: if you don't see the refund soon, contact us.",
+        "request_closed": "The request is no longer valid: try again."
+      },
+      "request": {
+        "title": "Request for more time",
+        "from": "{{name}} asks to extend",
+        "plus": "+ {{minutes}} min",
+        "endAt": "Estimated end {{time}} · total length {{total}}",
+        "extraIncome": "Extra earnings",
+        "totalIncome": "Total earnings",
+        "countdown": "Answer within {{seconds}} s, then the request expires",
+        "accept": "Accept",
+        "decline": "No",
+        "declined": "You declined: the session stays as booked.",
+        "expired": "The request expired: the session stays as booked.",
+        "sending": "Sending your answer…",
+        "durationH": "{{h}} h",
+        "durationHM": "{{h}} h {{m}} min",
+        "durationM": "{{m}} min"
+      },
+      "client": {
+        "waitingTitle": "Waiting for {{name}}",
+        "waitingBody": "I asked to add {{minutes}} minutes. If they accept, you go on to pay.",
+        "countdown": "Answer within {{seconds}} s",
+        "declined": "{{name}} did not accept: the session stays as booked.",
+        "expired": "No answer: the session stays as booked. You can try again.",
+        "accepted": "{{name}} accepted. You can pay now.",
+        "again": "Try again"
       }
     }
   },
@@ -1373,7 +1400,8 @@
       "fiscal_doc_late_client": "{{name}} hasn't issued the document for {{what}} yet. Report it if you need it.",
       "fiscal_doc_available": "{{name}} issued the document for {{what}}.",
       "selling_blocked": "New bookings paused: you have overdue tax documents. Issue them or dispute.",
-      "session_starting": "Starting soon: \"{{title}}\" with {{name}}. Tap to join the room."
+      "session_starting": "Starting soon: \"{{title}}\" with {{name}}. Tap to join the room.",
+      "extension_request": "{{name}} would like to add {{minutes}} minutes to \"{{title}}\". You have 60 seconds: tap to answer."
     },
     "markRead": "Mark read",
     "today": "Today",

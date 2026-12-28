@@ -42,6 +42,7 @@ export async function openNotification(n: Notif): Promise<boolean> {
       if (n.ref_id) router.push(n.ref_table === 'calls' ? { pathname: '/call/[id]', params: { id: n.ref_id } } : { pathname: '/session/[id]', params: { id: n.ref_id } });
       return true;
     case 'session_starting':
+    case 'extension_request':
       if (n.ref_id) router.push({ pathname: '/room/[id]', params: { id: n.ref_id } });
       return true;
     case 'package_new':
