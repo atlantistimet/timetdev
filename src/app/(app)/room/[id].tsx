@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { CallChat } from '@/components/CallChat';
 import { CallRoom } from '@/components/CallRoom';
+import { Pressable } from '@/components/Pressable';
+import { SheetModal } from '@/components/SheetModal';
 import { Button, ErrorText, LoadingView } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { bookingRoomToken, loadSession } from '@/lib/sessions';
-import { useTheme } from '@/theme';
+import { fonts, useTheme } from '@/theme';
 
-/** Stanza video di una sessione online prenotata: ci entrano cliente e venditore, nella finestra decisa dal server. */
+const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/**
+ * Stanza video di una sessione online prenotata (slot, a tempo, a blocchi, pacchetto): stessa stanza, stessi comandi e stessa
+ * conferma di uscita delle chiamate al minuto. Cambia solo che qui il tempo è quello prenotato e uscire non chiude per l'altra persona.
+ */
 export default function BookingRoomScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -19,20 +26,32 @@ export default function BookingRoomScreen() {
   const [room, setRoom] = useState<{ url: string; token: string } | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [other, setOther] = useState<{ name: string; avatar: string | null; id: string } | null>(null);
+  const [myName, setMyName] = useState('');
+  const [times, setTimes] = useState<{ start: number; end: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [tries, setTries] = useState(0);
+  const [hangupOpen, setHangupOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     let alive = true;
     void loadSession(id).then((s) => {
       if (!alive || !s) return;
+      const mine = s.client_id === me ? s.client : s.seller;
       const p = s.client_id === me ? { id: s.seller_id, ...s.seller } : { id: s.client_id, ...s.client };
       setOther({ name: p.full_name ?? '', avatar: p.avatar_path, id: p.id });
+      setMyName(mine.full_name ?? '');
+      setTimes({ start: new Date(s.starts_at).getTime(), end: new Date(s.ends_at).getTime() });
     });
     return () => {
       alive = false;
     };
   }, [id, me]);
+
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -55,10 +74,38 @@ export default function BookingRoomScreen() {
     setTimeout(() => setTries((n) => n + 1), 1500);
   };
 
+  const secondsLeft = times ? Math.max(0, Math.floor((times.end - now) / 1000)) : null;
+  const progress = times && times.end > times.start ? Math.min(1, Math.max(0, (now - times.start) / (times.end - times.start))) : 0;
+  const timerPill =
+    secondsLeft !== null ? (
+      <View style={styles.timerPill}>
+        <View style={styles.timerPillRow}>
+          <Text style={[styles.timerPillBig, { color: theme.accent }]}>{mmss(secondsLeft)}</Text>
+          <Text style={styles.timerPillPrice}>{t('session.room.label')}</Text>
+        </View>
+        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
+          <View style={[styles.fillBar, { width: `${Math.round((1 - progress) * 100)}%`, backgroundColor: theme.accent }]} />
+        </View>
+        {secondsLeft > 0 && secondsLeft < 180 ? <Text style={styles.timerPillWarn}>{t('session.room.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
+      </View>
+    ) : null;
+
   return (
     <View style={[styles.fill, { backgroundColor: theme.ink }]}>
       {room ? (
-        <CallRoom serverUrl={room.url} token={room.token} onDisconnected={reconnect} onHangup={leave} name={other?.name} avatarPath={other?.avatar} seed={other?.id} chat={other && me ? <CallChat me={me} otherId={other.id} /> : undefined} />
+        <CallRoom
+          serverUrl={room.url}
+          token={room.token}
+          onDisconnected={reconnect}
+          onHangup={() => setHangupOpen(true)}
+          name={other?.name}
+          avatarPath={other?.avatar}
+          seed={other?.id}
+          myName={myName}
+          autoClose={false}
+          chat={other && me ? <CallChat me={me} otherId={other.id} /> : undefined}>
+          {timerPill}
+        </CallRoom>
       ) : errorKey ? (
         <View style={styles.err}>
           <ErrorText>{t(errorKey)}</ErrorText>
@@ -67,11 +114,41 @@ export default function BookingRoomScreen() {
       ) : (
         <LoadingView />
       )}
+      <SheetModal visible={hangupOpen} onRequestClose={() => setHangupOpen(false)}>
+        <View style={styles.scrim}>
+          <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
+            <View style={[styles.grabber, { backgroundColor: theme.fill }]} />
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('session.room.hangupTitle')}</Text>
+            <Text style={[styles.sheetSub, { color: theme.muted }]}>{t('session.room.hangupBody')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => { setHangupOpen(false); leave(); }} style={[styles.btn, { backgroundColor: '#D93A3F', height: 56 }]}>
+              <Text style={[styles.btnText, { color: '#FFFFFF', fontSize: 16 }]}>{t('session.room.hangupConfirm')}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setHangupOpen(false)} style={[styles.btn, { backgroundColor: theme.bg, height: 52 }]}>
+              <Text style={[styles.btnText, { color: theme.text, fontSize: 15 }]}>{t('common.cancel')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </SheetModal>
     </View>
   );
 }
 
+// stessi stili della schermata delle chiamate (call/[id].tsx): se cambiano là, cambiano anche qui
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   err: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
+  scrim: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 40, borderTopRightRadius: 40, padding: 22, paddingBottom: 32, gap: 14, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  grabber: { width: 44, height: 5, borderRadius: 3, alignSelf: 'center' },
+  sheetTitle: { fontFamily: fonts.semibold, fontSize: 28, letterSpacing: -1 },
+  sheetSub: { fontFamily: fonts.medium, fontSize: 14 },
+  btn: { borderRadius: 36, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
+  btnText: { fontFamily: fonts.semibold },
+  timerPill: { alignSelf: 'flex-start', minWidth: 150, borderRadius: 22, paddingVertical: 8, paddingHorizontal: 14, gap: 6, backgroundColor: 'rgba(21,21,21,0.62)' },
+  timerPillRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  timerPillBig: { fontFamily: fonts.semibold, fontSize: 24, letterSpacing: -1 },
+  timerPillPrice: { color: '#FFFFFF', fontFamily: fonts.medium, fontSize: 13 },
+  timerPillWarn: { color: '#FDA29B', fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, maxWidth: 220 },
+  track: { height: 3, borderRadius: 2, overflow: 'hidden' },
+  fillBar: { height: '100%', borderRadius: 2 },
 });

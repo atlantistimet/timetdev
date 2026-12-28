@@ -1156,6 +1156,13 @@
       "line": "{{title}} con {{name}}",
       "starts": "Con {{name}} · inizia alle {{time}}",
       "started": "Con {{name}} · iniziata alle {{time}}"
+    },
+    "room": {
+      "hangupTitle": "Esci dalla stanza?",
+      "hangupBody": "La sessione continua per l'altra persona e puoi rientrare finché dura.",
+      "hangupConfirm": "Esci",
+      "endingSoon": "La sessione termina tra {{time}}.",
+      "label": "Sessione"
     }
   },
   "calls": {
@@ -1302,7 +1309,8 @@
     "rejoin": "Rientra",
     "liveBarPay": "Pagamento da completare",
     "resumePay": "Riprendi",
-    "cancelPay": "Annulla"
+    "cancelPay": "Annulla",
+    "otherLostSubOpen": "Aspettiamo che rientri."
   },
   "delete": {
     "yes": "Sì, elimina",

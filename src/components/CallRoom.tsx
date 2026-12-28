@@ -22,7 +22,7 @@ try {
   lk = null;
 }
 
-function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes }: { lib: LiveKitNative; onHangup: () => void } & Pick<CallRoomProps, 'name' | 'avatarPath' | 'seed' | 'myName' | 'children' | 'chat' | 'onAddMinutes'>) {
+function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes, autoClose = true }: { lib: LiveKitNative; onHangup: () => void } & Pick<CallRoomProps, 'name' | 'avatarPath' | 'seed' | 'myName' | 'children' | 'chat' | 'onAddMinutes' | 'autoClose'>) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [chatOpen, setChatOpen] = useState(false);
@@ -78,7 +78,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
         waitText ? (
           <View style={[styles.waitCard, { backgroundColor: theme.ink }]}>
             <Text style={[styles.waitTitle, { color: theme.accent }]}>{t('calls.otherLost', { name: (name ?? '').split(' ')[0] })}</Text>
-            <Text style={[styles.waitSub, { color: theme.inkMuted }]}>{t('calls.otherLostSub', { time: waitText })}</Text>
+            <Text style={[styles.waitSub, { color: theme.inkMuted }]}>{autoClose ? t('calls.otherLostSub', { time: waitText }) : t('calls.otherLostSubOpen')}</Text>
           </View>
         ) : null
       }
@@ -99,7 +99,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
 }
 
 /** Telefono (build di sviluppo): stanza LiveKit nativa con video dell'altra persona, la tua anteprima e i comandi. */
-export function CallRoom({ serverUrl, token, onDisconnected, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes }: CallRoomProps) {
+export function CallRoom({ serverUrl, token, onDisconnected, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes, autoClose }: CallRoomProps) {
   const { t } = useTranslation();
   const [audioReady, setAudioReady] = useState(false);
 
@@ -120,7 +120,7 @@ export function CallRoom({ serverUrl, token, onDisconnected, onHangup, name, ava
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <lk.LiveKitRoom serverUrl={serverUrl} token={token} connect audio video onDisconnected={onDisconnected} options={{ adaptiveStream: { pixelDensity: 'screen' } }}>
-        <Stage lib={lk} onHangup={onHangup} name={name} avatarPath={avatarPath} seed={seed} myName={myName} chat={chat} onAddMinutes={onAddMinutes}>
+        <Stage lib={lk} onHangup={onHangup} name={name} avatarPath={avatarPath} seed={seed} myName={myName} chat={chat} onAddMinutes={onAddMinutes} autoClose={autoClose}>
           {children}
         </Stage>
       </lk.LiveKitRoom>

@@ -14,6 +14,8 @@ export type CallRoomProps = {
   myName?: string;
   /** Se c'è, nella barra dei comandi compare «Aggiungi minuti» (solo per chi paga). */
   onAddMinutes?: () => void;
+  /** Se false, quando l'altra persona esce si aspetta e basta: la stanza non si chiude da sola (sessioni prenotate). */
+  autoClose?: boolean;
   /** Pannello chat/file della chiamata: si apre dal tasto chat della barra. */
   chat?: ReactNode;
   children?: ReactNode;
