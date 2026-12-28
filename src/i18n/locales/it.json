@@ -1153,7 +1153,9 @@
       "soon": "La sessione online sta per iniziare",
       "live": "In corso",
       "join": "Entra",
-      "line": "{{title}} con {{name}}"
+      "line": "{{title}} con {{name}}",
+      "starts": "Con {{name}} · inizia alle {{time}}",
+      "started": "Con {{name}} · iniziata alle {{time}}"
     }
   },
   "calls": {

@@ -1153,7 +1153,9 @@
       "soon": "Your online session is about to start",
       "live": "In progress",
       "join": "Join",
-      "line": "{{title}} with {{name}}"
+      "line": "{{title}} with {{name}}",
+      "starts": "With {{name}} · starts at {{time}}",
+      "started": "With {{name}} · started at {{time}}"
     }
   },
   "calls": {

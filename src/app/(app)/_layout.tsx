@@ -4,7 +4,7 @@ import { PushPromptHost } from '@/components/PushPrompt';
 import { useAuth } from '@/lib/auth';
 import { PUSH_SUPPORTED, usePushSync } from '@/lib/push';
 import { ActiveCallBar } from '@/components/ActiveCallBar';
-import { SessionRoomBar } from '@/components/SessionRoomBar';
+import { SessionRoomShell } from '@/components/SessionRoomBar';
 import { IncomingCallBanner } from '@/components/IncomingCallBanner';
 import { TabBar } from '@/components/TabBar';
 
@@ -21,14 +21,15 @@ function PushSync() {
 export default function AppLayout() {
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } }}>
-        <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="room/[id]" options={{ gestureEnabled: false }} />
-      </Stack>
+      <SessionRoomShell>
+        <Stack screenOptions={{ headerShown: false, scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } }}>
+          <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="room/[id]" options={{ gestureEnabled: false }} />
+        </Stack>
+      </SessionRoomShell>
       <TabBar />
       <IncomingCallBanner />
       <ActiveCallBar />
-      <SessionRoomBar />
       {PUSH_SUPPORTED ? <PushSync /> : null}
       {PUSH_SUPPORTED ? <PushPromptHost /> : null}
     </View>

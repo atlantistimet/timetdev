@@ -32,8 +32,8 @@ const TABS: { key: TabKey; href: Href; label: string }[] = [
 
 const ROOTS: Record<string, TabKey> = { '/': 'index', '/services': 'services', '/bookings': 'bookings', '/messages': 'messages', '/profile': 'profile' };
 
-/** Schermate in cui la barra sta nascosta: dentro le chat e durante la chiamata. */
-const HIDDEN = [/^\/chat\//, /^\/call\//];
+/** Schermate in cui la barra sta nascosta: dentro le chat, durante la chiamata e nella stanza delle sessioni. */
+const HIDDEN = [/^\/chat\//, /^\/call\//, /^\/room\//];
 
 /**
  * Barra in basso dello stile E: capsula nera flottante 306×66, voce attiva in un cerchio lime da 54.

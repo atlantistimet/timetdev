@@ -1,22 +1,28 @@
-import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '@/components/Pressable';
 import { useAuth } from '@/lib/auth';
 import { loadRoomOpen } from '@/lib/sessions';
 import { fonts, useTheme } from '@/theme';
 
-/** Barra «La tua sessione online sta per iniziare · Entra»: compare su ogni schermata da 10 minuti prima dell'inizio e porta nella stanza video. */
-export function SessionRoomBar() {
+type Open = { id: string; title: string; starts_at: string; other: string };
+
+/**
+ * Fascia lime ancorata in alto, da 10 minuti prima dell'inizio di una sessione online fino a 15 dopo la fine: porta nella stanza video.
+ * Sta nel flusso (spinge il contenuto verso il basso, non lo copre): sotto, le schermate vedono l'area sicura in alto già occupata dalla fascia.
+ */
+export function SessionRoomShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const me = session?.user.id ?? null;
   const pathname = usePathname();
-  const [open, setOpen] = useState<{ id: string; title: string; starts_at: string } | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
@@ -40,24 +46,46 @@ export function SessionRoomBar() {
     };
   }, [me]);
 
-  if (!open || pathname.startsWith('/room/') || pathname.startsWith('/call/')) return null;
-  const started = nowMs >= new Date(open.starts_at).getTime();
-  const time = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(new Date(open.starts_at));
+  // nella stanza e nella chiamata la fascia non serve (e lo schermo è tutto del video)
+  const shown = !!open && !pathname.startsWith('/room/') && !pathname.startsWith('/call/');
+  const started = !!open && nowMs >= new Date(open.starts_at).getTime();
+  const time = open ? new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(new Date(open.starts_at)) : '';
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push({ pathname: '/room/[id]', params: { id: open.id } })}
-      style={[styles.bar, { top: insets.top + 6, backgroundColor: theme.accent }]}>
-      <Text style={[styles.text, { color: theme.ink }]} numberOfLines={1}>
-        {`${started ? t('session.banner.live') : t('session.banner.soon')} · ${open.title} · ${time}`}
-      </Text>
-      <Text style={[styles.action, { color: theme.ink }]}>{t('session.banner.join')}</Text>
-    </Pressable>
+    <View style={styles.fill}>
+      {shown && open ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/room/[id]', params: { id: open.id } })}
+          style={[styles.bar, { backgroundColor: theme.accent, paddingTop: insets.top + 4 }]}>
+          <View style={[styles.icon, { backgroundColor: theme.ink }]}>
+            <Ionicons name="videocam" size={18} color={theme.accent} />
+          </View>
+          <View style={styles.texts}>
+            <Text style={[styles.title, { color: theme.ink }]} numberOfLines={1}>{open.title}</Text>
+            <Text style={[styles.sub, { color: theme.ink }]} numberOfLines={1}>
+              {t(started ? 'session.banner.started' : 'session.banner.starts', { name: open.other, time })}
+            </Text>
+          </View>
+          <View style={[styles.cta, { backgroundColor: theme.ink }]}>
+            <Text style={[styles.ctaText, { color: theme.accent }]}>{t('session.banner.join')}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      <View style={styles.fill}>
+        <SafeAreaInsetsContext.Provider value={shown ? { ...insets, top: 0 } : insets}>{children}</SafeAreaInsetsContext.Provider>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', left: 12, right: 12, zIndex: 90, height: 44, borderRadius: 22, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { flex: 1, fontFamily: fonts.semibold, fontSize: 14 },
-  action: { fontFamily: fonts.semibold, fontSize: 14 },
+  fill: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 12, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, zIndex: 5 },
+  icon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  texts: { flex: 1, minWidth: 0 },
+  title: { fontFamily: fonts.semibold, fontSize: 14 },
+  sub: { fontFamily: fonts.regular, fontSize: 12, opacity: 0.7, marginTop: 1 },
+  cta: { height: 34, paddingHorizontal: 16, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { fontFamily: fonts.semibold, fontSize: 13 },
 });
