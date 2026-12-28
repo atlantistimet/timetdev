@@ -541,9 +541,9 @@ export default function BookScreen() {
                     accessibilityState={{ selected: on, disabled: !has }}
                     disabled={!has}
                     onPress={() => { setDay(k); setBand(null); }}
-                    style={[styles.dayTile, has ? { backgroundColor: on ? theme.ink : theme.surface } : styles.dayOff]}>
-                    <Text style={[styles.dayName, { color: on ? theme.inkMuted : has ? theme.muted : '#9A9A94' }]}>{weekday.format(d)}</Text>
-                    <Text style={[styles.dayNum, { color: on ? theme.inkOn : has ? theme.text : '#9A9A94' }]}>{d.getDate()}</Text>
+                    style={[styles.dayTile, has ? { backgroundColor: on ? theme.ink : theme.surface, borderColor: on ? theme.ink : 'transparent' } : styles.dayOff]}>
+                    <Text style={[styles.dayName, { color: on ? theme.accent : has ? theme.text : '#9A9A94' }]}>{weekday.format(d)}</Text>
+                    <Text style={[styles.dayNum, { color: on ? theme.accent : has ? theme.text : '#9A9A94' }]}>{d.getDate()}</Text>
                   </Pressable>
                 );
               })}
@@ -553,9 +553,9 @@ export default function BookScreen() {
                 {bandsOfDay.map((bd, i) => {
                   const on = i === activeBand;
                   return (
-                    <Pressable key={bd.from} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setBand(i)} style={[styles.band, bandsOfDay.length > 2 ? styles.bandFixed : styles.bandFlex, { backgroundColor: on ? theme.ink : theme.surface }]}>
-                      <Text style={[styles.bandText, { color: on ? theme.inkOn : theme.text }]}>{`${bd.from} – ${bd.from + BAND_HOURS}`}</Text>
-                      <Text style={[styles.bandCount, { color: on ? theme.inkMuted : theme.muted }]}>{t('book.bandFree', { count: bd.slots.length })}</Text>
+                    <Pressable key={bd.from} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setBand(i)} style={[styles.band, bandsOfDay.length > 2 ? styles.bandFixed : styles.bandFlex, { backgroundColor: on ? theme.accent : theme.surface, borderColor: on ? theme.ink : 'transparent' }]}>
+                      <Text style={[styles.bandText, { color: on ? theme.onAccent : theme.text }]}>{`${bd.from} – ${bd.from + BAND_HOURS}`}</Text>
+                      <Text style={[styles.bandCount, { color: on ? theme.onAccent : theme.muted }]}>{t('book.bandFree', { count: bd.slots.length })}</Text>
                     </Pressable>
                   );
                 })}
@@ -570,7 +570,7 @@ export default function BookScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ selected: on }}
                       onPress={() => (isPackage ? togglePicked(slot.starts_at) : setSlotId(slot.id))}
-                      style={[styles.time, { backgroundColor: on ? theme.accent : theme.surface }, on && { borderWidth: 2, borderColor: theme.ink }]}>
+                      style={[styles.time, { backgroundColor: on ? theme.accent : theme.surface, borderColor: on ? theme.ink : 'transparent' }]}>
                       <Text style={[styles.timeText, { color: on ? theme.onAccent : theme.text }]}>{timeFmt.format(new Date(slot.starts_at))}</Text>
                     </Pressable>
                   </View>
@@ -639,19 +639,19 @@ const styles = StyleSheet.create({
   discount: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   discountText: { fontFamily: fonts.semibold, fontSize: 15 },
   days: { gap: 6 },
-  dayTile: { width: 66, height: 70, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center' },
+  dayTile: { width: 66, height: 70, borderRadius: radius.tile, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dayOff: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9C8C2' },
   dayName: { fontFamily: fonts.medium, fontSize: 12 },
   dayNum: { fontFamily: fonts.semibold, fontSize: 22 },
   bands: { gap: 8, paddingBottom: 12, flexGrow: 1 },
-  band: { minHeight: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
+  band: { minHeight: 52, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   bandFlex: { flex: 1 },
   bandFixed: { width: 118 },
   bandText: { fontFamily: fonts.semibold, fontSize: 15 },
   bandCount: { fontFamily: fonts.regular, fontSize: 12, marginTop: 1 },
   times: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 },
   timeCell: { width: '25%', padding: 3 },
-  time: { height: 46, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  time: { height: 46, borderRadius: radius.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   timeText: { fontFamily: fonts.semibold, fontSize: 16 },
   cancel: { borderRadius: radius.card, padding: 16 },
   backWhite: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
