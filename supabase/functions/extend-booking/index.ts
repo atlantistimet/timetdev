@@ -6,10 +6,11 @@
 // tempo: tariffa oraria, entro la durata massima). Prezzi e commissioni sono quelli del servizio, calcolati qui con le stesse
 // regole della prenotazione; la fiscalità è quella del primo pagamento (regime, aliquota, ritenuta, dati cliente copiati).
 // Quando il pagamento è incassato, il webhook sposta la fine con `apply_booking_extension` (migrazione 0061) o rimborsa.
-// Non si possono prolungare le sessioni nate da link «Invia slot», i pacchetti e quelle con il documento fiscale già rilasciato.
+// Valgono anche le sessioni nate da un link «Invia slot» e quelle dentro un pacchetto: il prezzo è la tariffa effettiva della
+// prenotazione (sconti compresi), il documento da aggiornare è quello del pacchetto. Non si prolunga se il documento è già rilasciato.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
-import { bookingFees, SELLER_PRICING_COLUMNS } from '../_shared/fees.ts';
+import { bookingFees, packageFees, SELLER_PRICING_COLUMNS } from '../_shared/fees.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
 import { CLIENT_COLUMNS } from '../_shared/business.ts';
 
@@ -37,10 +38,10 @@ Deno.serve(async (req) => {
 
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: b } = await admin.from('bookings')
-    .select('id, client_id, seller_id, service_id, service_title, place, status, starts_at, ends_at, package_id, slot_link_id, instant')
+    .select('id, client_id, seller_id, service_id, service_title, place, status, starts_at, ends_at, package_id, slot_link_id, instant, price_cents')
     .eq('id', bookingId).maybeSingle();
   if (!b || b.client_id !== user.id) return json({ error: 'not_found' }, 404);
-  if (b.place !== 'online' || b.status !== 'confirmed' || b.package_id || b.slot_link_id || !b.service_id) return json({ error: 'not_extendable' }, 409);
+  if (b.place !== 'online' || b.status !== 'confirmed' || !b.service_id) return json({ error: 'not_extendable' }, 409);
   const now = Date.now();
   const start = Date.parse(b.starts_at);
   const end = Date.parse(b.ends_at);
@@ -49,9 +50,9 @@ Deno.serve(async (req) => {
   // il primo pagamento (incassato) è la base: da lì si copiano i dati fiscali e del cliente
   const { data: first } = await admin.from('payments')
     .select(`id, status, stripe_account_id, doc_type, vat_rate, seller_withholding, withholding_cents, ${CLIENT_COLUMNS}`)
-    .eq('booking_id', b.id).maybeSingle();
+    .eq(b.package_id ? 'package_id' : 'booking_id', b.package_id ?? b.id).maybeSingle();
   if (!first || first.status !== 'captured') return json({ error: 'not_paid' }, 409);
-  const { data: doc } = await admin.from('fiscal_documents').select('status').eq('subject_type', 'booking').eq('subject_id', b.id).eq('kind', 'documento').maybeSingle();
+  const { data: doc } = await admin.from('fiscal_documents').select('status').eq('subject_type', b.package_id ? 'package' : 'booking').eq('subject_id', b.package_id ?? b.id).eq('kind', 'documento').maybeSingle();
   if (doc && !['atteso', 'in_ritardo'].includes(doc.status)) return json({ error: 'doc_issued' }, 409);
 
   const [{ data: service }, { data: seller }, { data: account }] = await Promise.all([
@@ -64,22 +65,33 @@ Deno.serve(async (req) => {
 
   // cosa si può aggiungere
   const curMin = Math.round((end - start) / 60_000);
+  // prezzo = tariffa effettiva della prenotazione (sconto di offerta, link o pacchetto compreso), al minuto
+  const priceFor = (minutes: number) => Math.round((b.price_cents * minutes) / curMin);
+  const plain = !b.package_id && !b.slot_link_id; // i limiti del servizio valgono per le prenotazioni normali; link e pacchetti hanno durate proprie
   const candidates: { minutes: number; priceCents: number }[] = [];
   if (service.pricing === 'timed') {
-    for (const m of TIMED_STEPS) if (curMin + m <= (service.max_duration_min ?? 0)) candidates.push({ minutes: m, priceCents: Math.round((service.price_cents * m) / 60) });
+    for (const m of TIMED_STEPS) if (curMin + m <= (plain ? (service.max_duration_min ?? 0) : 480)) candidates.push({ minutes: m, priceCents: priceFor(m) });
   } else {
     const blocks = Math.max(1, Math.round(curMin / service.duration_min));
-    const room = Math.min((service.max_consecutive ?? 1) - blocks, 3);
-    for (let n = 1; n <= room; n++) candidates.push({ minutes: n * service.duration_min, priceCents: n * service.price_cents });
+    const room = Math.min(plain ? (service.max_consecutive ?? 1) - blocks : Math.floor((480 - curMin) / service.duration_min), 3);
+    for (let n = 1; n <= room; n++) candidates.push({ minutes: n * service.duration_min, priceCents: priceFor(n * service.duration_min) });
   }
+  candidates.splice(0, candidates.length, ...candidates.filter((c) => c.priceCents > 0));
   if (candidates.length === 0) return json({ error: 'not_extendable' }, 409);
 
   const withholding = (first.withholding_cents ?? 0) > 0;
-  const priced = candidates.map((c) => ({ ...c, fees: bookingFees(c.priceCents, seller, withholding) }));
+  const feesFor = b.package_id ? packageFees : bookingFees;
+  const priced = candidates.map((c) => ({ ...c, fees: feesFor(c.priceCents, seller, withholding) }));
 
   // il venditore deve essere libero subito dopo la fine: stessa disponibilità della prenotazione (o la sua disponibilità «ora»)
   const freeFor = async (minutes: number): Promise<boolean> => {
     const newEnd = new Date(end + minutes * 60_000);
+    if (b.slot_link_id) { // un link ha giorni e fasce propri: conta solo che il venditore non abbia altro subito dopo
+      const { count } = await admin.from('bookings').select('id', { count: 'exact', head: true })
+        .eq('seller_id', b.seller_id).eq('status', 'confirmed').neq('id', b.id)
+        .lt('starts_at', newEnd.toISOString()).gt('ends_at', new Date(end).toISOString());
+      return (count ?? 0) === 0;
+    }
     if (b.instant) {
       if (!seller!.available_until || new Date(seller!.available_until).getTime() < newEnd.getTime()) return false;
       const { count } = await admin.from('bookings').select('id', { count: 'exact', head: true })

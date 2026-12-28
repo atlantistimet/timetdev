@@ -39,7 +39,10 @@ begin
   if b.ends_at <= now() then raise exception 'too_late'; end if;
 
   -- il documento deve essere ancora da rilasciare: se è già stato emesso non si può ricalcolare
-  select * into d from fiscal_documents where subject_type = 'booking' and subject_id = b.id and kind = 'documento' for update;
+  -- il documento è quello della prenotazione o, per le sessioni di un pacchetto, quello del pacchetto
+  select * into d from fiscal_documents
+   where subject_type = case when b.package_id is not null then 'package'::fiscal_subject else 'booking'::fiscal_subject end
+     and subject_id = coalesce(b.package_id, b.id) and kind = 'documento' for update;
   if found and d.status not in ('atteso', 'in_ritardo') then raise exception 'doc_issued'; end if;
 
   -- il vincolo anti-sovrapposizione sulle prenotazioni solleva 23P01 se nel frattempo qualcuno ha preso lo slot dopo
