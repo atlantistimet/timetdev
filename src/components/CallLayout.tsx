@@ -14,7 +14,7 @@ const PIP_H = 112;
 const MARGIN = 12;
 const PILL_H = 60; // altezza della pillola del contatore: il riquadro in alto a sinistra sta sotto
 const NAME_H = 44;
-const BAR_H = 58;
+const BAR_H = 66; // identica al menu in basso (TabBar): 306×66, cerchi da 54
 
 type Corner = 'tr' | 'tl' | 'br' | 'bl';
 type Point = { x: number; y: number };
@@ -78,7 +78,7 @@ export function CallLayout({ name, seed, avatarPath, myName, remote, local, stat
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [corner, setCorner] = useState<Corner>('tr');
 
-  const barBottom = Math.max(insets.bottom, 10);
+  const barBottom = Math.max(insets.bottom - 6, 16); // stessa posizione del menu
   const top = insets.top + 8;
   // spazio sotto il video occupato dalla barra dei comandi (solo quando il video è a tutto schermo)
   const reserve = chatOpen ? MARGIN : barBottom + BAR_H + MARGIN;
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   chatHidden: { display: 'none' },
   barAbs: { position: 'absolute', left: MARGIN, right: MARGIN, alignItems: 'center' },
   barFlow: { marginHorizontal: MARGIN, marginTop: 4, alignItems: 'center' },
-  bar: { height: BAR_H, borderRadius: BAR_H / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 8 },
-  btn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  btnWide: { width: 46 },
+  bar: { width: 306, height: BAR_H, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, shadowColor: '#151515', shadowOpacity: 0.18, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  btn: { width: 54, height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  btnWide: { width: 54 },
 });

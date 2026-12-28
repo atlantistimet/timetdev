@@ -76,17 +76,11 @@ export default function BookingRoomScreen() {
 
   const secondsLeft = times ? Math.max(0, Math.floor((times.end - now) / 1000)) : null;
   const progress = times && times.end > times.start ? Math.min(1, Math.max(0, (now - times.start) / (times.end - times.start))) : 0;
+  // il tempo che resta sta nell'anello al centro della barra dei comandi; in alto solo l'avviso di fine
   const timerPill =
-    secondsLeft !== null ? (
+    secondsLeft !== null && secondsLeft > 0 && secondsLeft < 180 ? (
       <View style={styles.timerPill}>
-        <View style={styles.timerPillRow}>
-          <Text style={[styles.timerPillBig, { color: theme.accent }]}>{mmss(secondsLeft)}</Text>
-          <Text style={styles.timerPillPrice}>{t('session.room.label')}</Text>
-        </View>
-        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-          <View style={[styles.fillBar, { width: `${Math.round((1 - progress) * 100)}%`, backgroundColor: theme.accent }]} />
-        </View>
-        {secondsLeft > 0 && secondsLeft < 180 ? <Text style={styles.timerPillWarn}>{t('session.room.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
+        <Text style={styles.timerPillWarn}>{t('session.room.endingSoon', { time: mmss(secondsLeft) })}</Text>
       </View>
     ) : null;
 
@@ -103,6 +97,7 @@ export default function BookingRoomScreen() {
           seed={other?.id}
           myName={myName}
           autoClose={false}
+          ring={secondsLeft !== null ? { secondsLeft, fraction: 1 - progress } : undefined}
           chat={other && me ? <CallChat me={me} otherId={other.id} /> : undefined}>
           {timerPill}
         </CallRoom>

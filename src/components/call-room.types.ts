@@ -14,6 +14,8 @@ export type CallRoomProps = {
   myName?: string;
   /** Se c'è, nella barra dei comandi compare «Aggiungi minuti» (solo per chi paga). */
   onAddMinutes?: () => void;
+  /** Anello centrale con il tempo che resta (uguale per chiamate e sessioni). Con `onAddMinutes` il tocco aggiunge minuti. */
+  ring?: { secondsLeft: number; fraction: number };
   /** Se false, quando l'altra persona esce si aspetta e basta: la stanza non si chiude da sola (sessioni prenotate). */
   autoClose?: boolean;
   /** Pannello chat/file della chiamata: si apre dal tasto chat della barra. */

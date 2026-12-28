@@ -3,6 +3,7 @@ import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
 import { CallButton, CallLayout } from '@/components/CallLayout';
+import { CallRing } from '@/components/CallRing';
 import { Body } from '@/components/ui';
 import { fonts, useTheme } from '@/theme';
 import type { CallRoomProps } from '@/components/call-room.types';
@@ -22,7 +23,7 @@ try {
   lk = null;
 }
 
-function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes, autoClose = true }: { lib: LiveKitNative; onHangup: () => void } & Pick<CallRoomProps, 'name' | 'avatarPath' | 'seed' | 'myName' | 'children' | 'chat' | 'onAddMinutes' | 'autoClose'>) {
+function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes, ring, autoClose = true }: { lib: LiveKitNative; onHangup: () => void } & Pick<CallRoomProps, 'name' | 'avatarPath' | 'seed' | 'myName' | 'children' | 'chat' | 'onAddMinutes' | 'ring' | 'autoClose'>) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [chatOpen, setChatOpen] = useState(false);
@@ -89,8 +90,8 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
         <>
           <CallButton icon={isMicrophoneEnabled ? 'mic' : 'mic-off'} label={isMicrophoneEnabled ? t('calls.micOff') : t('calls.micOn')} tone={isMicrophoneEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)} />
           <CallButton icon={isCameraEnabled ? 'videocam' : 'videocam-off'} label={isCameraEnabled ? t('calls.camOff') : t('calls.camOn')} tone={isCameraEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setCameraEnabled(!isCameraEnabled)} />
+          {ring ? <CallRing secondsLeft={ring.secondsLeft} fraction={ring.fraction} onPress={onAddMinutes} label={t('calls.addMinutes')} /> : null}
           {chat ? <CallButton icon="chatbubble" label={t('calls.chat')} tone={chatOpen ? 'light' : 'glass'} onPress={() => setChatOpen((v) => !v)} /> : null}
-          {onAddMinutes ? <CallButton icon="add" label={t('calls.addMinutes')} tone="accent" onPress={onAddMinutes} /> : null}
           <CallButton icon="call" label={t('calls.hangup')} tone="danger" wide rotate onPress={onHangup} />
         </>
       }
@@ -99,7 +100,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
 }
 
 /** Telefono (build di sviluppo): stanza LiveKit nativa con video dell'altra persona, la tua anteprima e i comandi. */
-export function CallRoom({ serverUrl, token, onDisconnected, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes, autoClose }: CallRoomProps) {
+export function CallRoom({ serverUrl, token, onDisconnected, onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes, ring, autoClose }: CallRoomProps) {
   const { t } = useTranslation();
   const [audioReady, setAudioReady] = useState(false);
 
@@ -120,7 +121,7 @@ export function CallRoom({ serverUrl, token, onDisconnected, onHangup, name, ava
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <lk.LiveKitRoom serverUrl={serverUrl} token={token} connect audio video onDisconnected={onDisconnected} options={{ adaptiveStream: { pixelDensity: 'screen' } }}>
-        <Stage lib={lk} onHangup={onHangup} name={name} avatarPath={avatarPath} seed={seed} myName={myName} chat={chat} onAddMinutes={onAddMinutes} autoClose={autoClose}>
+        <Stage lib={lk} onHangup={onHangup} name={name} avatarPath={avatarPath} seed={seed} myName={myName} chat={chat} onAddMinutes={onAddMinutes} ring={ring} autoClose={autoClose}>
           {children}
         </Stage>
       </lk.LiveKitRoom>
