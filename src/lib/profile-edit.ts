@@ -15,9 +15,13 @@ export type MyProfile = {
   travel_fee_cents: number;
   space_fee_cents: number;
   avatar_path: string | null;
+  logo_path: string | null;
+  display_as: 'person' | 'business';
+  first_name: string | null;
+  last_name: string | null;
 };
 
-const COLUMNS = 'handle, available_until, role_title, trade_name, city, bio, place_type, place_address, service_area, travel_fee_cents, space_fee_cents, avatar_path';
+const COLUMNS = 'handle, available_until, role_title, trade_name, city, bio, place_type, place_address, service_area, travel_fee_cents, space_fee_cents, avatar_path, logo_path, display_as, first_name, last_name';
 
 export const HANDLE_RE = /^[a-z0-9_.]{3,30}$/;
 
@@ -27,19 +31,21 @@ export async function loadMyProfile(userId: string): Promise<MyProfile | null> {
 }
 
 /** «Profilo» della persona (dal tab Profilo): nome, nome utente, città, bio. Il link ha la sua funzione (`saveProfileLink`). */
-export type ProfileInput = { fullName: string; handle: string; city: string; bio: string };
+export type ProfileInput = { firstName: string; lastName: string; handle: string; city: string; bio: string };
 
 const orNull = (v: string) => (v.trim() ? v.trim() : null);
 
 /** Restituisce la chiave di traduzione dell'errore o null. */
 export async function saveMyProfile(userId: string, input: ProfileInput): Promise<string | null> {
   const handle = input.handle.trim().toLowerCase();
-  if (!input.fullName.trim()) return 'profileEdit.errors.name';
+  const first = input.firstName.trim().replace(/\s+/g, ' ');
+  const last = input.lastName.trim().replace(/\s+/g, ' ');
+  if (!first || !last) return 'profileEdit.errors.name';
   if (handle && !HANDLE_RE.test(handle)) return 'profileEdit.errors.handle';
   if (handle && isReservedHandle(handle)) return 'profileEdit.errors.handleReserved';
   const { error } = await supabase
     .from('profiles')
-    .update({ full_name: input.fullName.trim(), handle: handle || null, city: orNull(input.city), bio: orNull(input.bio) })
+    .update({ full_name: `${first} ${last}`, first_name: first, last_name: last, handle: handle || null, city: orNull(input.city), bio: orNull(input.bio) })
     .eq('id', userId);
   if (error) return error.code === '23505' ? 'profileEdit.errors.handleTaken' : error.code === '23514' && error.message.includes('handle') ? 'profileEdit.errors.handleReserved' : 'errors.generic';
   return null;
@@ -48,7 +54,10 @@ export async function saveMyProfile(userId: string, input: ProfileInput): Promis
 /** «Profilo venditore» (dentro l'Area venditore): nome commerciale, professione, luogo e costi aggiuntivi. */
 export type SellerProfileInput = {
   roleTitle: string;
+  /** Vuoto se non ha un nome commerciale. */
   tradeName: string;
+  /** Cosa vedono gli altri: la persona o l'attività (serve un nome commerciale). */
+  displayAs: 'person' | 'business';
   placeType: string;
   placeAddress: string;
   serviceArea: string;
@@ -57,6 +66,7 @@ export type SellerProfileInput = {
 };
 
 export async function saveSellerProfile(userId: string, input: SellerProfileInput): Promise<string | null> {
+  if (input.displayAs === 'business' && !input.tradeName.trim()) return 'profileEdit.errors.tradeNameNeeded';
   if (input.tradeName.trim() && (input.tradeName.trim().length < 2 || input.tradeName.trim().length > 80)) return 'profileEdit.errors.tradeName';
   const travel = input.travelFee.trim() ? parseEuroToCents(input.travelFee) : 0;
   if (travel === null || travel > 100_000) return 'profileEdit.errors.travel';
@@ -67,6 +77,7 @@ export async function saveSellerProfile(userId: string, input: SellerProfileInpu
     .update({
       role_title: orNull(input.roleTitle),
       trade_name: orNull(input.tradeName),
+      display_as: input.tradeName.trim() ? input.displayAs : 'person',
       place_type: orNull(input.placeType),
       place_address: orNull(input.placeAddress),
       service_area: orNull(input.serviceArea),

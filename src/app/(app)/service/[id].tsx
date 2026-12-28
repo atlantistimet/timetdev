@@ -1,3 +1,4 @@
+import { identityOf } from '@/lib/identity';
 import { useEffect, useState } from 'react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -94,8 +95,9 @@ export default function ServiceDetailScreen() {
         emoji={emoji}
         title={service.title}
         sellerId={service.seller_id}
-        sellerName={sellerCard?.full_name ?? seller?.full_name ?? ''}
-        sellerPath={sellerCard?.avatar_path}
+        sellerName={identityOf(sellerCard ?? seller).name}
+        sellerPath={identityOf(sellerCard ?? seller).path}
+        sellerLogo={identityOf(sellerCard ?? seller).logo}
         rating={rating ? Number(rating) : null}
         tag={service.kind === 'per_minute' ? rateText : `${service.duration_min} min`}
         onBack={goBack}

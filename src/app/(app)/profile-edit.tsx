@@ -32,7 +32,8 @@ export default function ProfileEditScreen() {
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [handle, setHandle] = useState('');
   const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
@@ -45,10 +46,13 @@ export default function ProfileEditScreen() {
     (async () => {
       const [p, l] = await Promise.all([loadMyProfile(userId), loadProfileLink(userId)]);
       if (!active) return;
-      setFullName(profile?.full_name ?? '');
       setLink(l ?? '');
       setAvatarPath(p?.avatar_path ?? null);
       if (p) {
+        // profili vecchi senza nome e cognome separati: la prima parola è il nome, il resto il cognome
+        const [firstWord = '', ...rest] = (profile?.full_name ?? '').trim().split(/\s+/);
+        setFirstName(p.first_name ?? firstWord);
+        setLastName(p.last_name ?? rest.join(' '));
         setHandle(p.handle ?? '');
         setCity(p.city ?? '');
         setBio(p.bio ?? '');
@@ -90,10 +94,10 @@ export default function ProfileEditScreen() {
     if (!userId) return;
     setSaving(true);
     setErrorKey(null);
-    const failure = (await saveMyProfile(userId, { fullName, handle, city, bio })) ?? (await saveProfileLink(userId, link));
+    const failure = (await saveMyProfile(userId, { firstName, lastName, handle, city, bio })) ?? (await saveProfileLink(userId, link));
     setSaving(false);
     if (failure) return setErrorKey(failure);
-    updateProfile({ full_name: fullName.trim() });
+    updateProfile({ full_name: `${firstName.trim()} ${lastName.trim()}`.replace(/\s+/g, ' ') });
     router.back();
   };
 
@@ -107,7 +111,7 @@ export default function ProfileEditScreen() {
       }>
       <View style={styles.head}>
         <View>
-          <Avatar name={fullName || '?'} seed={userId ?? undefined} size={72} path={avatarPath} />
+          <Avatar name={`${firstName} ${lastName}`.trim() || '?'} seed={userId ?? undefined} size={72} path={avatarPath} />
           <Pressable accessibilityRole="button" accessibilityLabel={avatarPath ? t('profileEdit.photoChange') : t('profileEdit.photoAdd')} onPress={changeAvatar} style={[styles.cam, { backgroundColor: theme.ink, borderColor: theme.bg }]}>
             <Ionicons name="camera" size={14} color="#FFFFFF" />
           </Pressable>
@@ -119,7 +123,8 @@ export default function ProfileEditScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface }]}>
-        <InfoRow label={t('profileEdit.name')} value={fullName} onChangeText={setFullName} autoComplete="name" textContentType="name" maxLength={80} />
+        <InfoRow label={t('profileEdit.firstName')} value={firstName} onChangeText={setFirstName} autoComplete="given-name" textContentType="givenName" maxLength={40} />
+        <InfoRow label={t('profileEdit.lastName')} value={lastName} onChangeText={setLastName} autoComplete="family-name" textContentType="familyName" maxLength={40} />
         <InfoRow label={t('profileEdit.handle')} value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30} />
         <InfoRow label={t('profileEdit.city')} value={city} onChangeText={setCity} maxLength={60} />
         <InfoRow label={t('profileEdit.link')} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={200} placeholder={t('profileEdit.linkPlaceholder')} last />

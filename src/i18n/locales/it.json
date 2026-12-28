@@ -9,7 +9,9 @@
     "translatedAuto": "Tradotto automaticamente",
     "showOriginal": "Mostra originale",
     "back": "Indietro",
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "yes": "Sì",
+    "no": "No"
   },
   "home": {
     "title": "Timeet Marketplace",
@@ -633,7 +635,8 @@
       "handleReserved": "Questo nome è riservato a una pagina di Timeet: scegline un altro.",
       "tradeName": "Il nome commerciale deve avere da 2 a 80 caratteri",
       "space": "Costo di ricezione non valido.",
-      "name": "Scrivi il tuo nome e cognome."
+      "name": "Scrivi nome e cognome.",
+      "tradeNameNeeded": "Per apparire come attività serve un nome commerciale."
     },
     "photoAdd": "Aggiungi foto",
     "photoChange": "Cambia foto",
@@ -650,7 +653,9 @@
     "sellerNote": "Professione, nome commerciale, luogo e costi stanno nell'Area venditore, in «Profilo venditore».",
     "photoTitle": "Foto profilo",
     "photoCamera": "Scatta una foto",
-    "photoLibrary": "Scegli dal rullino"
+    "photoLibrary": "Scegli dal rullino",
+    "firstName": "Nome",
+    "lastName": "Cognome"
   },
   "photos": {
     "title": "Foto",
@@ -2067,6 +2072,16 @@
     "goCall": "Vai alla chiamata"
   },
   "sellerProfile": {
-    "title": "Profilo venditore"
+    "title": "Profilo venditore",
+    "logoTitle": "Logo",
+    "logoRemove": "Togli logo",
+    "userHint": "Foto e nome: modifica in Profilo",
+    "hasBusiness": "Hai un nome commerciale?",
+    "identity": "Identity",
+    "logoHint": "Il logo compare al posto della foto quando scegli di apparire come attività.",
+    "presentAs": "Come vuoi essere presente su Timeet",
+    "asPerson": "Utente",
+    "asBusiness": "Attività",
+    "preview": "Gli altri ti vedono così"
   }
 }

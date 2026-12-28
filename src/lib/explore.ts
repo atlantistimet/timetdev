@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 export type Category = { key: string; name: string; emoji: string | null; parentKey: string | null };
-export type Seller = { id: string; full_name: string; handle: string | null; role_title: string | null; city: string | null; available_until: string | null; avatar_path: string | null; categories: string[] };
+export type Seller = { id: string; full_name: string; handle: string | null; role_title: string | null; city: string | null; available_until: string | null; avatar_path: string | null; trade_name: string | null; logo_path: string | null; display_as: 'person' | 'business'; categories: string[] };
 
 /** Categorie attive. Di default solo quelle principali; con `all` anche le sottocategorie. */
 export async function loadCategories(language: string, all = false): Promise<Category[]> {
@@ -39,7 +39,7 @@ export async function loadSellers(ids: string[]): Promise<Record<string, Seller>
   if (ids.length === 0) return {};
   const { data } = await supabase
     .from('profiles')
-    .select('id, full_name, handle, role_title, city, available_until, avatar_path, profile_categories(category_key)')
+    .select('id, full_name, handle, role_title, city, available_until, avatar_path, trade_name, logo_path, display_as, profile_categories(category_key)')
     .in('id', [...new Set(ids)]);
   const map: Record<string, Seller> = {};
   for (const row of (data ?? []) as unknown as (Omit<Seller, 'categories'> & { profile_categories: { category_key: string }[] | null })[]) {

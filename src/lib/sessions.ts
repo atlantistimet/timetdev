@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { Platform, Share } from 'react-native';
+import { identityOf } from '@/lib/identity';
 import { supabase } from '@/lib/supabase';
 
 export type SessionDetail = {
@@ -24,8 +25,8 @@ export type SessionDetail = {
   checked_in_by: string | null;
   auto_no_show_at: string | null; // assenza segnata in automatico: 24 ore per correggere o contestare
   packagePosition: { index: number; total: number } | null;
-  client: { full_name: string; handle: string | null; avatar_path: string | null };
-  seller: { full_name: string; handle: string | null; avatar_path: string | null };
+  client: { full_name: string; handle: string | null; avatar_path: string | null; logo?: boolean };
+  seller: { full_name: string; handle: string | null; avatar_path: string | null; logo?: boolean };
   paid: boolean; // pagamento incassato
   withholdingCents: number;
   tipsDisabled: boolean;
@@ -34,18 +35,26 @@ export type SessionDetail = {
   requests: { kind: 'receipt' | 'invoice'; status: 'open' | 'done' }[];
 };
 
-type Person = { full_name: string; handle: string | null; avatar_path: string | null };
+type Person = { full_name: string; handle: string | null; avatar_path: string | null; logo?: boolean };
+type SellerRow = Person & { trade_name?: string | null; logo_path?: string | null; display_as?: string | null };
 type Row = Omit<SessionDetail, 'description' | 'packagePosition' | 'client' | 'seller' | 'paid' | 'tipsCents' | 'review' | 'requests'> & {
   clientp: Person | Person[] | null;
-  sellerp: Person | Person[] | null;
+  sellerp: SellerRow | SellerRow[] | null;
 };
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
+
+/** Il venditore come lo vede chi compra: persona (nome e foto) o attività (nome commerciale e logo). */
+function sellerOf(row: SellerRow | null): Person {
+  if (!row) return { full_name: '', handle: null, avatar_path: null };
+  const id = identityOf(row);
+  return { full_name: id.name, handle: row.handle, avatar_path: id.path, logo: id.logo };
+}
 
 export async function loadSession(id: string): Promise<SessionDetail | null> {
   const { data } = await supabase
     .from('bookings')
     .select(
-      'id, client_id, seller_id, service_id, service_title, starts_at, ends_at, place, client_address, price_cents, extra_cents, client_fee_cents, seller_fee_cents, status, refund_cents, package_id, checked_in_at, checked_in_by, auto_no_show_at, clientp:profiles!bookings_client_id_fkey(full_name, handle, avatar_path), sellerp:profiles!bookings_seller_id_fkey(full_name, handle, avatar_path)',
+      'id, client_id, seller_id, service_id, service_title, starts_at, ends_at, place, client_address, price_cents, extra_cents, client_fee_cents, seller_fee_cents, status, refund_cents, package_id, checked_in_at, checked_in_by, auto_no_show_at, clientp:profiles!bookings_client_id_fkey(full_name, handle, avatar_path), sellerp:profiles!bookings_seller_id_fkey(full_name, handle, avatar_path, trade_name, logo_path, display_as)',
     )
     .eq('id', id)
     .maybeSingle();
@@ -77,7 +86,7 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
     description: (service.data as { description: string | null } | null)?.description ?? null,
     packagePosition: packIds.length > 0 ? { index: packIds.indexOf(row.id) + 1, total: packIds.length } : null,
     client: one(clientp) ?? { full_name: '', handle: null, avatar_path: null },
-    seller: one(sellerp) ?? { full_name: '', handle: null, avatar_path: null },
+    seller: sellerOf(one(sellerp)),
     paid: ((payments.data ?? []) as { status: string }[]).some((p) => p.status === 'captured' || p.status === 'refunded'),
     withholdingCents,
     tipsDisabled,

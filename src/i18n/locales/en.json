@@ -9,7 +9,9 @@
     "translatedAuto": "Automatically translated",
     "showOriginal": "Show original",
     "back": "Back",
-    "close": "Close"
+    "close": "Close",
+    "yes": "Yes",
+    "no": "No"
   },
   "home": {
     "title": "Timeet Marketplace",
@@ -633,7 +635,8 @@
       "handleReserved": "This name is reserved for a Timeet page: pick another one.",
       "tradeName": "The trade name must be 2 to 80 characters",
       "space": "Invalid fee for receiving at your place.",
-      "name": "Enter your full name."
+      "name": "Enter your first and last name.",
+      "tradeNameNeeded": "To appear as a business you need a trade name."
     },
     "photoAdd": "Add photo",
     "photoChange": "Change photo",
@@ -650,7 +653,9 @@
     "sellerNote": "Profession, trade name, place and fees are in the Seller area, under \"Seller profile\".",
     "photoTitle": "Profile photo",
     "photoCamera": "Take a photo",
-    "photoLibrary": "Choose from library"
+    "photoLibrary": "Choose from library",
+    "firstName": "First name",
+    "lastName": "Last name"
   },
   "photos": {
     "title": "Photos",
@@ -2067,6 +2072,16 @@
     "goCall": "Go to call"
   },
   "sellerProfile": {
-    "title": "Seller profile"
+    "title": "Seller profile",
+    "logoTitle": "Logo",
+    "logoRemove": "Remove logo",
+    "userHint": "Photo and name: edit in Profile",
+    "hasBusiness": "Do you have a trade name?",
+    "identity": "Identity",
+    "logoHint": "The logo replaces your photo when you choose to appear as a business.",
+    "presentAs": "How do you want to appear on Timeet",
+    "asPerson": "Person",
+    "asBusiness": "Business",
+    "preview": "This is how others see you"
   }
 }

@@ -4,6 +4,7 @@ import { Pressable } from '@/components/Pressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { CancelSheet } from '@/components/BookingSheets';
@@ -131,7 +132,7 @@ export default function SessionScreen() {
   const canReview = isClient && s.status === 'completed' && !s.review;
 
   const other = isClient ? { id: s.seller_id, ...s.seller } : { id: s.client_id, ...s.client };
-  const first = other.full_name.split(' ')[0];
+  const first = shortName(other.full_name, !!other.logo);
   const startD = new Date(s.starts_at);
   const canCancel = s.status === 'confirmed' && new Date(s.ends_at).getTime() > nowMs;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/bookings'));
@@ -170,7 +171,7 @@ export default function SessionScreen() {
           </View>
           {isClient && s.service_id ? (
             <View style={[styles.moveCard, { backgroundColor: theme.surface }]}>
-              <ProfileTap userId={other.id} handle={other.handle}><Avatar name={other.full_name} seed={other.id} size={48} path={other.avatar_path} /></ProfileTap>
+              <ProfileTap userId={other.id} handle={other.handle}><Avatar name={other.full_name} seed={other.id} size={48} logo={!!other.logo} path={other.avatar_path} /></ProfileTap>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.moveTitle, { color: theme.text }]}>{t('bookings.moveTitle')}</Text>
                 <Text style={[styles.moveSub, { color: theme.muted }]}>{t('bookings.moveSub', { name: first })}</Text>
@@ -247,7 +248,7 @@ export default function SessionScreen() {
           </View>
           <View style={styles.liveWho}>
             <Pressable accessibilityRole="button" onPress={() => openPerson(other.handle)}>
-              <Avatar name={other.full_name} seed={other.id} size={48} round={18} path={other.avatar_path} />
+              <Avatar name={other.full_name} seed={other.id} size={48} round={18} logo={!!other.logo} path={other.avatar_path} />
             </Pressable>
             <View style={{ flex: 1 }}>
               <Text style={[styles.liveTitle, { color: theme.inkOn }]}>{s.service_title}</Text>
@@ -279,7 +280,7 @@ export default function SessionScreen() {
             </Text>
           </View>
           <Pressable accessibilityRole="button" onPress={() => openPerson(other.handle)}>
-            <Avatar name={other.full_name} seed={other.id} size={72} round={26} path={other.avatar_path} />
+            <Avatar name={other.full_name} seed={other.id} size={72} round={26} logo={!!other.logo} path={other.avatar_path} />
           </Pressable>
         </View>
         <View style={styles.tiles}>

@@ -10,6 +10,7 @@ import { PaymentForm } from '@/components/PaymentForm';
 import { BusinessRow, useBusiness } from '@/components/BusinessRow';
 import { f24DueDate } from '@/lib/f24';
 import { feeBreakdown } from '@/lib/pricing';
+import { identityOf, shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { Emoji } from '@/components/Emoji';
@@ -271,8 +272,9 @@ export default function BookScreen() {
       : chosenSlot
         ? `${shortFmt.format(new Date(chosenSlot.starts_at))} · ${timeFmt.format(new Date(chosenSlot.starts_at))}`
         : t('book.chooseWhen');
+  const sellerId = identityOf(seller);
   const capText = t('book.instantMax', {
-    name: (seller?.full_name ?? '').split(' ')[0],
+    name: shortName(sellerId.name, sellerId.logo),
     left: fmtDur(leftMin),
     max: timed ? fmtDur(options[options.length - 1] ?? 0) : t('book.instantMaxBlocks', { count: options[options.length - 1] ?? 0 }),
   });
@@ -310,7 +312,7 @@ export default function BookScreen() {
   if (paid) {
     const when = payment ? (isInstant ? null : isPackage ? (pickedMs[0] ?? null) : chosenSlot ? new Date(chosenSlot.starts_at).getTime() : null) : null;
     const whenDate = when ? new Date(when) : null;
-    const firstName = (seller?.full_name ?? '').split(' ')[0];
+    const firstName = shortName(sellerId.name, sellerId.logo);
     const dayName = whenDate ? new Intl.DateTimeFormat(i18n.language, { weekday: 'long' }).format(whenDate) : null;
     return (
       <Screen bare>
@@ -318,7 +320,7 @@ export default function BookScreen() {
           <View style={[styles.donePanel, { backgroundColor: theme.accent }]}>
             <View style={styles.doneFaces}>
               <Emoji name="party_popper" size={72} />
-              <Avatar name={seller?.full_name ?? '?'} seed={service.seller_id} size={72} round={26} path={seller?.avatar_path} />
+              <Avatar name={sellerId.name || '?'} seed={service.seller_id} size={72} round={26} logo={sellerId.logo} path={sellerId.path} />
             </View>
             <Text style={[styles.doneTitle, { color: theme.onAccent }]}>
               {dayName ? t('book.doneTitle', { day: dayName }) : t('book.doneTitleInstant')}
@@ -381,10 +383,10 @@ export default function BookScreen() {
         <Text style={[styles.checkoutTitle, { color: theme.text }]}>{t('book.confirmTitle')}</Text>
         <View style={[styles.panel, { backgroundColor: theme.surface }]}>
           <View style={styles.sumHead}>
-            <ProfileTap userId={service.seller_id} handle={seller?.handle}><Avatar name={seller?.full_name ?? '?'} seed={service.seller_id} size={56} round={20} path={seller?.avatar_path} /></ProfileTap>
+            <ProfileTap userId={service.seller_id} handle={seller?.handle}><Avatar name={sellerId.name || '?'} seed={service.seller_id} size={56} round={20} logo={sellerId.logo} path={sellerId.path} /></ProfileTap>
             <View style={styles.sumHeadText}>
               <Text numberOfLines={2} style={[styles.sumTitle, { color: theme.text }]}>{cleanTitle(service.title)}</Text>
-              <Text numberOfLines={1} style={[styles.sumSub, { color: theme.muted }]}>{[t('book.withSeller', { name: seller?.full_name ?? '' }), chosen ? t(`places.${chosen}`) : null].filter(Boolean).join(' · ')}</Text>
+              <Text numberOfLines={1} style={[styles.sumSub, { color: theme.muted }]}>{[t('book.withSeller', { name: sellerId.name }), chosen ? t(`places.${chosen}`) : null].filter(Boolean).join(' · ')}</Text>
             </View>
           </View>
           <View style={styles.tiles}>
@@ -469,7 +471,7 @@ export default function BookScreen() {
         emoji={emoji}
         title={service.title}
         sellerId={service.seller_id}
-        sellerName={seller?.full_name ?? ''}
+        sellerName={sellerId.name}
         sellerPath={seller?.avatar_path}
         rating={rating ? Number(rating) : null}
         tag={tag}

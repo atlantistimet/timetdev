@@ -16,6 +16,7 @@ export function ServiceHero({
   sellerId,
   sellerName,
   sellerPath,
+  sellerLogo,
   rating,
   tag,
   onBack,
@@ -29,6 +30,7 @@ export function ServiceHero({
   sellerId: string;
   sellerName: string;
   sellerPath?: string | null;
+  sellerLogo?: boolean;
   rating?: number | null;
   tag?: string | null;
   onBack: () => void;
@@ -61,7 +63,7 @@ export function ServiceHero({
       <Text style={[styles.title, { color: ink }]}>{cleanTitle(title)}</Text>
       <View style={styles.seller}>
         <ProfileTap userId={sellerId} style={styles.sellerTap}>
-          <Avatar name={sellerName} seed={sellerId} size={40} path={sellerPath} />
+          <Avatar name={sellerName} seed={sellerId} size={40} logo={sellerLogo} path={sellerPath} />
           <Text numberOfLines={1} style={[styles.sellerText, { color: ink }]}>
             {sellerName}
             {rating ? ` · ★ ${rating.toFixed(1).replace('.', ',')}` : ''}

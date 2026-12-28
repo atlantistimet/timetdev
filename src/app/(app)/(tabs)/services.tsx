@@ -5,6 +5,7 @@ import { Pressable } from '@/components/Pressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { identityOf, shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { ServiceCard } from '@/components/ServiceCard';
 import { Emoji } from '@/components/Emoji';
@@ -101,7 +102,7 @@ export default function ServicesScreen() {
       if (place && !sv?.places.includes(place)) return false;
       if (minRating !== null && Number(result.ratings[serviceId]?.rating_avg ?? 0) < minRating) return false;
       if (!q) return true;
-      return [title, seller?.full_name, seller?.handle, seller?.role_title, seller?.city].some((v) => v?.toLowerCase().includes(q));
+      return [title, seller?.full_name, seller?.trade_name, seller?.handle, seller?.role_title, seller?.city].some((v) => v?.toLowerCase().includes(q));
     };
     return {
       offers: result.offers.filter((o) => ok(o.seller_id, o.service_title, o.service_id, finalPriceCents(o), o.duration_min, o.discount_pct > 0)),
@@ -251,13 +252,13 @@ export default function ServicesScreen() {
             {nowPeople.map(({ seller, service }) => (
               <Pressable key={seller.id} accessibilityRole="button" onPress={() => openSeller(seller.id)} style={[styles.tile, { backgroundColor: pastelFor(seller.id) }]}>
                 <View style={styles.tileTop}>
-                  <Avatar name={seller.full_name} seed={seller.id} size={60} path={seller.avatar_path} />
+                  <Avatar name={identityOf(seller).name} seed={seller.id} size={60} logo={identityOf(seller).logo} path={identityOf(seller).path} />
                   <View style={styles.tileEmoji}>
                     <Emoji name={result.categories.find((c) => c.key === seller.categories[0])?.emoji} size={20} />
                   </View>
                 </View>
                 <View style={styles.tileBottom}>
-                  <Text numberOfLines={1} style={[styles.tileName, { color: theme.ink }]}>{seller.full_name.split(/\s+/)[0]}</Text>
+                  <Text numberOfLines={1} style={[styles.tileName, { color: theme.ink }]}>{shortName(identityOf(seller).name, identityOf(seller).logo)}</Text>
                   <Text numberOfLines={1} style={[styles.tileRole, { color: theme.ink }]}>{seller.role_title ?? ''}</Text>
                   <Pill label={priceLine(service)} tone="price" />
                 </View>
@@ -286,7 +287,7 @@ export default function ServicesScreen() {
               live={isAvailableNow(seller, now)}
               badge={r.badge}
               liveLabel={t('explore.nowShort')}
-              seller={seller ? { id: seller.id, name: seller.full_name, handle: seller.handle, avatar: seller.avatar_path } : null}
+              seller={seller ? { id: seller.id, name: identityOf(seller).name, handle: seller.handle, avatar: identityOf(seller).path, logo: identityOf(seller).logo } : null}
               rating={result.ratings[r.serviceId]?.rating_avg}
               {...quickFor(r)}
               onPress={r.onPress}

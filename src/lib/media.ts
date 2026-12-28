@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 
 export type MediaType = 'image' | 'video';
 export type MediaItem = { path: string; type: MediaType };
-export type Bucket = 'service-media' | 'media' | 'avatars';
+export type Bucket = 'service-media' | 'media' | 'avatars' | 'logos';
 
 export const MAX_MEDIA = 6;
 const IMAGE_MAX = 10 * 1024 * 1024;
@@ -65,9 +65,14 @@ export async function removeFiles(bucket: Bucket, paths: string[]): Promise<void
 }
 
 export const avatarUrl = (path: string | null | undefined): string | null => (path ? mediaUrl('avatars', path) : null);
+export const logoUrl = (path: string | null | undefined): string | null => (path ? mediaUrl('logos', path) : null);
 
-/** Scatta o sceglie dal rullino una foto quadrata, la carica in "avatars" e la imposta come foto profilo (togliendo la precedente). */
-export async function pickAndSetAvatar(userId: string, previousPath: string | null, source: 'camera' | 'library' = 'library'): Promise<{ path: string | null; errorKey: string | null }> {
+type SquareImage = { bucket: 'avatars' | 'logos'; column: 'avatar_path' | 'logo_path' };
+const AVATAR: SquareImage = { bucket: 'avatars', column: 'avatar_path' };
+const LOGO: SquareImage = { bucket: 'logos', column: 'logo_path' };
+
+/** Scatta o sceglie dal rullino un'immagine quadrata, la ricomprime, la carica nel bucket e la imposta sul profilo (togliendo la precedente). */
+async function pickAndSetSquare(cfg: SquareImage, userId: string, previousPath: string | null, source: 'camera' | 'library'): Promise<{ path: string | null; errorKey: string | null }> {
   try {
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 };
     if (source === 'camera') {
@@ -83,18 +88,28 @@ export async function pickAndSetAvatar(userId: string, previousPath: string | nu
     const data = await (await fetch(uri)).arrayBuffer();
     if (data.byteLength > AVATAR_MAX) return { path: null, errorKey: 'media.errors.imageSize' };
     const path = `${userId}/${Date.now()}.${EXTENSIONS[mime]}`;
-    const up = await supabase.storage.from('avatars').upload(path, data, { contentType: mime });
+    const up = await supabase.storage.from(cfg.bucket).upload(path, data, { contentType: mime });
     if (up.error) return { path: null, errorKey: 'errors.generic' };
-    const save = await supabase.from('profiles').update({ avatar_path: path }).eq('id', userId);
+    const save = await supabase.from('profiles').update({ [cfg.column]: path }).eq('id', userId);
     if (save.error) {
-      await removeFiles('avatars', [path]);
+      await removeFiles(cfg.bucket, [path]);
       return { path: null, errorKey: 'errors.generic' };
     }
-    if (previousPath) await removeFiles('avatars', [previousPath]);
+    if (previousPath) await removeFiles(cfg.bucket, [previousPath]);
     return { path, errorKey: null };
   } catch {
     return { path: null, errorKey: 'errors.generic' };
   }
+}
+
+export const pickAndSetAvatar = (userId: string, previousPath: string | null, source: 'camera' | 'library' = 'library') => pickAndSetSquare(AVATAR, userId, previousPath, source);
+export const pickAndSetLogo = (userId: string, previousPath: string | null, source: 'camera' | 'library' = 'library') => pickAndSetSquare(LOGO, userId, previousPath, source);
+
+export async function removeLogo(userId: string, path: string): Promise<string | null> {
+  const save = await supabase.from('profiles').update({ logo_path: null }).eq('id', userId);
+  if (save.error) return 'errors.generic';
+  await removeFiles('logos', [path]);
+  return null;
 }
 
 export async function removeAvatar(userId: string, path: string): Promise<string | null> {

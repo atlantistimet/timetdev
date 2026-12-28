@@ -1,5 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { Emoji } from '@/components/Emoji';
 import { Pressable } from '@/components/Pressable';
@@ -18,7 +19,7 @@ export type ServiceCardProps = {
   badge?: string | null;
   liveLabel: string;
   /** Persona che offre il servizio: se omessa (es. nel suo profilo) non compare la riga con avatar. */
-  seller?: { id: string; name: string; handle: string | null; avatar: string | null } | null;
+  seller?: { id: string; name: string; handle: string | null; avatar: string | null; logo?: boolean } | null;
   rating?: number | null;
   /** «Prenota subito» (venditore Disponibile ora e tempo sufficiente): bottone lime in fondo alla card. */
   quick?: { label: string; onPress: () => void } | null;
@@ -41,9 +42,9 @@ export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge,
         <Text numberOfLines={2} style={[styles.title, { color: theme.text }]}>{title}</Text>
         {seller ? (
           <ProfileTap userId={seller.id} handle={seller.handle} style={styles.who}>
-            <Avatar name={seller.name} seed={seller.id} size={20} path={seller.avatar} />
+            <Avatar name={seller.name} seed={seller.id} size={20} logo={seller.logo} path={seller.avatar} />
             <Text numberOfLines={1} style={[type.small, { color: theme.muted, flex: 1 }]}>
-              {seller.name.split(/\s+/)[0]}
+              {shortName(seller.name, !!seller.logo)}
               {rating ? ` · ★ ${Number(rating).toFixed(1).replace('.', ',')}` : ''}
             </Text>
           </ProfileTap>

@@ -37,7 +37,7 @@ src/app/                        schermate (Expo Router): ogni file è una route
     slot-links, slot-link-edit,
     availability, policies,
     policy-edit, transactions,
-    seller-profile (Profilo venditore)
+    seller-profile (Profilo venditore: utente, nome commerciale e logo, luogo, categorie)
     new-post, notifications,    social e account: nuovo post, notifiche, collegamenti (follower/seguiti), profili bloccati,
     connections, blocked,       assistenza, privacy e legale, eliminazione account
     support, legal,
@@ -119,6 +119,7 @@ Si applicano in ordine dal SQL editor di Supabase o con la Supabase CLI (`supaba
 | 0054 `place_fees` | Costi aggiuntivi del luogo con importi diversi: `profiles.space_fee_cents` (ricezione nel luogo del venditore, pubblica) accanto a `travel_fee_cents` (trasferta); `services.travel_fee_cents` nuovo e `services.space_fee_cents` ora nullable: null sul servizio = usa quello del profilo. Funzioni da ripubblicare insieme: `create-booking-payment`, `create-package-payment` |
 | 0055 `service_slot_step` | `services.slot_step_min` (null = passo generale del venditore, `profiles.slot_step_min`): ogni servizio può avere il proprio intervallo degli orari prenotabili (5, 15, 30, 45, 60, 75 min). |
 | 0056 `avatar_size_limit` | Limite dei file del bucket `avatars` da 2 a 10 MB (l'app riduce comunque la foto a 800 px). |
+| 0057 `identity_logo` | Identità del venditore: `profiles.logo_path` (bucket pubblico `logos`, 10 MB), `display_as` (`person` o `business`: cosa vedono gli altri, serve un nome commerciale), `first_name` e `last_name` (`full_name` resta il valore composto). |
 
 ## Avvio
 

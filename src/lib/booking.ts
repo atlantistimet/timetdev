@@ -4,6 +4,7 @@ import { type Place } from '@/lib/my-services';
 import { loadWindows } from '@/lib/availability';
 import { DEFAULT_SLOT_STEP, startsInWindows } from '@/lib/slots';
 import { romeToDate } from '@/lib/time';
+import { identityOf } from '@/lib/identity';
 import { supabase } from '@/lib/supabase';
 
 export type SlotService = {
@@ -245,6 +246,8 @@ export type MyBooking = {
   auto_no_show_at: string | null;
   client_avatar: string | null;
   seller_avatar: string | null;
+  /** True se il venditore appare come attività: l'immagine è il logo. */
+  seller_logo: boolean;
 };
 
 /** Prenotazioni dell'utente, fatte o ricevute (la policy di lettura mostra solo quelle in cui è coinvolto). */
@@ -252,14 +255,14 @@ export async function listMyBookings(): Promise<{ bookings: MyBooking[]; errorKe
   const { data, error } = await supabase
     .from('bookings')
     .select(
-      'id, client_id, seller_id, service_title, starts_at, ends_at, status, price_cents, refund_cents, place, client_address, extra_cents, seller_fee_cents, package_id, checked_in_at, auto_no_show_at, client:profiles!bookings_client_id_fkey(full_name, avatar_path), seller:profiles!bookings_seller_id_fkey(full_name, avatar_path)',
+      'id, client_id, seller_id, service_title, starts_at, ends_at, status, price_cents, refund_cents, place, client_address, extra_cents, seller_fee_cents, package_id, checked_in_at, auto_no_show_at, client:profiles!bookings_client_id_fkey(full_name, avatar_path), seller:profiles!bookings_seller_id_fkey(full_name, avatar_path, trade_name, logo_path, display_as)',
     )
     .order('starts_at', { ascending: false })
     .limit(100);
   if (error) return { bookings: [], errorKey: 'errors.generic' };
-  const rows = (data ?? []) as unknown as (Omit<MyBooking, 'client_name' | 'seller_name' | 'client_avatar' | 'seller_avatar'> & { client: { full_name: string; avatar_path: string | null } | null; seller: { full_name: string; avatar_path: string | null } | null })[];
+  const rows = (data ?? []) as unknown as (Omit<MyBooking, 'client_name' | 'seller_name' | 'client_avatar' | 'seller_avatar' | 'seller_logo'> & { client: { full_name: string; avatar_path: string | null } | null; seller: { full_name: string; avatar_path: string | null; trade_name: string | null; logo_path: string | null; display_as: string | null } | null })[];
   return {
-    bookings: rows.map(({ client, seller, ...b }) => ({ ...b, client_name: client?.full_name ?? null, seller_name: seller?.full_name ?? null, client_avatar: client?.avatar_path ?? null, seller_avatar: seller?.avatar_path ?? null })),
+    bookings: rows.map(({ client, seller, ...b }) => ({ ...b, client_name: client?.full_name ?? null, seller_name: seller ? identityOf(seller).name : null, client_avatar: client?.avatar_path ?? null, seller_avatar: seller ? identityOf(seller).path : null, seller_logo: seller ? identityOf(seller).logo : false })),
     errorKey: null,
   };
 }

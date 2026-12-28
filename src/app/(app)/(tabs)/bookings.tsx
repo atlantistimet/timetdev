@@ -4,6 +4,7 @@ import { Pressable } from '@/components/Pressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { OutcomeSheet } from '@/components/BookingSheets';
@@ -86,7 +87,7 @@ export default function BookingsScreen() {
   if (!bookings) return <LoadingView />;
 
   const mineOf = (b: MyBooking) => b.client_id === userId;
-  const otherOf = (b: MyBooking) => (mineOf(b) ? { id: b.seller_id, name: b.seller_name ?? '—', avatar: b.seller_avatar } : { id: b.client_id, name: b.client_name ?? '—', avatar: b.client_avatar });
+  const otherOf = (b: MyBooking) => (mineOf(b) ? { id: b.seller_id, name: b.seller_name ?? '—', avatar: b.seller_avatar, logo: b.seller_logo } : { id: b.client_id, name: b.client_name ?? '—', avatar: b.client_avatar, logo: false });
   const timeFmt = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' });
   const open = (b: MyBooking) => router.push({ pathname: '/session/[id]', params: { id: b.id } });
 
@@ -173,14 +174,14 @@ export default function BookingsScreen() {
               <Text style={[styles.liveBig, { color: theme.accent }]}>{`${liveMin}'`}</Text>
               <Text numberOfLines={1} style={[styles.cdSub, { color: theme.inkOn }]}>{next.service_title}</Text>
               <Text numberOfLines={1} style={[styles.cdSub, { color: theme.inkSoft }]}>
-                {t('checkin.agendaLiveSub', { name: otherOf(next).name.split(' ')[0], time: timeFmt.format(new Date(next.checked_in_at)), end: timeFmt.format(new Date(next.ends_at)) })}
+                {t('checkin.agendaLiveSub', { name: shortName(otherOf(next).name, otherOf(next).logo), time: timeFmt.format(new Date(next.checked_in_at)), end: timeFmt.format(new Date(next.ends_at)) })}
               </Text>
             </View>
           ) : (
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.cdLabel, { color: theme.accent }]}>{t('bookings.nextSession')}</Text>
               <Text style={[styles.cdBig, { color: theme.inkOn }]}>{countdownText}</Text>
-              <Text numberOfLines={1} style={[styles.cdSub, { color: theme.inkOn }]}>{`${next.service_title} · ${otherOf(next).name.split(' ')[0]}`}</Text>
+              <Text numberOfLines={1} style={[styles.cdSub, { color: theme.inkOn }]}>{`${next.service_title} · ${shortName(otherOf(next).name, otherOf(next).logo)}`}</Text>
             </View>
           )}
           <Ionicons name="chevron-forward" size={22} color={theme.inkOn} />
@@ -190,7 +191,7 @@ export default function BookingsScreen() {
       {tab === 'upcoming'
         ? noShows.map((b) => {
             const seller = b.seller_id === userId;
-            const name = otherOf(b).name.split(' ')[0];
+            const name = shortName(otherOf(b).name, otherOf(b).logo);
             const hours = Math.max(1, Math.ceil(noShowLeftMs(b, now) / 3_600_000));
             return (
               <View key={b.id} style={[styles.noShow, { backgroundColor: theme.errorSoft }]}>
@@ -229,7 +230,7 @@ export default function BookingsScreen() {
         <Pressable key={b.id} accessibilityRole="button" onPress={() => setOutcomeFor(b)} style={[styles.pending, { backgroundColor: theme.accent }]}>
           <Emoji name="raising_hands" size={32} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.pendingTitle, { color: theme.onAccent }]}>{t('bookings.pendingTitle', { name: otherOf(b).name.split(' ')[0] })}</Text>
+            <Text style={[styles.pendingTitle, { color: theme.onAccent }]}>{t('bookings.pendingTitle', { name: shortName(otherOf(b).name, otherOf(b).logo) })}</Text>
             <Text style={[styles.pendingSub, { color: theme.onAccent }]}>{b.service_title}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.onAccent} />
@@ -264,7 +265,7 @@ export default function BookingsScreen() {
               const sub = `${timeFmt.format(new Date(b.starts_at))} · ${o.name.split(' ')[0]} · ${role(b)}${tab === 'upcoming' ? '' : ` · ${t(`bookings.status.${b.status}`)}`}${b.package_id ? ` · ${t('bookings.package')}` : ''}`;
               return (
                 <Pressable key={b.id} accessibilityRole="button" onPress={() => open(b)} style={styles.item}>
-                  <ProfileTap userId={o.id}><Avatar name={o.name} seed={o.id} size={44} path={o.avatar} /></ProfileTap>
+                  <ProfileTap userId={o.id}><Avatar name={o.name} seed={o.id} size={44} path={o.avatar} logo={o.logo} /></ProfileTap>
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={[styles.itemTitle, { color: theme.text }]}>{b.service_title}</Text>
                     <Text numberOfLines={1} style={[styles.itemSub, { color: theme.muted }]}>{sub}</Text>

@@ -4,6 +4,7 @@ import { Pressable } from '@/components/Pressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { identityOf } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { Body, Button, LoadingView, Screen, Spacer, Title } from '@/components/ui';
@@ -94,6 +95,7 @@ export default function PublicProfileScreen() {
   const mine = session?.user.id === profile.id;
   const profileEmoji = categories.find((c) => c.key === seller?.categories[0])?.emoji ?? null;
   const where = [...new Set(services.flatMap((s) => s.places))];
+  const who = identityOf({ ...profile, avatar_path: seller?.avatar_path ?? profile.avatar_path });
   const callableNow = !!profile.available_until && new Date(profile.available_until).getTime() > nowMs;
   const rateService = services.find((s) => s.kind === 'per_minute');
   const bookable = services.filter((s) => s.kind !== 'per_minute');
@@ -180,11 +182,11 @@ export default function PublicProfileScreen() {
 
         <View style={styles.head}>
           <View style={[styles.ring, callableNow && { borderColor: GREEN }]}>
-            <Avatar name={profile.full_name} seed={profile.id} size={callableNow ? 96 : 108} round={callableNow ? 48 : 54} path={seller?.avatar_path} />
+            <Avatar name={who.name} seed={profile.id} size={callableNow ? 96 : 108} round={who.logo ? (callableNow ? 28 : 31) : callableNow ? 48 : 54} logo={who.logo} path={who.logo ? who.path : seller?.avatar_path} />
           </View>
           <View style={styles.headRight}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.name, { color: theme.text }]}>{profile.trade_name || profile.full_name}</Text>
-            {profile.trade_name || profile.role_title || profile.city ? <Text numberOfLines={1} style={[styles.sub, { color: theme.muted }]}>{[profile.trade_name ? profile.full_name : null, profile.role_title, profile.city].filter(Boolean).join(' · ')}</Text> : null}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.name, { color: theme.text }]}>{who.name}</Text>
+            {who.person || profile.role_title || profile.city ? <Text numberOfLines={1} style={[styles.sub, { color: theme.muted }]}>{[who.person, profile.role_title, profile.city].filter(Boolean).join(' · ')}</Text> : null}
             <View style={styles.counters}>
               <View style={styles.counter}>
                 <Text numberOfLines={1} style={[styles.numBig, { color: theme.text }]}>{String(stats?.sessions_count ?? 0)}</Text>
