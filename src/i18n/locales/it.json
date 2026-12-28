@@ -322,7 +322,8 @@
       "already_started": "La sessione è già iniziata.",
       "not_cancellable": "Questa prenotazione non si può più annullare.",
       "payment_in_progress": "Il pagamento è in corso: riprova tra un momento.",
-      "not_finished": "La sessione non è ancora finita."
+      "not_finished": "La sessione non è ancora finita.",
+      "extended": "Alla sessione è stato aggiunto tempo: non si può più annullare."
     },
     "tabUpcoming": "Prossime",
     "tabPast": "Passate",
@@ -1166,6 +1167,27 @@
       "endedTitle": "Sessione terminata",
       "endedBody": "Il tempo prenotato è finito. Puoi lasciare una mancia o una recensione dalla pagina della sessione.",
       "endedBack": "Vai alla sessione"
+    },
+    "extend": {
+      "title": "Aggiungi tempo",
+      "body": "Scegli quanto aggiungere: lo paghi adesso e la sessione prosegue senza interruzioni.",
+      "loading": "Controllo se il venditore è libero…",
+      "noneFree": "Il venditore non è libero subito dopo la fine: non si può aggiungere tempo.",
+      "payBody": "+{{minutes}} minuti · {{amount}}. Il documento fiscale resta uno solo, con il totale finale.",
+      "waiting": "Pagamento ricevuto, sto aggiungendo il tempo…",
+      "extended": "Tempo aggiunto alla sessione",
+      "errors": {
+        "not_extendable": "Questa sessione non si può prolungare.",
+        "not_in_progress": "La sessione non è in corso.",
+        "not_paid": "Il pagamento della sessione non è confermato.",
+        "doc_issued": "Il documento di questa sessione è già stato rilasciato: non si può aggiungere tempo.",
+        "seller_not_ready": "Il venditore non può ricevere altri pagamenti.",
+        "seller_blocked": "Il venditore non può ricevere altri pagamenti.",
+        "slot_unavailable": "Il venditore non è più libero dopo la fine.",
+        "payment_in_progress": "C'è già un pagamento in corso: riprova tra un momento.",
+        "declined": "Pagamento non riuscito. Riprova.",
+        "late": "Il pagamento è arrivato ma il tempo non è stato aggiunto: se non vedi il rimborso a breve, scrivici."
+      }
     }
   },
   "calls": {

@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { CallChat } from '@/components/CallChat';
 import { CallRoom } from '@/components/CallRoom';
+import { ExtendSessionSheet } from '@/components/ExtendSessionSheet';
 import { Pressable } from '@/components/Pressable';
 import { RoomClock } from '@/components/RoomClock';
 import { SheetModal } from '@/components/SheetModal';
 import { Button, ErrorText, LoadingView } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { bookingRoomToken, loadSession } from '@/lib/sessions';
+import { bookingRoomToken, extendOptions, loadBookingEnd, loadSession } from '@/lib/sessions';
 import { supabase } from '@/lib/supabase';
 import { fonts, useTheme } from '@/theme';
 
@@ -36,6 +37,9 @@ export default function BookingRoomScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [tries, setTries] = useState(0);
   const [hangupOpen, setHangupOpen] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [canExtend, setCanExtend] = useState(false);
+  const [extendedNote, setExtendedNote] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -72,6 +76,39 @@ export default function BookingRoomScreen() {
     };
   }, [id, tries]);
 
+  // la fine può spostarsi (qualcuno aggiunge tempo): si rilegge ogni 15 secondi e lo si dice con una riga
+  const endRef = useRef(0);
+  useEffect(() => {
+    endRef.current = times?.end ?? 0;
+  }, [times?.end]);
+  const applyEnd = useCallback((end: number) => {
+    if (end <= endRef.current) return;
+    endRef.current = end;
+    setTimes((cur) => (cur ? { ...cur, end } : cur));
+    setExtendedNote(true);
+  }, []);
+  useEffect(() => {
+    if (!id) return;
+    const poll = setInterval(() => void loadBookingEnd(id).then((end) => end && applyEnd(end)), 15_000);
+    return () => clearInterval(poll);
+  }, [id, applyEnd]);
+  useEffect(() => {
+    if (!extendedNote) return;
+    const hide = setTimeout(() => setExtendedNote(false), 7000);
+    return () => clearTimeout(hide);
+  }, [extendedNote]);
+  // il «+» c'è solo per il cliente e solo se la sessione si può prolungare (il server lo dice)
+  const clientView = !!me && !!other && other.id !== me && !!times;
+  const endMs = times?.end;
+  useEffect(() => {
+    if (!id || !clientView) return;
+    let alive = true;
+    void extendOptions(id).then((res) => alive && setCanExtend(!!res.data && res.data.options.length > 0));
+    return () => {
+      alive = false;
+    };
+  }, [id, clientView, endMs]);
+
   const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/bookings')), []);
   // linea caduta: ci si ricollega con un nuovo token (reason 2 = stessa identità aperta altrove, non si riprova)
   const reconnect = (reason?: number) => {
@@ -95,7 +132,9 @@ export default function BookingRoomScreen() {
         total={showTotal ? hms(total) : undefined}
         right={showTotal ? undefined : t('session.room.label')}
         progress={showTotal ? progress : undefined}
-        warn={secondsLeft > 0 && secondsLeft < 180 ? t('session.room.endingSoon', { time: mmss(secondsLeft) }) : undefined}
+        warn={extendedNote ? t('session.extend.extended') : secondsLeft > 0 && secondsLeft < 180 ? t('session.room.endingSoon', { time: mmss(secondsLeft) }) : undefined}
+        onAdd={canExtend && clientView ? () => setExtendOpen(true) : undefined}
+        addLabel={t('session.extend.title')}
       />
     ) : null;
 
@@ -119,6 +158,7 @@ export default function BookingRoomScreen() {
           myName={myName}
           autoClose={false}
           ring={secondsLeft !== null ? { secondsLeft, fraction: 1 - progress } : undefined}
+          onAddMinutes={canExtend && clientView ? () => setExtendOpen(true) : undefined}
           chat={other && me ? <CallChat me={me} otherId={other.id} /> : undefined}>
           {timerPill}
         </CallRoom>
@@ -130,6 +170,7 @@ export default function BookingRoomScreen() {
       ) : (
         <LoadingView />
       )}
+      {id && times ? <ExtendSessionSheet visible={extendOpen} bookingId={id} endMs={times.end} onClose={() => setExtendOpen(false)} onExtended={applyEnd} /> : null}
       <SheetModal visible={hangupOpen} onRequestClose={() => setHangupOpen(false)}>
         <View style={styles.scrim}>
           <View style={[styles.sheet, { backgroundColor: theme.surface }]}>

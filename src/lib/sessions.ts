@@ -168,3 +168,29 @@ export async function loadRoomOpen(me: string): Promise<{ id: string; title: str
   const id = identityOf(prof as { full_name: string; trade_name: string | null; logo_path: string | null; display_as: string | null } | null);
   return { id: hit.id, title: hit.service_title, starts_at: hit.starts_at, other: shortName(id.name, id.logo) };
 }
+
+export type ExtendOption = { minutes: number; amount_cents: number; available: boolean };
+const EXTEND_ERRORS = ['not_extendable', 'not_in_progress', 'not_paid', 'doc_issued', 'seller_not_ready', 'seller_blocked', 'slot_unavailable', 'payment_in_progress'];
+
+async function callExtend<T>(body: Record<string, unknown>): Promise<{ data: T | null; errorKey: string | null }> {
+  const { data, error } = await supabase.functions.invoke<T>('extend-booking', { body });
+  if (!error && data) return { data, errorKey: null };
+  if (error instanceof FunctionsHttpError) {
+    const res = (await error.context.json().catch(() => null)) as { error?: string } | null;
+    if (res?.error && EXTEND_ERRORS.includes(res.error)) return { data: null, errorKey: `session.extend.errors.${res.error}` };
+  }
+  return { data: null, errorKey: 'errors.generic' };
+}
+
+/** Quanto tempo si può aggiungere a una sessione in corso e quanto costa (solo il cliente; errore se non si può prolungare). */
+export const extendOptions = (bookingId: string) => callExtend<{ options: ExtendOption[] }>({ booking_id: bookingId });
+
+/** Prepara il pagamento del tempo in più; l'app lo paga con il pannello di Stripe e la fine si sposta quando Stripe conferma. */
+export const extendPay = (bookingId: string, minutes: number) =>
+  callExtend<{ payment_id: string; client_secret: string; stripe_account: string; amount_cents: number }>({ booking_id: bookingId, minutes });
+
+/** Fine attuale della prenotazione (cambia se qualcuno aggiunge tempo). */
+export async function loadBookingEnd(bookingId: string): Promise<number | null> {
+  const { data } = await supabase.from('bookings').select('ends_at').eq('id', bookingId).maybeSingle();
+  return data ? new Date((data as { ends_at: string }).ends_at).getTime() : null;
+}

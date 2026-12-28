@@ -8,7 +8,7 @@
 // La firma (Stripe-Signature) è obbligatoria: senza firma valida non si scrive nulla.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { syncAccountStatus } from '../_shared/account-sync.ts';
-import { StripeError, verifyStripeSignature } from '../_shared/stripe.ts';
+import { StripeError, stripeRequest, verifyStripeSignature } from '../_shared/stripe.ts';
 
 type StripeEvent = {
   id: string;
@@ -58,10 +58,24 @@ Deno.serve(async (req) => {
     const update = admin.from('payments')
       .update({ status, ...(status === 'captured' ? { captured_cents: intent.amount_received ?? 0 } : {}) })
       .eq('stripe_payment_intent_id', intent.id);
-    const { data: payment, error } = await (status === 'captured' ? update : update.neq('status', 'captured')).select('booking_id, package_id').maybeSingle();
+    const { data: payment, error } = await (status === 'captured' ? update : update.neq('status', 'captured')).select('id, booking_id, package_id, extends_booking_id, amount_cents, application_fee_cents, stripe_account_id, payer_id').maybeSingle();
     if (error) {
       console.error('Aggiornamento pagamento fallito', intent.id, error);
       return new Response('db error', { status: 500 });
+    }
+    if (payment?.extends_booking_id && status === 'captured') { // tempo aggiunto a una sessione: si sposta la fine, altrimenti si rimborsa
+      const { error: applyError } = await admin.rpc('apply_booking_extension', { p_payment: payment.id });
+      if (applyError) {
+        console.error('Prolungamento non applicabile, rimborso', payment.id, applyError.message);
+        try {
+          await stripeRequest('POST', '/v1/refunds', { payment_intent: intent.id, refund_application_fee: true, metadata: { booking_id: payment.extends_booking_id, reason: 'extension_failed' } },
+            { stripeAccount: payment.stripe_account_id, idempotencyKey: `timeet-ext-refund-${payment.id}` });
+        } catch (e) {
+          console.error('Rimborso del prolungamento fallito', payment.id, e instanceof StripeError ? JSON.stringify(e.body) : e);
+          return new Response('refund error', { status: 500 }); // Stripe riproverà
+        }
+        await admin.from('payments').update({ status: 'refunded', refunded_cents: payment.amount_cents, application_fee_refunded_cents: payment.application_fee_cents }).eq('id', payment.id);
+      }
     }
     if (payment?.booking_id && status === 'captured') { // prenotazione immediata: la sessione parte adesso, stessa durata
       const { data: b } = await admin.from('bookings').select('starts_at, ends_at, instant, status').eq('id', payment.booking_id).maybeSingle();

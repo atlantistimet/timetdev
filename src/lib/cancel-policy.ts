@@ -86,7 +86,7 @@ async function callCancel<T>(bookingId: string, preview: boolean): Promise<{ dat
   if (!error && data) return { data, errorKey: null };
   if (error instanceof FunctionsHttpError) {
     const body = (await error.context.json().catch(() => null)) as { error?: string } | null;
-    if (body?.error === 'already_started' || body?.error === 'not_cancellable' || body?.error === 'payment_in_progress') {
+    if (body?.error === 'already_started' || body?.error === 'not_cancellable' || body?.error === 'payment_in_progress' || body?.error === 'extended') {
       return { data: null, errorKey: `bookings.errors.${body.error}` };
     }
   }

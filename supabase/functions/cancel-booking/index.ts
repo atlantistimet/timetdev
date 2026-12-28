@@ -51,6 +51,10 @@ Deno.serve(async (req) => {
     .eq(booking.package_id ? 'package_id' : 'booking_id', booking.package_id ?? booking.id)
     .maybeSingle();
 
+  // con tempo aggiunto in corso d'opera la sessione non si annulla più (il rimborso delle parti va deciso a mano)
+  const { count: extensions } = await admin.from('payments').select('id', { count: 'exact', head: true }).eq('extends_booking_id', booking.id).eq('status', 'captured');
+  if ((extensions ?? 0) > 0) return json({ error: 'extended' }, 409);
+
   const pct =byClient ? refundPercent(booking.cancel_tiers as Tier[], startsAt) : 100;
   const paid = payment?.status === 'captured';
   // importo pagato per QUESTA sessione: per i pacchetti la sua quota del pagamento unico

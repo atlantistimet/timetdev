@@ -322,7 +322,8 @@
       "already_started": "The session has already started.",
       "not_cancellable": "This booking can no longer be cancelled.",
       "payment_in_progress": "Payment is in progress: try again in a moment.",
-      "not_finished": "The session hasn't finished yet."
+      "not_finished": "The session hasn't finished yet.",
+      "extended": "Time was added to this session: it can no longer be cancelled."
     },
     "tabUpcoming": "Upcoming",
     "tabPast": "Past",
@@ -1166,6 +1167,27 @@
       "endedTitle": "Session over",
       "endedBody": "Your booked time is up. You can leave a tip or a review from the session page.",
       "endedBack": "Go to the session"
+    },
+    "extend": {
+      "title": "Add time",
+      "body": "Choose how much to add: you pay now and the session carries on without interruption.",
+      "loading": "Checking if the seller is free…",
+      "noneFree": "The seller is not free right after the end: time can't be added.",
+      "payBody": "+{{minutes}} minutes · {{amount}}. There is still only one tax document, with the final total.",
+      "waiting": "Payment received, adding the time…",
+      "extended": "Time added to the session",
+      "errors": {
+        "not_extendable": "This session can't be extended.",
+        "not_in_progress": "The session is not in progress.",
+        "not_paid": "The session payment is not confirmed.",
+        "doc_issued": "The tax document for this session has already been issued: time can't be added.",
+        "seller_not_ready": "The seller can't receive more payments.",
+        "seller_blocked": "The seller can't receive more payments.",
+        "slot_unavailable": "The seller is no longer free after the end.",
+        "payment_in_progress": "A payment is already in progress: try again in a moment.",
+        "declined": "Payment failed. Try again.",
+        "late": "Your payment went through but the time was not added: if you don't see the refund soon, contact us."
+      }
     }
   },
   "calls": {
