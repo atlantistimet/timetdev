@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { CallChat } from '@/components/CallChat';
 import { CallRoom } from '@/components/CallRoom';
 import { Button, ErrorText, LoadingView } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -57,7 +58,7 @@ export default function BookingRoomScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: theme.ink }]}>
       {room ? (
-        <CallRoom serverUrl={room.url} token={room.token} onDisconnected={reconnect} onHangup={leave} name={other?.name} avatarPath={other?.avatar} seed={other?.id} />
+        <CallRoom serverUrl={room.url} token={room.token} onDisconnected={reconnect} onHangup={leave} name={other?.name} avatarPath={other?.avatar} seed={other?.id} chat={other && me ? <CallChat me={me} otherId={other.id} /> : undefined} />
       ) : errorKey ? (
         <View style={styles.err}>
           <ErrorText>{t(errorKey)}</ErrorText>
