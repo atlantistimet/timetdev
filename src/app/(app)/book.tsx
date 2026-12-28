@@ -51,6 +51,36 @@ import { type Place } from '@/lib/my-services';
 
 type Loaded = { service: SlotService; offer: Offer | null; link: SlotLink | null; slots: OpenSlot[]; tiers: Tier[]; sellerPlace: SellerPlace; photos: MediaItem[]; seller: Seller | null; rating: number | null; emoji: string | null; nowMs: number } | 'missing';
 
+/** Raggruppa gli orari di un giorno nelle fasce in cui il venditore è libero. Una pausa più lunga di una soglia (1 h o due step) apre una fascia nuova; oltre 5 ore si divide a metà. */
+function splitIntoBands(slots: OpenSlot[], durationMin: number): OpenSlot[][] {
+  if (slots.length === 0) return [];
+  const starts = slots.map((sl) => new Date(sl.starts_at).getTime());
+  const diffs = starts.slice(1).map((x, i) => x - starts[i]);
+  const step = diffs.length ? Math.min(...diffs) : 0;
+  const gap = Math.max(60 * 60_000, step * 2);
+  const raw: OpenSlot[][] = [[slots[0]]];
+  for (let i = 1; i < slots.length; i++) {
+    if (starts[i] - starts[i - 1] > gap) raw.push([slots[i]]);
+    else raw[raw.length - 1].push(slots[i]);
+  }
+  const maxSpan = 5 * 3_600_000 + durationMin * 60_000;
+  return raw.flatMap((band) => {
+    const span = new Date(band[band.length - 1].starts_at).getTime() - new Date(band[0].starts_at).getTime();
+    if (span <= maxSpan) return [band];
+    const mid = Math.ceil(band.length / 2);
+    return [band.slice(0, mid), band.slice(mid)];
+  });
+}
+
+/** «9–13»: dall'inizio del primo orario alla fine dell'ultimo (con i minuti solo se servono). */
+function bandLabel(band: OpenSlot[]): string {
+  const hm = (iso: string) => {
+    const d = new Date(iso);
+    return d.getMinutes() === 0 ? String(d.getHours()) : `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  return `${hm(band[0].starts_at)}–${hm(band[band.length - 1].ends_at)}`;
+}
+
 export default function BookScreen() {
   const { t, i18n } = useTranslation();
   const { serviceId, offerId, code, instant } = useLocalSearchParams<{ serviceId?: string; offerId?: string; code?: string; instant?: string }>();
@@ -66,6 +96,7 @@ export default function BookScreen() {
   const [paid, setPaid] = useState(false);
   const [declined, setDeclined] = useState(false);
   const [day, setDay] = useState<string | null>(null);
+  const [band, setBand] = useState<number | null>(null); // indice della fascia scelta nel giorno
   const [units, setUnits] = useState<number | null>(null); // blocchi di fila o minuti scelti (servizi con più durate)
   const [altSlots, setAltSlots] = useState<{ units: number; list: OpenSlot[] } | null>(null);
   const theme = useTheme();
@@ -235,7 +266,12 @@ export default function BookScreen() {
     return d;
   });
   const activeDay = day ?? strip.map(dayKey).find((k) => byDay.has(k)) ?? null;
-  const daySlots = activeDay ? byDay.get(activeDay) ?? [] : [];
+  const allDaySlots = activeDay ? byDay.get(activeDay) ?? [] : [];
+  // fasce = le finestre in cui il venditore è davvero libero quel giorno (di norma mattina e pomeriggio): una pausa lunga ne apre una nuova,
+  // una finestra molto lunga si divide in due. Sotto compaiono gli orari della fascia scelta.
+  const bandsOfDay = splitIntoBands(allDaySlots, durationMin);
+  const activeBand = band !== null && band < bandsOfDay.length ? band : 0;
+  const daySlots = bandsOfDay.length > 1 ? bandsOfDay[activeBand] : allDaySlots;
   const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' });
   const timeFmt = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' });
   const shortFmt = new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric' });
@@ -524,7 +560,7 @@ export default function BookScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: on, disabled: !has }}
                     disabled={!has}
-                    onPress={() => setDay(k)}
+                    onPress={() => { setDay(k); setBand(null); }}
                     style={[styles.dayTile, has ? { backgroundColor: on ? theme.ink : theme.surface } : styles.dayOff]}>
                     <Text style={[styles.dayName, { color: on ? theme.inkMuted : has ? theme.muted : '#9A9A94' }]}>{weekday.format(d)}</Text>
                     <Text style={[styles.dayNum, { color: on ? theme.inkOn : has ? theme.text : '#9A9A94' }]}>{d.getDate()}</Text>
@@ -532,6 +568,31 @@ export default function BookScreen() {
                 );
               })}
             </ScrollView>
+            {bandsOfDay.length > 1 ? (
+              <>
+                <Text style={[styles.bandLabel, { color: theme.muted }]}>{t('book.bandsLabel')}</Text>
+                <View style={[styles.bandMap, { backgroundColor: theme.fill }]}>
+                  {bandsOfDay.map((bd, i) => {
+                    const from = new Date(allDaySlots[0].starts_at).getTime();
+                    const total = new Date(allDaySlots[allDaySlots.length - 1].ends_at).getTime() - from;
+                    const left = ((new Date(bd[0].starts_at).getTime() - from) / total) * 100;
+                    const width = ((new Date(bd[bd.length - 1].ends_at).getTime() - new Date(bd[0].starts_at).getTime()) / total) * 100;
+                    return <View key={i} style={[styles.bandMapSeg, { left: `${left}%`, width: `${width}%`, backgroundColor: i === activeBand ? theme.ink : theme.accent }]} />;
+                  })}
+                </View>
+                <View style={styles.bands}>
+                  {bandsOfDay.map((bd, i) => {
+                    const on = i === activeBand;
+                    return (
+                      <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setBand(i)} style={[styles.band, { backgroundColor: on ? theme.ink : theme.surface }]}>
+                        <Text style={[styles.bandText, { color: on ? theme.inkOn : theme.text }]}>{bandLabel(bd)}</Text>
+                        <Text style={[styles.bandCount, { color: on ? theme.inkMuted : theme.muted }]}>{t('book.bandFree', { count: bd.length })}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
             <View style={styles.times}>
               {daySlots.map((slot) => {
                 const on = isPackage ? picked.includes(slot.starts_at) : slot.id === slotId;
@@ -614,6 +675,13 @@ const styles = StyleSheet.create({
   dayOff: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9C8C2' },
   dayName: { fontFamily: fonts.medium, fontSize: 12 },
   dayNum: { fontFamily: fonts.semibold, fontSize: 22 },
+  bandLabel: { fontFamily: fonts.medium, fontSize: 12, marginBottom: 6, marginLeft: 2 },
+  bandMap: { height: 8, borderRadius: 4, marginBottom: 12, marginHorizontal: 2 },
+  bandMapSeg: { position: 'absolute', top: 0, bottom: 0, borderRadius: 4 },
+  bands: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  band: { flex: 1, minHeight: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
+  bandText: { fontFamily: fonts.semibold, fontSize: 15 },
+  bandCount: { fontFamily: fonts.regular, fontSize: 12, marginTop: 1 },
   times: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 },
   timeCell: { width: '25%', padding: 3 },
   time: { height: 46, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

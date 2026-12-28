@@ -252,7 +252,10 @@
     "instantMaxBlocks_one": "{{count}} block",
     "instantMaxBlocks_other": "{{count}} blocks",
     "howLongNow": "How long · now",
-    "howManyNow": "Blocks in a row · now"
+    "howManyNow": "Blocks in a row · now",
+    "bandsLabel": "When they work",
+    "bandFree_one": "{{count}} free",
+    "bandFree_other": "{{count}} free"
   },
   "policy": {
     "title": "Cancellation policy",

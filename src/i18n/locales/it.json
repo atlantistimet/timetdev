@@ -252,7 +252,10 @@
     "instantMaxBlocks_one": "{{count}} blocco",
     "instantMaxBlocks_other": "{{count}} blocchi",
     "howLongNow": "Quanto dura · subito",
-    "howManyNow": "Quanti blocchi di fila · subito"
+    "howManyNow": "Quanti blocchi di fila · subito",
+    "bandsLabel": "Quando lavora",
+    "bandFree_one": "{{count}} libero",
+    "bandFree_other": "{{count}} liberi"
   },
   "policy": {
     "title": "Policy di cancellazione",
