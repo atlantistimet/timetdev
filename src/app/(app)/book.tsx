@@ -52,7 +52,7 @@ import { type Place } from '@/lib/my-services';
 type Loaded = { service: SlotService; offer: Offer | null; link: SlotLink | null; slots: OpenSlot[]; tiers: Tier[]; sellerPlace: SellerPlace; photos: MediaItem[]; seller: Seller | null; rating: number | null; emoji: string | null; nowMs: number } | 'missing';
 
 /** Raggruppa gli orari di un giorno nelle fasce in cui il venditore è libero. Una pausa più lunga di una soglia (1 h o due step) apre una fascia nuova; oltre 5 ore si divide a metà. */
-function splitIntoBands(slots: OpenSlot[], durationMin: number): OpenSlot[][] {
+function splitIntoBands(slots: OpenSlot[], __durationMin: number): OpenSlot[][] {
   if (slots.length === 0) return [];
   const starts = slots.map((sl) => new Date(sl.starts_at).getTime());
   const diffs = starts.slice(1).map((x, i) => x - starts[i]);
@@ -63,22 +63,25 @@ function splitIntoBands(slots: OpenSlot[], durationMin: number): OpenSlot[][] {
     if (starts[i] - starts[i - 1] > gap) raw.push([slots[i]]);
     else raw[raw.length - 1].push(slots[i]);
   }
-  const maxSpan = 5 * 3_600_000 + durationMin * 60_000;
+  // una finestra lunga si divide in parti uguali da circa 3 ore (oltre 4 ore di orari di partenza): 15:45–21:00 → due fasce
   return raw.flatMap((band) => {
     const span = new Date(band[band.length - 1].starts_at).getTime() - new Date(band[0].starts_at).getTime();
-    if (span <= maxSpan) return [band];
-    const mid = Math.ceil(band.length / 2);
-    return [band.slice(0, mid), band.slice(mid)];
+    if (span <= 4 * 3_600_000) return [band];
+    const parts = Math.ceil(span / (3 * 3_600_000));
+    const size = Math.ceil(band.length / parts);
+    return Array.from({ length: parts }, (_, i) => band.slice(i * size, (i + 1) * size)).filter((x) => x.length > 0);
   });
 }
 
 /** «9–13»: dall'inizio del primo orario alla fine dell'ultimo (con i minuti solo se servono). */
-function bandLabel(band: OpenSlot[]): string {
+function bandLabel(band: OpenSlot[], next?: OpenSlot[]): string {
   const hm = (iso: string) => {
     const d = new Date(iso);
     return d.getMinutes() === 0 ? String(d.getHours()) : `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
-  return `${hm(band[0].starts_at)}–${hm(band[band.length - 1].ends_at)}`;
+  // se la fascia successiva parte prima che questa finisca (finestra divisa) la fascia finisce dove inizia l'altra
+  const end = next && new Date(next[0].starts_at) < new Date(band[band.length - 1].ends_at) ? next[0].starts_at : band[band.length - 1].ends_at;
+  return `${hm(band[0].starts_at)}–${hm(end)}`;
 }
 
 export default function BookScreen() {
@@ -585,7 +588,7 @@ export default function BookScreen() {
                     const on = i === activeBand;
                     return (
                       <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setBand(i)} style={[styles.band, { backgroundColor: on ? theme.ink : theme.surface }]}>
-                        <Text style={[styles.bandText, { color: on ? theme.inkOn : theme.text }]}>{bandLabel(bd)}</Text>
+                        <Text style={[styles.bandText, { color: on ? theme.inkOn : theme.text }]}>{bandLabel(bd, bandsOfDay[i + 1])}</Text>
                         <Text style={[styles.bandCount, { color: on ? theme.inkMuted : theme.muted }]}>{t('book.bandFree', { count: bd.length })}</Text>
                       </Pressable>
                     );
