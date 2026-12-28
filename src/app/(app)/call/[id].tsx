@@ -299,10 +299,16 @@ export default function CallScreen() {
 
   if (call.status === 'active') {
     const progress = coveredUntil && startedMs ? Math.min(1, Math.max(0, (now - startedMs) / (coveredUntil - startedMs))) : 0;
-    // il tempo che resta sta nell'anello al centro della barra dei comandi; in alto restano il prezzo che sale e l'avviso di fine
+    // minuti e secondi in alto, prezzo che sale e barra; l'anello al centro della barra dei comandi mostra gli stessi minuti
     const timerCard = (
       <View style={styles.timerPill}>
-        <Text style={styles.timerPillPrice}>{isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}</Text>
+        <View style={styles.timerPillRow}>
+          <Text style={[styles.timerPillBig, { color: theme.accent }]}>{mmss(secondsLeft ?? 0)}</Text>
+          <Text style={styles.timerPillPrice}>{isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}</Text>
+        </View>
+        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
+          <View style={[styles.fillBar, { width: `${Math.round((1 - progress) * 100)}%`, backgroundColor: theme.accent }]} />
+        </View>
         {secondsLeft !== null && secondsLeft < 180 ? <Text style={styles.timerPillWarn}>{t(isClient && held < CALL_MAX_MIN ? 'calls.endingSoonAdd' : 'calls.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
       </View>
     );
