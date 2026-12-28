@@ -9,7 +9,7 @@ export type Bucket = 'service-media' | 'media' | 'avatars';
 export const MAX_MEDIA = 6;
 const IMAGE_MAX = 10 * 1024 * 1024;
 const VIDEO_MAX = 50 * 1024 * 1024;
-const AVATAR_MAX = 2 * 1024 * 1024;
+const AVATAR_MAX = 10 * 1024 * 1024;
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -66,25 +66,35 @@ export async function removeFiles(bucket: Bucket, paths: string[]): Promise<void
 
 export const avatarUrl = (path: string | null | undefined): string | null => (path ? mediaUrl('avatars', path) : null);
 
-/** Sceglie una foto quadrata, la carica in "avatars" e la imposta come foto profilo (togliendo la precedente). */
-export async function pickAndSetAvatar(userId: string, previousPath: string | null): Promise<{ path: string | null; errorKey: string | null }> {
-  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 });
-  if (picked.canceled || !picked.assets[0]) return { path: null, errorKey: null };
-  const asset = picked.assets[0];
-  const uri = await compressImage(asset.uri, asset.width, asset.height, 800);
-  const mime = uri === asset.uri && asset.mimeType && EXTENSIONS[asset.mimeType] && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
-  const blob = await (await fetch(uri)).blob();
-  if (blob.size > AVATAR_MAX) return { path: null, errorKey: 'media.errors.imageSize' };
-  const path = `${userId}/${Date.now()}.${EXTENSIONS[mime]}`;
-  const up = await supabase.storage.from('avatars').upload(path, blob, { contentType: mime });
-  if (up.error) return { path: null, errorKey: 'errors.generic' };
-  const save = await supabase.from('profiles').update({ avatar_path: path }).eq('id', userId);
-  if (save.error) {
-    await removeFiles('avatars', [path]);
+/** Scatta o sceglie dal rullino una foto quadrata, la carica in "avatars" e la imposta come foto profilo (togliendo la precedente). */
+export async function pickAndSetAvatar(userId: string, previousPath: string | null, source: 'camera' | 'library' = 'library'): Promise<{ path: string | null; errorKey: string | null }> {
+  try {
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 };
+    if (source === 'camera') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return { path: null, errorKey: 'media.errors.cameraDenied' };
+    }
+    const picked = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    if (picked.canceled || !picked.assets[0]) return { path: null, errorKey: null };
+    const asset = picked.assets[0];
+    // la foto del rullino può pesare molto: si riduce a 800 px e si ricomprime prima di caricarla
+    const uri = await compressImage(asset.uri, asset.width, asset.height, 800);
+    const mime = uri === asset.uri && asset.mimeType && EXTENSIONS[asset.mimeType] && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
+    const data = await (await fetch(uri)).arrayBuffer();
+    if (data.byteLength > AVATAR_MAX) return { path: null, errorKey: 'media.errors.imageSize' };
+    const path = `${userId}/${Date.now()}.${EXTENSIONS[mime]}`;
+    const up = await supabase.storage.from('avatars').upload(path, data, { contentType: mime });
+    if (up.error) return { path: null, errorKey: 'errors.generic' };
+    const save = await supabase.from('profiles').update({ avatar_path: path }).eq('id', userId);
+    if (save.error) {
+      await removeFiles('avatars', [path]);
+      return { path: null, errorKey: 'errors.generic' };
+    }
+    if (previousPath) await removeFiles('avatars', [previousPath]);
+    return { path, errorKey: null };
+  } catch {
     return { path: null, errorKey: 'errors.generic' };
   }
-  if (previousPath) await removeFiles('avatars', [previousPath]);
-  return { path, errorKey: null };
 }
 
 export async function removeAvatar(userId: string, path: string): Promise<string | null> {

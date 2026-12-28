@@ -647,7 +647,10 @@
     "feesHint": "Added to the price when the client comes to you or you go to them. You can set a different amount on each service.",
     "name": "Name",
     "linkPlaceholder": "Add",
-    "sellerNote": "Profession, trade name, place and fees are in the Seller area, under \"Seller profile\"."
+    "sellerNote": "Profession, trade name, place and fees are in the Seller area, under \"Seller profile\".",
+    "photoTitle": "Profile photo",
+    "photoCamera": "Take a photo",
+    "photoLibrary": "Choose from library"
   },
   "photos": {
     "title": "Photos",
@@ -802,8 +805,9 @@
     "remove": "Remove",
     "errors": {
       "limit": "Up to 6 photos and videos.",
-      "imageSize": "The photo is too large (max 10 MB).",
-      "videoSize": "The video is too large (max 50 MB)."
+      "imageSize": "The photo is too large (10 MB maximum).",
+      "videoSize": "The video is too large (max 50 MB).",
+      "cameraDenied": "To take a photo, allow camera access in iPhone Settings."
     }
   },
   "feed": {

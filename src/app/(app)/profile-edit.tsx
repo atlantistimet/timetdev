@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -62,10 +62,10 @@ export default function ProfileEditScreen() {
 
   if (!ready) return <LoadingView />;
 
-  const changeAvatar = async () => {
+  const setAvatar = async (source: 'camera' | 'library') => {
     if (!userId) return;
     setErrorKey(null);
-    const r = await pickAndSetAvatar(userId, avatarPath);
+    const r = await pickAndSetAvatar(userId, avatarPath, source);
     if (r.errorKey) setErrorKey(r.errorKey);
     else if (r.path) setAvatarPath(r.path);
   };
@@ -74,6 +74,16 @@ export default function ProfileEditScreen() {
     const failure = await removeAvatar(userId, avatarPath);
     if (failure) setErrorKey(failure);
     else setAvatarPath(null);
+  };
+  // l'icona sulla foto apre la scelta: scattare, scegliere dal rullino, (se c'è) togliere la foto
+  const changeAvatar = () => {
+    if (Platform.OS === 'web') return void setAvatar('library');
+    Alert.alert(t('profileEdit.photoTitle'), undefined, [
+      { text: t('profileEdit.photoCamera'), onPress: () => void setAvatar('camera') },
+      { text: t('profileEdit.photoLibrary'), onPress: () => void setAvatar('library') },
+      ...(avatarPath ? [{ text: t('profileEdit.photoRemove'), style: 'destructive' as const, onPress: () => void clearAvatar() }] : []),
+      { text: t('common.cancel'), style: 'cancel' as const },
+    ]);
   };
 
   const save = async () => {
@@ -98,18 +108,13 @@ export default function ProfileEditScreen() {
       <View style={styles.head}>
         <View>
           <Avatar name={fullName || '?'} seed={userId ?? undefined} size={72} path={avatarPath} />
-          <Pressable accessibilityRole="button" accessibilityLabel={avatarPath ? t('profileEdit.photoChange') : t('profileEdit.photoAdd')} onPress={() => void changeAvatar()} style={[styles.cam, { backgroundColor: theme.ink, borderColor: theme.bg }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={avatarPath ? t('profileEdit.photoChange') : t('profileEdit.photoAdd')} onPress={changeAvatar} style={[styles.cam, { backgroundColor: theme.ink, borderColor: theme.bg }]}>
             <Ionicons name="camera" size={14} color="#FFFFFF" />
           </Pressable>
         </View>
         <View style={styles.flex}>
           <Text style={[styles.title, { color: theme.text }]}>{t('profileEdit.title')}</Text>
           {handle ? <Text style={[styles.handle, { color: theme.muted }]}>@{handle.trim().toLowerCase()}</Text> : null}
-          {avatarPath ? (
-            <Pressable accessibilityRole="button" onPress={() => void clearAvatar()}>
-              <Text style={[styles.remove, { color: theme.muted }]}>{t('profileEdit.photoRemove')}</Text>
-            </Pressable>
-          ) : null}
         </View>
       </View>
 
@@ -135,7 +140,6 @@ const styles = StyleSheet.create({
   cam: { position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   title: { fontFamily: fonts.semibold, fontSize: 28, letterSpacing: -0.6 },
   handle: { fontFamily: fonts.regular, fontSize: 14, marginTop: 2 },
-  remove: { fontFamily: fonts.medium, fontSize: 13, marginTop: 6, textDecorationLine: 'underline' },
   card: { borderRadius: 20, paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
   rowLabel: { fontFamily: fonts.regular, fontSize: 14, width: 96 },

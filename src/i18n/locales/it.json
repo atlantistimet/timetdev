@@ -647,7 +647,10 @@
     "feesHint": "Si aggiungono al prezzo quando il cliente viene da te o quando vai tu. Su ogni servizio puoi mettere un importo diverso.",
     "name": "Nome",
     "linkPlaceholder": "Aggiungi",
-    "sellerNote": "Professione, nome commerciale, luogo e costi stanno nell'Area venditore, in «Profilo venditore»."
+    "sellerNote": "Professione, nome commerciale, luogo e costi stanno nell'Area venditore, in «Profilo venditore».",
+    "photoTitle": "Foto profilo",
+    "photoCamera": "Scatta una foto",
+    "photoLibrary": "Scegli dal rullino"
   },
   "photos": {
     "title": "Foto",
@@ -803,7 +806,8 @@
     "errors": {
       "limit": "Massimo 6 tra foto e video.",
       "imageSize": "La foto è troppo grande (massimo 10 MB).",
-      "videoSize": "Il video è troppo grande (massimo 50 MB)."
+      "videoSize": "Il video è troppo grande (massimo 50 MB).",
+      "cameraDenied": "Per scattare una foto serve il permesso della fotocamera, nelle Impostazioni dell'iPhone."
     }
   },
   "feed": {
