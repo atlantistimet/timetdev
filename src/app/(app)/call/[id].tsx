@@ -305,6 +305,8 @@ export default function CallScreen() {
     const timerCard = (
       <RoomClock
         elapsed={hms(elapsed)}
+        onAdd={isClient && held < CALL_MAX_MIN ? () => setAddOpen(true) : undefined}
+        addLabel={t('calls.addMinutes')}
         right={isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}
         warn={secondsLeft !== null && secondsLeft < 180 ? t(isClient && held < CALL_MAX_MIN ? 'calls.endingSoonAdd' : 'calls.endingSoon', { time: mmss(secondsLeft) }) : undefined}
       />

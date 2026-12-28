@@ -47,7 +47,6 @@ function Stage({ onHangup, name, avatarPath, seed, myName, children, chat, onAdd
           <CallButton icon={isCameraEnabled ? 'videocam' : 'videocam-off'} label={isCameraEnabled ? t('calls.camOff') : t('calls.camOn')} tone={isCameraEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setCameraEnabled(!isCameraEnabled)} />
           <CallButton icon="desktop-outline" label={isScreenShareEnabled ? t('calls.screenStop') : t('calls.screenShare')} tone={isScreenShareEnabled ? 'light' : 'glass'} onPress={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled).catch(() => {})} />
           {chat ? <CallButton icon="chatbubble" label={t('calls.chat')} tone={chatOpen ? 'light' : 'glass'} onPress={() => setChatOpen((v) => !v)} /> : null}
-          {onAddMinutes ? <CallButton icon="add" label={t('calls.addMinutes')} tone="accent" onPress={onAddMinutes} /> : null}
           <CallButton icon="call" label={t('calls.hangup')} tone="danger" wide rotate onPress={onHangup} />
         </>
       }
