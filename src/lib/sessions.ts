@@ -132,3 +132,35 @@ export async function printSummary(title: string, lines: string[]): Promise<void
   }
   await Share.share({ title, message: `${title}\n\n${lines.join('\n')}` });
 }
+
+/** Token per entrare nella stanza video di una sessione online (il server decide se è il momento e se si può). */
+export async function bookingRoomToken(bookingId: string): Promise<{ data: { url: string; token: string; room: string } | null; errorKey: string | null }> {
+  const { data, error } = await supabase.functions.invoke<{ url: string; token: string; room: string }>('booking-room-token', { body: { booking_id: bookingId } });
+  if (!error && data) return { data, errorKey: null };
+  if (error instanceof FunctionsHttpError) {
+    const body = (await error.context.json().catch(() => null)) as { error?: string } | null;
+    if (body?.error && ['too_early', 'too_late', 'not_paid', 'not_confirmed', 'not_online', 'livekit_not_configured'].includes(body.error)) return { data: null, errorKey: `session.roomErrors.${body.error}` };
+  }
+  return { data: null, errorKey: 'errors.generic' };
+}
+
+/** La prossima sessione online che si può già aprire (da 10 minuti prima dell'inizio a 15 dopo la fine), pagata e confermata. */
+export async function loadRoomOpen(me: string): Promise<{ id: string; title: string; starts_at: string } | null> {
+  const now = Date.now();
+  const { data } = await supabase.from('bookings')
+    .select('id, service_title, starts_at, ends_at, package_id')
+    .or(`client_id.eq.${me},seller_id.eq.${me}`)
+    .eq('place', 'online').eq('status', 'confirmed')
+    .lte('starts_at', new Date(now + 10 * 60_000).toISOString())
+    .gte('ends_at', new Date(now - 15 * 60_000).toISOString())
+    .order('starts_at').limit(5);
+  const rows = (data ?? []) as { id: string; service_title: string; starts_at: string; ends_at: string; package_id: string | null }[];
+  if (rows.length === 0) return null;
+  const ids = rows.map((r) => r.id);
+  const pkgs = rows.map((r) => r.package_id).filter((x): x is string => !!x);
+  const filter = [`booking_id.in.(${ids.join(',')})`, ...(pkgs.length ? [`package_id.in.(${pkgs.join(',')})`] : [])].join(',');
+  const { data: pays } = await supabase.from('payments').select('booking_id, package_id').eq('status', 'captured').or(filter);
+  const paid = (pays ?? []) as { booking_id: string | null; package_id: string | null }[];
+  const hit = rows.find((r) => paid.some((p) => p.booking_id === r.id || (!!r.package_id && p.package_id === r.package_id)));
+  return hit ? { id: hit.id, title: hit.service_title, starts_at: hit.starts_at } : null;
+}

@@ -1138,7 +1138,23 @@
     "soonNote": "Questa funzione arriverà presto.",
     "paymentSection": "Pagamento",
     "actionsSection": "Azioni",
-    "reviewSection": "Recensione"
+    "reviewSection": "Recensione",
+    "joinRoom": "Entra nella sessione",
+    "joinRoomHint": "Puoi entrare da 10 minuti prima dell'inizio.",
+    "roomErrors": {
+      "too_early": "Puoi entrare da 10 minuti prima dell'inizio.",
+      "too_late": "La sessione è terminata.",
+      "not_paid": "Il pagamento non è ancora confermato.",
+      "not_confirmed": "La prenotazione non è attiva.",
+      "not_online": "Questa sessione non è online.",
+      "livekit_not_configured": "Le videochiamate non sono ancora attive."
+    },
+    "banner": {
+      "soon": "La sessione online sta per iniziare",
+      "live": "In corso",
+      "join": "Entra",
+      "line": "{{title}} con {{name}}"
+    }
   },
   "calls": {
     "rateLine": "{{price}} al minuto",
@@ -1321,7 +1337,8 @@
       "fiscal_doc_late_seller": "Il documento di {{amount}} per {{what}} è in ritardo: rilascialo subito per non bloccare le nuove prenotazioni.",
       "fiscal_doc_late_client": "{{name}} non ha ancora rilasciato il documento per {{what}}. Se ti serve, segnalalo.",
       "fiscal_doc_available": "{{name}} ha rilasciato il documento per {{what}}.",
-      "selling_blocked": "Nuove prenotazioni sospese: hai documenti fiscali in ritardo. Rilasciali o contesta."
+      "selling_blocked": "Nuove prenotazioni sospese: hai documenti fiscali in ritardo. Rilasciali o contesta.",
+      "session_starting": "Tra pochi minuti: «{{title}}» con {{name}}. Tocca per entrare nella stanza."
     },
     "markRead": "Segna lette",
     "today": "Oggi",

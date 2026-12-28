@@ -6,6 +6,7 @@ const TEXTS: Record<Lang, Record<string, string>> = {
     booking_new: '{{name}} ha prenotato «{{title}}» per {{date}}.',
     package_new: '{{name}} ha acquistato il pacchetto «{{title}}».',
     booking_cancelled: '{{name}} ha annullato «{{title}}» del {{date}}.',
+    session_starting: 'Tra pochi minuti: «{{title}}» con {{name}} ({{date}}). Tocca per entrare nella stanza.',
     tip: '{{name}} ti ha lasciato una mancia di {{amount}}.',
     message: '{{name}} ti ha scritto ({{count}}).',
     comment: '{{name}} ha commentato il tuo post: «{{snippet}}»',
@@ -30,6 +31,7 @@ const TEXTS: Record<Lang, Record<string, string>> = {
   en: {
     booking_new: '{{name}} booked "{{title}}" for {{date}}.',
     package_new: '{{name}} bought the "{{title}}" package.',
+    session_starting: 'Starting soon: "{{title}}" with {{name}} ({{date}}). Tap to join the room.',
     booking_cancelled: '{{name}} cancelled "{{title}}" on {{date}}.',
     tip: '{{name}} left you a {{amount}} tip.',
     message: '{{name}} wrote to you ({{count}}).',

@@ -61,7 +61,7 @@ export default function NotificationsScreen() {
 
   const EMOJI: Record<string, string> = {
     review_shared: 'star', booking_new: 'party_popper', package_new: 'gift', booking_cancelled: 'calendar', tip: 'money_bag', message: 'speech_balloon', comment: 'speech_balloon',
-    follow: 'waving_hand', review: 'raising_hands', call_missed: 'telephone_receiver', availability_expiring: 'stopwatch', tag_request: 'heart_hands',
+    follow: 'waving_hand', review: 'raising_hands', call_missed: 'telephone_receiver', availability_expiring: 'stopwatch', session_starting: 'stopwatch', tag_request: 'heart_hands',
     review_reply: 'speech_balloon', tag_accepted: 'heart_hands', booking_no_show: 'stopwatch',
     fiscal_doc_new: 'memo', fiscal_credit_note: 'memo', fiscal_doc_reminder: 'stopwatch', fiscal_doc_late_seller: 'stopwatch',
     fiscal_doc_late_client: 'stopwatch', fiscal_doc_available: 'memo', selling_blocked: 'stopwatch',

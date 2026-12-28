@@ -1138,7 +1138,23 @@
     "soonNote": "This feature is coming soon.",
     "paymentSection": "Payment",
     "actionsSection": "Actions",
-    "reviewSection": "Review"
+    "reviewSection": "Review",
+    "joinRoom": "Join the session",
+    "joinRoomHint": "You can join from 10 minutes before it starts.",
+    "roomErrors": {
+      "too_early": "You can join from 10 minutes before it starts.",
+      "too_late": "The session has ended.",
+      "not_paid": "Payment is not confirmed yet.",
+      "not_confirmed": "The booking is not active.",
+      "not_online": "This session is not online.",
+      "livekit_not_configured": "Video calls are not enabled yet."
+    },
+    "banner": {
+      "soon": "Your online session is about to start",
+      "live": "In progress",
+      "join": "Join",
+      "line": "{{title}} with {{name}}"
+    }
   },
   "calls": {
     "rateLine": "{{price}} per minute",
@@ -1321,7 +1337,8 @@
       "fiscal_doc_late_seller": "The {{amount}} document for {{what}} is overdue: issue it now so new bookings aren't paused.",
       "fiscal_doc_late_client": "{{name}} hasn't issued the document for {{what}} yet. Report it if you need it.",
       "fiscal_doc_available": "{{name}} issued the document for {{what}}.",
-      "selling_blocked": "New bookings paused: you have overdue tax documents. Issue them or dispute."
+      "selling_blocked": "New bookings paused: you have overdue tax documents. Issue them or dispute.",
+      "session_starting": "Starting soon: \"{{title}}\" with {{name}}. Tap to join the room."
     },
     "markRead": "Mark read",
     "today": "Today",

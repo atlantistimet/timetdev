@@ -6,6 +6,7 @@ export const PUSH_CATEGORY: Record<string, PushCategory> = {
   booking_new: 'bookings',
   package_new: 'bookings',
   booking_cancelled: 'bookings',
+  session_starting: 'bookings',
   booking_no_show: 'bookings',
   message: 'messages',
   tip: 'payments',
