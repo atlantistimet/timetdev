@@ -27,7 +27,7 @@ function InfoRow({ label, last, ...input }: { label: string; last?: boolean } & 
 export default function ProfileEditScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { session, profile, reloadProfile } = useAuth();
+  const { session, profile, updateProfile } = useAuth();
   const userId = session?.user.id ?? null;
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -83,7 +83,7 @@ export default function ProfileEditScreen() {
     const failure = (await saveMyProfile(userId, { fullName, handle, city, bio })) ?? (await saveProfileLink(userId, link));
     setSaving(false);
     if (failure) return setErrorKey(failure);
-    reloadProfile();
+    updateProfile({ full_name: fullName.trim() });
     router.back();
   };
 

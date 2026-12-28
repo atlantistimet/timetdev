@@ -55,6 +55,8 @@ type AuthContextValue = {
   acceptTerms: () => Promise<string | null>;
   setLanguage: (lang: string) => Promise<void>;
   reloadProfile: () => void;
+  /** Aggiorna il profilo in memoria (per esempio il nome appena salvato) senza ricaricarlo né smontare le schermate. */
+  updateProfile: (changes: Partial<Profile>) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -255,6 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       acceptTerms,
       setLanguage,
       reloadProfile,
+      updateProfile,
     }),
     [
       session,
@@ -273,6 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       acceptTerms,
       setLanguage,
       reloadProfile,
+      updateProfile,
     ],
   );
 
