@@ -1,13 +1,13 @@
 // Ingresso nella stanza video di una sessione online prenotata (la stanza è LiveKit, come per le chiamate).
 // Corpo: { booking_id }. Risposta: { url, token, room }.
 // Possono entrare solo il cliente e il venditore di quella prenotazione, se la sessione è online, confermata e pagata,
-// da 10 minuti prima dell'inizio fino a 15 minuti dopo la fine. L'identità nella stanza è l'id dell'utente (mai dal corpo).
+// da 10 minuti prima dell'inizio fino alla fine. L'identità nella stanza è l'id dell'utente (mai dal corpo).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { livekitConfigured, livekitToken } from '../_shared/livekit.ts';
 
 const EARLY_MS = 10 * 60_000;
-const LATE_MS = 15 * 60_000;
+const LATE_MS = 0; // dopo la fine non si entra più
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });

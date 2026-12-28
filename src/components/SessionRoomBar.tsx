@@ -12,7 +12,7 @@ import { fonts, useTheme } from '@/theme';
 type Open = { id: string; title: string; starts_at: string; other: string };
 
 /**
- * Fascia lime ancorata in alto, da 10 minuti prima dell'inizio di una sessione online fino a 15 dopo la fine: porta nella stanza video.
+ * Fascia lime ancorata in alto, da 10 minuti prima dell'inizio di una sessione online fino alla fine: porta nella stanza video.
  * Sta nel flusso (spinge il contenuto verso il basso, non lo copre): sotto, le schermate vedono l'area sicura in alto già occupata dalla fascia.
  */
 export function SessionRoomShell({ children }: { children: ReactNode }) {

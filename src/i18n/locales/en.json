@@ -1162,7 +1162,10 @@
       "hangupBody": "The session goes on for the other person and you can rejoin while it lasts.",
       "hangupConfirm": "Leave",
       "endingSoon": "The session ends in {{time}}.",
-      "label": "Session"
+      "label": "Session",
+      "endedTitle": "Session over",
+      "endedBody": "Your booked time is up. You can leave a tip or a review from the session page.",
+      "endedBack": "Go to the session"
     }
   },
   "calls": {

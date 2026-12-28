@@ -10,6 +10,7 @@ import { Avatar } from '@/components/Avatar';
 import { PaymentForm } from '@/components/PaymentForm';
 import { Emoji } from '@/components/Emoji';
 import { CallChat } from '@/components/CallChat';
+import { RoomClock } from '@/components/RoomClock';
 import { CallRoom } from '@/components/CallRoom';
 import { Button, ErrorText, LoadingView, Screen, Spacer, Title } from '@/components/ui';
 import { fonts, pastelFor, useTheme } from '@/theme';
@@ -32,6 +33,8 @@ const MOODS: { key: CallMood; emoji: string }[] = [
   { key: 'bello', emoji: 'smiling_eyes' },
   { key: 'carica', emoji: 'fire' },
 ];
+/** Tempo trascorso: m:ss, oppure h:mm:ss oltre l'ora. */
+const hms = (seconds: number) => (seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** Una chiamata: squillo, conversazione e riepilogo. Lo stato vero sta sul server: qui si legge ogni 2 secondi e si manda un battito ogni 8. */
@@ -298,25 +301,19 @@ export default function CallScreen() {
   }
 
   if (call.status === 'active') {
-    const progress = coveredUntil && startedMs ? Math.min(1, Math.max(0, (now - startedMs) / (coveredUntil - startedMs))) : 0;
-    // minuti e secondi in alto, prezzo che sale e barra; l'anello al centro della barra dei comandi mostra gli stessi minuti
+    // in alto: tempo trascorso dall'inizio (con i secondi) e prezzo che sale; l'anello al centro (telefono) mostra il tempo che resta
     const timerCard = (
-      <View style={styles.timerPill}>
-        <View style={styles.timerPillRow}>
-          <Text style={[styles.timerPillBig, { color: theme.accent }]}>{mmss(secondsLeft ?? 0)}</Text>
-          <Text style={styles.timerPillPrice}>{isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}</Text>
-        </View>
-        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-          <View style={[styles.fillBar, { width: `${Math.round((1 - progress) * 100)}%`, backgroundColor: theme.accent }]} />
-        </View>
-        {secondsLeft !== null && secondsLeft < 180 ? <Text style={styles.timerPillWarn}>{t(isClient && held < CALL_MAX_MIN ? 'calls.endingSoonAdd' : 'calls.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
-      </View>
+      <RoomClock
+        elapsed={hms(elapsed)}
+        right={isClient ? fmt(clientCallTotal(call.rate_cents_per_min, billedNow)) : t('calls.minutesBilled', { minutes: billedNow })}
+        warn={secondsLeft !== null && secondsLeft < 180 ? t(isClient && held < CALL_MAX_MIN ? 'calls.endingSoonAdd' : 'calls.endingSoon', { time: mmss(secondsLeft) }) : undefined}
+      />
     );
     return (
       <View style={[styles.fill, { backgroundColor: theme.ink }]}>
         <View style={styles.live}>
           {room ? (
-            <CallRoom serverUrl={room.url} token={room.token} onDisconnected={reconnect} onHangup={confirmHangup} name={otherName} avatarPath={other?.avatar} seed={seed} myName={myName} chat={otherId ? <CallChat me={me} otherId={otherId} /> : undefined} onAddMinutes={isClient && held < CALL_MAX_MIN ? () => setAddOpen(true) : undefined} ring={secondsLeft !== null ? { secondsLeft, fraction: 1 - progress } : undefined}>
+            <CallRoom serverUrl={room.url} token={room.token} onDisconnected={reconnect} onHangup={confirmHangup} name={otherName} avatarPath={other?.avatar} seed={seed} myName={myName} chat={otherId ? <CallChat me={me} otherId={otherId} /> : undefined} onAddMinutes={isClient && held < CALL_MAX_MIN ? () => setAddOpen(true) : undefined} ring={secondsLeft !== null ? { secondsLeft, fraction: coveredUntil && startedMs ? 1 - Math.min(1, Math.max(0, (now - startedMs) / (coveredUntil - startedMs))) : 1 } : undefined}>
               {timerCard}
             </CallRoom>
           ) : callsSupported && !errorKey ? (

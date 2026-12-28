@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { CallChat } from '@/components/CallChat';
 import { CallRoom } from '@/components/CallRoom';
 import { Pressable } from '@/components/Pressable';
+import { RoomClock } from '@/components/RoomClock';
 import { SheetModal } from '@/components/SheetModal';
 import { Button, ErrorText, LoadingView } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { bookingRoomToken, loadSession } from '@/lib/sessions';
+import { supabase } from '@/lib/supabase';
 import { fonts, useTheme } from '@/theme';
 
+/** Tempo trascorso: m:ss, oppure h:mm:ss oltre l'ora. */
+const hms = (seconds: number) => (seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /**
@@ -28,6 +32,7 @@ export default function BookingRoomScreen() {
   const [other, setOther] = useState<{ name: string; avatar: string | null; id: string } | null>(null);
   const [myName, setMyName] = useState('');
   const [times, setTimes] = useState<{ start: number; end: number } | null>(null);
+  const [timed, setTimed] = useState(false); // sessione a tempo (durata scelta) o a blocchi/pacchetto (durata fissa)
   const [now, setNow] = useState(() => Date.now());
   const [tries, setTries] = useState(0);
   const [hangupOpen, setHangupOpen] = useState(false);
@@ -42,6 +47,7 @@ export default function BookingRoomScreen() {
       setOther({ name: p.full_name ?? '', avatar: p.avatar_path, id: p.id });
       setMyName(mine.full_name ?? '');
       setTimes({ start: new Date(s.starts_at).getTime(), end: new Date(s.ends_at).getTime() });
+      if (s.service_id) void supabase.from('services').select('pricing').eq('id', s.service_id).maybeSingle().then(({ data }) => alive && setTimed((data as { pricing?: string } | null)?.pricing === 'timed'));
     });
     return () => {
       alive = false;
@@ -69,30 +75,39 @@ export default function BookingRoomScreen() {
   const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/bookings')), []);
   // linea caduta: ci si ricollega con un nuovo token (reason 2 = stessa identità aperta altrove, non si riprova)
   const reconnect = (reason?: number) => {
-    if (reason === 2) return;
+    if (reason === 2 || ended) return;
     setRoom(null);
     setTimeout(() => setTries((n) => n + 1), 1500);
   };
 
+  // a fine sessione la stanza si chiude: niente riconnessioni e niente rientri
+  const ended = !!times && now >= times.end;
   const secondsLeft = times ? Math.max(0, Math.floor((times.end - now) / 1000)) : null;
   const progress = times && times.end > times.start ? Math.min(1, Math.max(0, (now - times.start) / (times.end - times.start))) : 0;
+  // in alto: tempo trascorso dall'inizio, con i secondi. Sul desktop, nelle sessioni a blocchi, «trascorso / totale» con la linea del tempo sotto.
+  const elapsed = times ? Math.max(0, Math.floor((now - times.start) / 1000)) : 0;
+  const total = times ? Math.max(0, Math.floor((times.end - times.start) / 1000)) : 0;
+  const showTotal = Platform.OS === 'web' && !timed;
   const timerPill =
     secondsLeft !== null ? (
-      <View style={styles.timerPill}>
-        <View style={styles.timerPillRow}>
-          <Text style={[styles.timerPillBig, { color: theme.accent }]}>{mmss(secondsLeft)}</Text>
-          <Text style={styles.timerPillPrice}>{t('session.room.label')}</Text>
-        </View>
-        <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-          <View style={[styles.fillBar, { width: `${Math.round((1 - progress) * 100)}%`, backgroundColor: theme.accent }]} />
-        </View>
-        {secondsLeft > 0 && secondsLeft < 180 ? <Text style={styles.timerPillWarn}>{t('session.room.endingSoon', { time: mmss(secondsLeft) })}</Text> : null}
-      </View>
+      <RoomClock
+        elapsed={hms(Math.min(elapsed, total))}
+        total={showTotal ? hms(total) : undefined}
+        right={showTotal ? undefined : t('session.room.label')}
+        progress={showTotal ? progress : undefined}
+        warn={secondsLeft > 0 && secondsLeft < 180 ? t('session.room.endingSoon', { time: mmss(secondsLeft) }) : undefined}
+      />
     ) : null;
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.ink }]}>
-      {room ? (
+      {ended ? (
+        <View style={styles.err}>
+          <Text style={[styles.sheetTitle, { color: '#FFFFFF' }]}>{t('session.room.endedTitle')}</Text>
+          <Text style={[styles.sheetSub, { color: 'rgba(255,255,255,0.7)' }]}>{t('session.room.endedBody')}</Text>
+          <Button title={t('session.room.endedBack')} onPress={() => (id ? router.replace({ pathname: '/session/[id]', params: { id } }) : leave())} />
+        </View>
+      ) : room ? (
         <CallRoom
           serverUrl={room.url}
           token={room.token}

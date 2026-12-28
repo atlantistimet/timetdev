@@ -1162,7 +1162,10 @@
       "hangupBody": "La sessione continua per l'altra persona e puoi rientrare finché dura.",
       "hangupConfirm": "Esci",
       "endingSoon": "La sessione termina tra {{time}}.",
-      "label": "Sessione"
+      "label": "Sessione",
+      "endedTitle": "Sessione terminata",
+      "endedBody": "Il tempo prenotato è finito. Puoi lasciare una mancia o una recensione dalla pagina della sessione.",
+      "endedBack": "Vai alla sessione"
     }
   },
   "calls": {

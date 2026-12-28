@@ -144,7 +144,7 @@ export async function bookingRoomToken(bookingId: string): Promise<{ data: { url
   return { data: null, errorKey: 'errors.generic' };
 }
 
-/** La prossima sessione online che si può già aprire (da 10 minuti prima dell'inizio a 15 dopo la fine), pagata e confermata. */
+/** La prossima sessione online che si può già aprire (da 10 minuti prima dell'inizio alla fine), pagata e confermata. */
 export async function loadRoomOpen(me: string): Promise<{ id: string; title: string; starts_at: string; other: string } | null> {
   const now = Date.now();
   const { data } = await supabase.from('bookings')
@@ -152,7 +152,7 @@ export async function loadRoomOpen(me: string): Promise<{ id: string; title: str
     .or(`client_id.eq.${me},seller_id.eq.${me}`)
     .eq('place', 'online').eq('status', 'confirmed')
     .lte('starts_at', new Date(now + 10 * 60_000).toISOString())
-    .gte('ends_at', new Date(now - 15 * 60_000).toISOString())
+    .gte('ends_at', new Date(now).toISOString())
     .order('starts_at').limit(5);
   const rows = (data ?? []) as { id: string; service_title: string; starts_at: string; ends_at: string; package_id: string | null; client_id: string; seller_id: string }[];
   if (rows.length === 0) return null;

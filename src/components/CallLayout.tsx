@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   chatHidden: { display: 'none' },
   barAbs: { position: 'absolute', left: MARGIN, right: MARGIN, alignItems: 'center' },
   barFlow: { marginHorizontal: MARGIN, marginTop: 4, alignItems: 'center' },
-  bar: { width: 306, height: BAR_H, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, shadowColor: '#151515', shadowOpacity: 0.18, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  bar: { minWidth: 306, height: BAR_H, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, shadowColor: '#151515', shadowOpacity: 0.18, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
   btn: { width: 54, height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   btnWide: { width: 54 },
 });

@@ -302,7 +302,7 @@ export default function SessionScreen() {
         />
         {s.description && !inProgress ? <Text style={[styles.desc, { color: theme.muted }]}>{s.description}</Text> : null}
         {s.place === 'domicilio' && s.client_address ? <Text style={[styles.desc, { color: theme.muted }]}>{s.client_address}</Text> : null}
-        {s.place === 'online' && s.status === 'confirmed' && s.paid && nowMs > 0 && nowMs <= new Date(s.ends_at).getTime() + 15 * 60_000 ? (
+        {s.place === 'online' && s.status === 'confirmed' && s.paid && nowMs > 0 && nowMs <= new Date(s.ends_at).getTime() ? (
           nowMs >= startD.getTime() - 10 * 60_000 ? (
             <Button title={t('session.joinRoom')} onPress={() => router.push({ pathname: '/room/[id]', params: { id: s.id } })} />
           ) : (
