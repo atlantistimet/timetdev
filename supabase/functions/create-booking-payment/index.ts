@@ -17,6 +17,7 @@ import { discountedCents, offerApplies, type Validity } from '../_shared/validit
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
 import { businessFor } from '../_shared/business.ts';
 import { cancelUnpaidAttempts } from '../_shared/retry.ts';
+import { checkHomeArea, cleanAddress, formatAddress } from '../_shared/geo.ts';
 
 type PI = { id: string; client_secret: string };
 
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return json({ error: 'unauthorized' }, 401);
   const user = userData.user;
 
-  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string; place?: string; client_address?: string; offer_id?: string; code?: string; instant?: boolean; slots?: number; duration_min?: number; as_business?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string; place?: string; client_address?: string; client_address_parts?: unknown; offer_id?: string; code?: string; instant?: boolean; slots?: number; duration_min?: number; as_business?: boolean };
   const instant = body.instant === true;
   if (instant && body.code) return json({ error: 'bad_request' }, 400);
   let startsAt = instant ? new Date() : body.starts_at ? new Date(body.starts_at) : null;
@@ -41,7 +42,9 @@ Deno.serve(async (req) => {
   }
   const place = body.place as 'online' | 'sede' | 'domicilio';
   if (!instant && startsAt.getTime() < Date.now()) return json({ error: 'in_the_past' }, 400);
-  if (place === 'domicilio' && !body.client_address?.trim()) return json({ error: 'address_required' }, 400);
+  // a domicilio serve l'indirizzo in campi separati (via, numero, CAP, città, provincia): la distanza si controlla più sotto
+  const clientAddress = place === 'domicilio' ? cleanAddress(body.client_address_parts) : null;
+  if (place === 'domicilio' && !clientAddress) return json({ error: 'address_required' }, 400);
 
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -133,7 +136,7 @@ Deno.serve(async (req) => {
   const endsAt = new Date(startsAt.getTime() + durationMin * 60_000);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, available_until, selling_blocked_at`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, receives_at_place, available_until, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     // fasce proprie dell'offerta, altrimenti policy predefinita del venditore (se non ne ha, vale la standard)
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
@@ -163,7 +166,16 @@ Deno.serve(async (req) => {
     if (!covered) return json({ error: 'slot_unavailable' }, 409);
   }
 
-  if (place === 'sede' && !seller!.place_address) return json({ error: 'place_not_offered' }, 400);
+  if (place === 'sede' && !seller!.receives_at_place) return json({ error: 'place_not_offered' }, 400);
+  // domicilio: l'indirizzo deve stare entro il raggio scelto dal venditore (distanza in linea d'aria dal centro del suo comune)
+  let distanceKm: number | null = null;
+  if (place === 'domicilio') {
+    const area = await checkHomeArea(admin, service.seller_id, clientAddress!);
+    if (area.status === 'not_offered') return json({ error: 'place_not_offered' }, 400);
+    if (area.status === 'not_found') return json({ error: 'address_not_found' }, 422);
+    if (area.status === 'out_of_area') return json({ error: 'out_of_area', distance_km: area.distance_km, radius_km: area.radius_km }, 422);
+    distanceKm = area.distance_km;
+  }
   // costi aggiuntivi: trasferta (profilo) a domicilio, spazio (servizio) nel luogo del venditore
   const extraCents = link
     ? place === 'domicilio' ? link.extra_travel_cents : place === 'sede' ? link.extra_space_cents : 0
@@ -177,7 +189,8 @@ Deno.serve(async (req) => {
     .insert({
       client_id: user.id, seller_id: service.seller_id, service_id: service.id, service_title: service.title,
       starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), place,
-      client_address: place === 'domicilio' ? body.client_address!.trim() : null,
+      client_address: clientAddress ? formatAddress(clientAddress) : null,
+      client_distance_km: distanceKm,
       price_cents: priceCents, extra_cents: extraCents,
       client_fee_cents: fees.clientFeeCents, seller_fee_cents: fees.sellerFeeCents,
       cancel_tiers: offerTiers ?? service.cancel_tiers ?? policy?.tiers ?? STANDARD_TIERS, source: link ? 'link' : 'app', slot_link_id: link?.id ?? null, instant,

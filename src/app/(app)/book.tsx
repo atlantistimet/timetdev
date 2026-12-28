@@ -8,6 +8,9 @@ import { useTranslation } from 'react-i18next';
 
 import { PaymentForm } from '@/components/PaymentForm';
 import { BusinessRow, useBusiness } from '@/components/BusinessRow';
+import { AddressFields } from '@/components/AddressFields';
+import { addressComplete, formatAddress } from '@/lib/address';
+import { EMPTY_ADDRESS, type AddressValue } from '@/lib/geo';
 import { f24DueDate } from '@/lib/f24';
 import { feeBreakdown } from '@/lib/pricing';
 import { identityOf, shortName } from '@/lib/identity';
@@ -16,7 +19,7 @@ import { ProfileTap } from '@/components/ProfileTap';
 import { Emoji } from '@/components/Emoji';
 import { ServiceHero } from '@/components/ServiceHero';
 import { TierLines } from '@/components/TierLines';
-import { ActionBar, Body, Button, ErrorText, LoadingView, Screen, Spacer, TextField, Title } from '@/components/ui';
+import { ActionBar, Body, Button, ErrorText, LoadingView, Screen, Spacer, Title } from '@/components/ui';
 import { loadCategories, loadSellerStats, loadSellers, type Seller } from '@/lib/explore';
 import { fonts, pastelFor, radius, useTheme } from '@/theme';
 import {
@@ -27,6 +30,7 @@ import {
   isTimed,
   loadExactSlot,
   loadLinkSlots,
+  checkHomeArea,
   loadOpenSlots,
   loadSellerPlace,
   loadLinkService,
@@ -36,6 +40,7 @@ import {
   priceFor,
   minutesLeftNow,
   timedOptions,
+  type AreaStatus,
   type OpenSlot,
   type PaymentIntentInfo,
   type SellerPlace,
@@ -71,7 +76,8 @@ export default function BookScreen() {
   const [slotId, setSlotId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]); // pacchetto: inizi (ISO) delle sessioni scelte
   const [place, setPlace] = useState<Place | null>(null);
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState<AddressValue>(EMPTY_ADDRESS);
+  const [area, setArea] = useState<{ key: string; result: AreaStatus | null } | null>(null);
   const [starting, setStarting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentIntentInfo | null>(null);
@@ -130,6 +136,23 @@ export default function BookScreen() {
   useEffect(() => {
     if (paid) void requestPushPrompt('client');
   }, [paid]);
+
+  // indirizzo a domicilio: appena è completo se ne chiede il verdetto al server (dentro o fuori dall'area del venditore)
+  const sellerForArea = loaded && loaded !== 'missing' ? loaded.service.seller_id : null;
+  useEffect(() => {
+    if (!sellerForArea || !addressComplete(address)) return;
+    const key = formatAddress(address);
+    let active = true;
+    const timer = setTimeout(() => {
+      void checkHomeArea(sellerForArea, address).then((result) => {
+        if (active) setArea({ key, result });
+      });
+    }, 700);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [sellerForArea, address]);
 
   useEffect(() => {
     if (!loaded || loaded === 'missing' || units === null) return;
@@ -203,10 +226,10 @@ export default function BookScreen() {
 
   const startPackage = async () => {
     if (!chosen || picked.length !== sessions) return;
-    if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
+    if (chosen === 'domicilio' && !areaOk) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createPackagePayment({ serviceId: service.id, startsAt: picked, place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, asBusiness: business.asBusiness });
+    const result = await createPackagePayment({ serviceId: service.id, startsAt: picked, place: chosen, clientAddress: chosen === 'domicilio' ? address : undefined, asBusiness: business.asBusiness });
     setStarting(false);
     if (result.payment) setPayment({ booking_id: '', ...result.payment });
     else setErrorKey(result.errorKey);
@@ -215,10 +238,10 @@ export default function BookScreen() {
   const start = async () => {
     const slot = slots.find((s) => s.id === slotId);
     if (!slot || !chosen) return;
-    if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
+    if (chosen === 'domicilio' && !areaOk) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createBookingPayment({ serviceId: link ? undefined : service.id, code: link?.code, startsAt: slot.starts_at, place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined, asBusiness: business.asBusiness });
+    const result = await createBookingPayment({ serviceId: link ? undefined : service.id, code: link?.code, startsAt: slot.starts_at, place: chosen, clientAddress: chosen === 'domicilio' ? address : undefined, offerId: offer?.id, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined, asBusiness: business.asBusiness });
     setStarting(false);
     if (result.payment) setPayment(result.payment);
     else setErrorKey(result.errorKey);
@@ -226,10 +249,10 @@ export default function BookScreen() {
 
   const startInstant = async () => {
     if (!chosen) return;
-    if (chosen === 'domicilio' && !address.trim()) return setErrorKey('book.errors.address_required');
+    if (chosen === 'domicilio' && !areaOk) return setErrorKey('book.errors.address_required');
     setStarting(true);
     setErrorKey(null);
-    const result = await createBookingPayment({ serviceId: service.id, startsAt: new Date().toISOString(), place: chosen, clientAddress: chosen === 'domicilio' ? address.trim() : undefined, offerId: offer?.id, instant: true, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined, asBusiness: business.asBusiness });
+    const result = await createBookingPayment({ serviceId: service.id, startsAt: new Date().toISOString(), place: chosen, clientAddress: chosen === 'domicilio' ? address : undefined, offerId: offer?.id, instant: true, slots: flexible && !timed ? u : undefined, durationMin: flexible && timed ? u : undefined, asBusiness: business.asBusiness });
     setStarting(false);
     if (result.payment) setPayment(result.payment);
     else setErrorKey(result.errorKey);
@@ -264,7 +287,25 @@ export default function BookScreen() {
   // azienda verso un venditore con ritenuta: si paga il netto (stessa formula del server)
   const withheldCents = business.withholding ? feeBreakdown({ priceCents: totalCents, vatRatePct: business.info.vat_rate, withholding: true }).withholdingCents : 0;
   const dueDay = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(f24DueDate(new Date()));
-  const ready = !!chosen && !business.incomplete && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
+  // domicilio: l'indirizzo si controlla sul server appena è completo; «Prenota» resta spento finché non è dentro l'area
+  const addrComplete = chosen === 'domicilio' && addressComplete(address);
+  const addrKey = addrComplete ? formatAddress(address) : '';
+  const areaState: 'idle' | 'checking' | 'ok' | 'out_of_area' | 'not_found' | 'error' = !addrComplete
+    ? 'idle'
+    : area?.key !== addrKey
+      ? 'checking'
+      : !area.result
+        ? 'error'
+        : area.result.status === 'ok' ? 'ok' : area.result.status === 'out_of_area' ? 'out_of_area' : 'not_found';
+  const areaOk = areaState === 'ok';
+  const areaResult = area?.key === addrKey ? area.result : null;
+  const areaMessage =
+    areaState === 'ok' && areaResult && 'distance_km' in areaResult ? t('book.areaOk', { km: areaResult.distance_km, radius: areaResult.radius_km })
+    : areaState === 'out_of_area' && areaResult && 'distance_km' in areaResult ? t('book.areaOut', { km: areaResult.distance_km, radius: areaResult.radius_km })
+    : areaState === 'not_found' ? t('book.areaNotFound')
+    : areaState === 'error' ? t('book.areaError')
+    : t('book.areaChecking');
+  const ready = !!chosen && (chosen !== 'domicilio' || areaOk) && !business.incomplete && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
   const caption = isInstant
     ? t('book.instantCaption')
     : isPackage
@@ -511,7 +552,15 @@ export default function BookScreen() {
         {chosen === 'domicilio' ? (
           <>
             {sellerPlace.service_area ? <Body muted>{t('book.area', { area: sellerPlace.service_area })}</Body> : null}
-            <TextField label={t('book.address')} value={address} onChangeText={setAddress} maxLength={200} hint={t('book.addressHint')} />
+            <Text style={[styles.addrTitle, { color: theme.text }]}>{t('book.address')}</Text>
+            <AddressFields value={address} onChange={setAddress} />
+            {addrComplete ? (
+              <View style={[styles.areaBox, areaOk ? { backgroundColor: theme.accent, borderColor: theme.ink } : areaState === 'checking' ? { backgroundColor: theme.surface, borderColor: 'transparent' } : { backgroundColor: '#FCEBEB', borderColor: '#A32D2D' }]}>
+                <Text style={[styles.areaText, { color: areaOk ? theme.onAccent : areaState === 'checking' ? theme.muted : '#791F1F' }]}>{areaMessage}</Text>
+              </View>
+            ) : (
+              <Text style={[styles.areaHint, { color: theme.muted }]}>{t('book.addressHint')}</Text>
+            )}
           </>
         ) : null}
         {extraCents > 0 ? (
@@ -595,6 +644,10 @@ export default function BookScreen() {
 }
 
 const styles = StyleSheet.create({
+  addrTitle: { fontFamily: fonts.semibold, fontSize: 15, marginTop: 6, marginBottom: 6 },
+  areaBox: { borderWidth: 2, borderRadius: 16, padding: 12, marginBottom: 8 },
+  areaText: { fontFamily: fonts.medium, fontSize: 14 },
+  areaHint: { fontFamily: fonts.regular, fontSize: 13, marginBottom: 8 },
   amount: { borderRadius: 28, padding: 16, gap: 8 },
   amountLabel: { fontFamily: fonts.semibold, fontSize: 13 },
   amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

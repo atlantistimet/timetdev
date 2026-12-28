@@ -193,7 +193,9 @@
       "not_enough_time": "The seller isn’t available for that long: choose a shorter duration.",
       "seller_blocked": "This seller has paused new bookings. Try again later.",
       "business_data_required": "Business details are missing",
-      "business_blocked": "This seller is subject to withholding tax: you can only buy as a private individual."
+      "business_blocked": "This seller is subject to withholding tax: you can only buy as a private individual.",
+      "address_not_found": "Address not found. Check street, number, postcode and city.",
+      "out_of_area": "The address is outside the seller's home-visit area."
     },
     "offersTitle": "Offers",
     "servicesSection": "Services",
@@ -202,7 +204,7 @@
     "sedeAt": "At: {{address}}",
     "sedeNoAddress": "The seller hasn't added an address yet.",
     "address": "Your address",
-    "addressHint": "Where the seller should come.",
+    "addressHint": "Enter where they should come: the check starts when all fields are filled.",
     "area": "Area covered: {{area}}",
     "extraSpace": "Space cost: {{amount}}",
     "extraTravel": "Travel: {{amount}}",
@@ -256,7 +258,12 @@
     "howLongNow": "How long · now",
     "howManyNow": "Blocks in a row · now",
     "bandFree_one": "{{count}} free",
-    "bandFree_other": "{{count}} free"
+    "bandFree_other": "{{count}} free",
+    "areaOk": "Inside the area: {{km}} km from the centre (maximum {{radius}} km).",
+    "areaOut": "Outside the area: you are {{km}} km from the centre and they travel up to {{radius}} km. Pick another place or address.",
+    "areaNotFound": "Address not found. Check street, number, postcode and city.",
+    "areaError": "I can't check the address right now. Try again shortly.",
+    "areaChecking": "Checking the address…"
   },
   "policy": {
     "title": "Cancellation policy",

@@ -193,7 +193,9 @@
       "not_enough_time": "Il venditore non è disponibile per tutta questa durata: scegline una più breve.",
       "seller_blocked": "Questo venditore ha sospeso le nuove prenotazioni. Riprova più avanti.",
       "business_data_required": "Mancano i dati dell'attività",
-      "business_blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto."
+      "business_blocked": "Con questo venditore si può acquistare solo come privato, perché è soggetto a ritenuta d'acconto.",
+      "address_not_found": "Indirizzo non trovato. Controlla via, numero, CAP e città.",
+      "out_of_area": "L'indirizzo è fuori dall'area a domicilio del venditore."
     },
     "offersTitle": "Offerte",
     "servicesSection": "Servizi",
@@ -202,7 +204,7 @@
     "sedeAt": "Presso: {{address}}",
     "sedeNoAddress": "Indirizzo del venditore non ancora indicato.",
     "address": "Il tuo indirizzo",
-    "addressHint": "Dove deve arrivare il venditore.",
+    "addressHint": "Scrivi dove ti raggiunge: il controllo parte quando i campi sono completi.",
     "area": "Zona coperta: {{area}}",
     "extraSpace": "Costo dello spazio: {{amount}}",
     "extraTravel": "Trasferta: {{amount}}",
@@ -256,7 +258,12 @@
     "howLongNow": "Quanto dura · subito",
     "howManyNow": "Quanti blocchi di fila · subito",
     "bandFree_one": "{{count}} libero",
-    "bandFree_other": "{{count}} liberi"
+    "bandFree_other": "{{count}} liberi",
+    "areaOk": "Dentro l'area: a {{km}} km dal centro (massimo {{radius}} km).",
+    "areaOut": "Fuori area: sei a {{km}} km dal centro e il venditore arriva fino a {{radius}} km. Scegli un altro luogo o un altro indirizzo.",
+    "areaNotFound": "Indirizzo non trovato. Controlla via, numero, CAP e città.",
+    "areaError": "Non riesco a controllare l'indirizzo adesso. Riprova tra poco.",
+    "areaChecking": "Controllo l'indirizzo…"
   },
   "policy": {
     "title": "Policy di cancellazione",

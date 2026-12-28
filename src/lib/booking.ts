@@ -4,6 +4,7 @@ import { type Place } from '@/lib/my-services';
 import { loadWindows } from '@/lib/availability';
 import { DEFAULT_SLOT_STEP, startsInWindows } from '@/lib/slots';
 import { romeToDate } from '@/lib/time';
+import type { AddressValue } from '@/lib/geo';
 import { identityOf } from '@/lib/identity';
 import { supabase } from '@/lib/supabase';
 
@@ -137,6 +138,14 @@ export async function loadServiceStep(sellerId: string, serviceId: string | null
   return loadSlotStep(sellerId);
 }
 
+export type AreaStatus = { status: 'ok' | 'out_of_area'; distance_km: number; radius_km: number } | { status: 'not_found' | 'not_offered' };
+
+/** L'indirizzo è dentro l'area a domicilio del venditore? La verifica sta sul server (OpenStreetMap); qui si chiede solo il verdetto. */
+export async function checkHomeArea(sellerId: string, address: AddressValue): Promise<AreaStatus | null> {
+  const { data, error } = await supabase.functions.invoke<AreaStatus>('check-address', { body: { seller_id: sellerId, address } });
+  return error || !data ? null : data;
+}
+
 /** Orari prenotabili nei prossimi 30 giorni: la disponibilità risolta (offerta → servizio → generale) è calcolata dal database. */
 export async function loadOpenSlots(sellerId: string, serviceId: string, offerId: string | null, durationMin: number): Promise<OpenSlot[]> {
   const now = Date.now();
@@ -171,6 +180,8 @@ export async function loadExactSlot(sellerId: string, startsAt: string, duration
 }
 
 const KNOWN_ERRORS = [
+  'address_not_found',
+  'out_of_area',
   'adult_required',
   'business_data_required',
   'business_blocked',
@@ -195,7 +206,7 @@ export async function createBookingPayment(input: {
   code?: string;
   startsAt: string;
   place: 'online' | 'sede' | 'domicilio';
-  clientAddress?: string;
+  clientAddress?: AddressValue;
   offerId?: string;
   instant?: boolean;
   slots?: number;
@@ -203,7 +214,7 @@ export async function createBookingPayment(input: {
   asBusiness?: boolean;
 }): Promise<{ payment: PaymentIntentInfo | null; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<PaymentIntentInfo>('create-booking-payment', {
-    body: { service_id: input.serviceId, code: input.code, starts_at: input.startsAt, place: input.place, client_address: input.clientAddress, offer_id: input.offerId, instant: input.instant, slots: input.slots, duration_min: input.durationMin, as_business: input.asBusiness },
+    body: { service_id: input.serviceId, code: input.code, starts_at: input.startsAt, place: input.place, client_address_parts: input.clientAddress, offer_id: input.offerId, instant: input.instant, slots: input.slots, duration_min: input.durationMin, as_business: input.asBusiness },
   });
   if (!error && data) return { payment: data, errorKey: null };
   if (error instanceof FunctionsHttpError) {
@@ -218,11 +229,11 @@ export async function createPackagePayment(input: {
   serviceId: string;
   startsAt: string[];
   place: 'online' | 'sede' | 'domicilio';
-  clientAddress?: string;
+  clientAddress?: AddressValue;
   asBusiness?: boolean;
 }): Promise<{ payment: { client_secret: string; stripe_account: string; amount_cents: number; withholding_cents?: number } | null; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<{ client_secret: string; stripe_account: string; amount_cents: number; withholding_cents?: number }>('create-package-payment', {
-    body: { service_id: input.serviceId, starts_at: input.startsAt, place: input.place, client_address: input.clientAddress, as_business: input.asBusiness },
+    body: { service_id: input.serviceId, starts_at: input.startsAt, place: input.place, client_address_parts: input.clientAddress, as_business: input.asBusiness },
   });
   if (!error && data) return { payment: data, errorKey: null };
   if (error instanceof FunctionsHttpError) {

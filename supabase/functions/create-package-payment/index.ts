@@ -11,6 +11,7 @@ import { STANDARD_TIERS } from '../_shared/cancel.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
 import { businessFor } from '../_shared/business.ts';
 import { cancelUnpaidAttempts } from '../_shared/retry.ts';
+import { checkHomeArea, cleanAddress, formatAddress } from '../_shared/geo.ts';
 
 type PI = { id: string; client_secret: string };
 
@@ -29,14 +30,15 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return json({ error: 'unauthorized' }, 401);
   const user = userData.user;
 
-  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string[]; place?: string; client_address?: string; as_business?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { service_id?: string; starts_at?: string[]; place?: string; client_address?: string; client_address_parts?: unknown; as_business?: boolean };
   const starts = Array.isArray(body.starts_at) ? body.starts_at.map((s) => new Date(s)) : [];
   if (!body.service_id || starts.length === 0 || starts.some((d) => Number.isNaN(d.getTime())) || !['online', 'sede', 'domicilio'].includes(body.place ?? '')) {
     return json({ error: 'bad_request' }, 400);
   }
   const place = body.place as 'online' | 'sede' | 'domicilio';
   if (starts.some((d) => d.getTime() < Date.now())) return json({ error: 'in_the_past' }, 400);
-  if (place === 'domicilio' && !body.client_address?.trim()) return json({ error: 'address_required' }, 400);
+  const clientAddress = place === 'domicilio' ? cleanAddress(body.client_address_parts) : null;
+  if (place === 'domicilio' && !clientAddress) return json({ error: 'address_required' }, 400);
 
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: me } = await admin.from('profiles').select('adult_confirmed_at').eq('id', user.id).maybeSingle();
@@ -58,7 +60,7 @@ Deno.serve(async (req) => {
   for (let i = 1; i < sorted.length; i++) if (sorted[i].getTime() < sorted[i - 1].getTime() + durationMin * 60_000) return json({ error: 'slot_unavailable' }, 409);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, selling_blocked_at`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, receives_at_place, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
   ]);
@@ -75,7 +77,15 @@ Deno.serve(async (req) => {
     if (coverError) { console.error('schedule_covers', coverError); return json({ error: 'server_error' }, 500); }
     if (!covered) return json({ error: 'slot_unavailable' }, 409);
   }
-  if (place === 'sede' && !seller!.place_address) return json({ error: 'place_not_offered' }, 400);
+  if (place === 'sede' && !seller!.receives_at_place) return json({ error: 'place_not_offered' }, 400);
+  let distanceKm: number | null = null;
+  if (place === 'domicilio') {
+    const area = await checkHomeArea(admin, service.seller_id, clientAddress!);
+    if (area.status === 'not_offered') return json({ error: 'place_not_offered' }, 400);
+    if (area.status === 'not_found') return json({ error: 'address_not_found' }, 422);
+    if (area.status === 'out_of_area') return json({ error: 'out_of_area', distance_km: area.distance_km, radius_km: area.radius_km }, 422);
+    distanceKm = area.distance_km;
+  }
 
   const extraEach = place === 'domicilio' ? (service.travel_fee_cents ?? seller!.travel_fee_cents) : place === 'sede' ? (service.space_fee_cents ?? seller!.space_fee_cents) : 0; // del servizio se c'è, altrimenti del profilo (0054)
   const baseTotal = service.price_cents! + extraEach * sessions;
@@ -95,7 +105,8 @@ Deno.serve(async (req) => {
     const { data: booking, error } = await admin.from('bookings').insert({
       client_id: user.id, seller_id: service.seller_id, service_id: service.id, service_title: service.title,
       starts_at: startsAt.toISOString(), ends_at: new Date(startsAt.getTime() + durationMin * 60_000).toISOString(), place,
-      client_address: place === 'domicilio' ? body.client_address!.trim() : null,
+      client_address: clientAddress ? formatAddress(clientAddress) : null,
+      client_distance_km: distanceKm,
       price_cents: priceParts[i], extra_cents: extraEach,
       client_fee_cents: clientFeeParts[i], seller_fee_cents: sellerFeeParts[i],
       cancel_tiers: tiers, source: 'app', package_id: packageId,
