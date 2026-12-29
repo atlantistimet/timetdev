@@ -58,6 +58,7 @@ export function AreaFormSheet({ visible, area, sellerId, onClose, onSaved }: { v
   return (
     <SheetModal visible={visible} onRequestClose={onClose}>
       <View style={styles.scrim}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} style={StyleSheet.absoluteFill} />
         <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
           <View style={[styles.grabber, { backgroundColor: theme.fill }]} />
           <Text style={[styles.title, { color: theme.text }]}>{t(area ? 'places.editArea' : 'places.newArea')}</Text>
@@ -81,6 +82,9 @@ export function AreaFormSheet({ visible, area, sellerId, onClose, onSaved }: { v
               <Text style={[styles.btnText, { color: theme.danger }]}>{t('places.delete')}</Text>
             </Pressable>
           ) : null}
+          <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} style={[styles.btn, { backgroundColor: theme.bg }]}>
+            <Text style={[styles.btnText, { color: theme.text }]}>{t('common.cancel')}</Text>
+          </Pressable>
         </View>
       </View>
     </SheetModal>
