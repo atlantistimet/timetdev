@@ -263,7 +263,8 @@
     "areaOut": "Outside the area: you are {{km}} km from the centre and they travel up to {{radius}} km. Pick another place or address.",
     "areaNotFound": "Address not found. Check street, number, postcode and city.",
     "areaError": "I can't check the address right now. Try again shortly.",
-    "areaChecking": "Checking the address…"
+    "areaChecking": "Checking the address…",
+    "homeIn": "At home · {{city}}"
   },
   "policy": {
     "title": "Cancellation policy",
@@ -431,7 +432,9 @@
       "spaceFee": "Invalid space cost.",
       "includes": "Max 8 items, each up to 80 characters.",
       "sessions": "Sessions must be between 2 and 50.",
-      "travelFee": "Invalid travel fee."
+      "travelFee": "Invalid travel fee.",
+      "placeNeeded": "Pick the place where you host.",
+      "areaNeeded": "Pick the city for home visits."
     },
     "policyCustom": "own policy",
     "policyCustomLabel": "Customize for this offer",
@@ -620,7 +623,45 @@
   "places": {
     "online": "Online",
     "sede": "At my place",
-    "domicilio": "At your address"
+    "domicilio": "At your address",
+    "title": "Places",
+    "tabPlaces": "Where I host · {{count}}",
+    "tabAreas": "Home visits · {{count}}",
+    "placesHint": "The places where you receive clients. Each service picks one.",
+    "areasHint": "The cities where you visit clients, with the radius and the travel fee. Each service picks one.",
+    "addPlace": "Add a place",
+    "addArea": "Add a city",
+    "feeChip": "Space {{amount}}",
+    "travelChip": "Travel {{amount}}",
+    "noFee": "No extra cost",
+    "servicesCount_one": "{{count}} service",
+    "servicesCount_other": "{{count}} services",
+    "areaSub": "Within {{km}} km of the centre",
+    "newPlace": "New place",
+    "editPlace": "Edit place",
+    "newArea": "New city",
+    "editArea": "Edit city",
+    "name": "Place name",
+    "nameHint": "Clients see it, for example \"Studio Doni\".",
+    "fee": "Space fee (€, optional)",
+    "feeHint": "Added to the price of the services held here.",
+    "privacy": "Clients only see street and city: the full address is shown once the booking is made.",
+    "save": "Save",
+    "delete": "Delete",
+    "areaCity": "City",
+    "areaCityHint": "Type the town and pick it from the list: the radius starts from its centre.",
+    "radius": "How far you travel",
+    "travelFee": "Travel fee (€, optional)",
+    "travelFeeHint": "Added to the price of home visits in this city.",
+    "errors": {
+      "name": "Write the name of the place.",
+      "address": "Complete the address: street, number, postcode, city and province.",
+      "fee": "The fee is not valid.",
+      "tooMany": "You can have 10 places at most.",
+      "inUse": "A service uses this place: change it in the service first.",
+      "areaCity": "Pick the city from the list.",
+      "areaRadius": "Pick the radius."
+    }
   },
   "profileEdit": {
     "title": "Profile",
@@ -1521,7 +1562,13 @@
     "skipForNow": "Skip for now",
     "travelFee": "Travel fee in euros (optional)",
     "stepHint": "How often a bookable time starts for this service. Your general setting, in Availability, is: {{step}}.",
-    "stepGeneral": "Same as general"
+    "stepGeneral": "Same as general",
+    "pickPlace": "Place",
+    "pickPlaceEmpty": "Pick a place",
+    "createPlace": "Create a new place",
+    "pickArea": "Home-visit city",
+    "pickAreaEmpty": "Pick a city",
+    "createArea": "Add a city"
   },
   "safety": {
     "report": "Report",
@@ -2182,7 +2229,8 @@
     "radius": "Maximum radius",
     "travelFee": "Fee per home visit in this area (€)",
     "radiusHint": "Clients must enter their address before booking: beyond the radius they cannot book a home visit.",
-    "fieldTitle": "Profession and field"
+    "fieldTitle": "Profession and field",
+    "placesHint": "Where you host and the cities where you do home visits, with their costs."
   },
   "address": {
     "street": "Street",
@@ -2192,5 +2240,18 @@
     "province": "Prov.",
     "credit": "Suggestions: OpenStreetMap",
     "pickCity": "Pick the town from the list."
+  },
+  "map": {
+    "credit": "© OpenStreetMap"
+  },
+  "placeCard": {
+    "homeTitle": "{{city}} and around · {{km}} km",
+    "homeLabel": "Service area",
+    "homeNote": "The professional comes to the address you give.",
+    "addressNote": "Full address after booking",
+    "service": "Service",
+    "space": "Use of the space",
+    "home": "Home visit",
+    "perHour": "{{amount}} / hour"
   }
 }

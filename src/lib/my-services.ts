@@ -11,9 +11,9 @@ export type MyService = {
   cancel_tiers: Tier[] | null;
   places: Place[];
   includes: string[];
-  /** Null = usa il costo del profilo (migrazione 0054). */
-  space_fee_cents: number | null;
-  travel_fee_cents: number | null;
+  /** Luogo di ricevimento e area a domicilio scelti dal servizio (migrazione 0063): da lì vengono indirizzo e costi. */
+  place_id: string | null;
+  area_id: string | null;
   /** Null = passo generale del venditore (migrazione 0055). */
   slot_step_min: number | null;
   kind: 'slot' | 'package' | 'per_minute';
@@ -29,7 +29,7 @@ export type MyService = {
 export type Place = 'online' | 'sede' | 'domicilio';
 export const PLACES: Place[] = ['online', 'sede', 'domicilio'];
 
-const COLUMNS = 'id, title, description, price_cents, duration_min, active, cancel_tiers, places, includes, space_fee_cents, travel_fee_cents, slot_step_min, kind, sessions, rate_cents_per_min, category_key, pricing, max_consecutive, max_duration_min, deleted_at';
+const COLUMNS = 'id, title, description, price_cents, duration_min, active, cancel_tiers, places, includes, place_id, area_id, slot_step_min, kind, sessions, rate_cents_per_min, category_key, pricing, max_consecutive, max_duration_min, deleted_at';
 
 /** Servizi del venditore (anche quelli in pausa). Di norma solo a slot: offerte e link non valgono per i pacchetti. */
 export async function listMyServices(sellerId: string, kinds: ('slot' | 'package' | 'per_minute')[] = ['slot'], includeTimed = kinds.length > 1): Promise<{ services: MyService[]; errorKey: string | null }> {
@@ -82,8 +82,8 @@ export async function saveService(input: {
   cancelTiers: Tier[] | null;
   places: Place[];
   includes: string[];
-  spaceFeeCents: number | null;
-  travelFeeCents: number | null;
+  placeId: string | null;
+  areaId: string | null;
   slotStepMin?: number | null;
   kind?: 'slot' | 'package' | 'per_minute';
   sessions?: number | null;
@@ -96,7 +96,7 @@ export async function saveService(input: {
   if (input.kind === 'per_minute') {
     const perMinute = {
       title: input.title.trim(), description: input.description.trim() || null, includes: input.includes, active: input.active,
-      category_key: input.categoryKey ?? null, rate_cents_per_min: input.rateCents ?? null, min_minutes: 5, max_minutes: 60, places: ['online'] as Place[], price_cents: null, duration_min: null, sessions: null, cancel_tiers: null, space_fee_cents: null, travel_fee_cents: null,
+      category_key: input.categoryKey ?? null, rate_cents_per_min: input.rateCents ?? null, min_minutes: 5, max_minutes: 60, places: ['online'] as Place[], price_cents: null, duration_min: null, sessions: null, cancel_tiers: null, place_id: null, area_id: null,
     };
     const { data, error } = input.id
       ? await supabase.from('services').update(perMinute).eq('id', input.id).select('id').single()
@@ -112,8 +112,8 @@ export async function saveService(input: {
     cancel_tiers: input.cancelTiers,
     places: input.places,
     includes: input.includes,
-    space_fee_cents: input.places.includes('sede') ? input.spaceFeeCents : null,
-    travel_fee_cents: input.places.includes('domicilio') ? input.travelFeeCents : null,
+    place_id: input.places.includes('sede') ? input.placeId : null,
+    area_id: input.places.includes('domicilio') ? input.areaId : null,
     slot_step_min: input.slotStepMin ?? null,
     sessions: input.kind === 'package' ? input.sessions ?? null : null,
     category_key: input.categoryKey ?? null,
@@ -128,6 +128,15 @@ export async function saveService(input: {
 }
 
 /** Crea al volo un servizio a slot (da offerta o da link): solo titolo, prezzo, durata e luoghi; il resto si completa dopo da "I miei servizi". */
+/** Il primo luogo e la prima area del venditore: i servizi creati al volo partono da lì (si cambiano da «I miei servizi»). */
+async function defaultPlaceAndArea(sellerId: string, places: Place[]): Promise<{ place_id: string | null; area_id: string | null }> {
+  const [p, a] = await Promise.all([
+    places.includes('sede') ? supabase.from('seller_places').select('id').eq('seller_id', sellerId).order('position').order('created_at').limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    places.includes('domicilio') ? supabase.from('seller_areas').select('id').eq('seller_id', sellerId).order('position').order('created_at').limit(1).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  return { place_id: (p.data as { id: string } | null)?.id ?? null, area_id: (a.data as { id: string } | null)?.id ?? null };
+}
+
 export async function createQuickService(input: {
   sellerId: string;
   title: string;
@@ -135,9 +144,11 @@ export async function createQuickService(input: {
   durationMin: number;
   places: Place[];
 }): Promise<{ service: MyService | null; errorKey: string | null }> {
+  const defaults = await defaultPlaceAndArea(input.sellerId, input.places);
   const { data, error } = await supabase
     .from('services')
     .insert({
+      ...defaults,
       seller_id: input.sellerId,
       kind: 'slot',
       title: input.title.trim(),
@@ -161,9 +172,11 @@ export async function createLinkOnlyService(input: {
   durationMin: number;
   places: Place[];
 }): Promise<{ service: MyService | null; errorKey: string | null }> {
+  const defaults = await defaultPlaceAndArea(input.sellerId, input.places);
   const { data, error } = await supabase
     .from('services')
     .insert({
+      ...defaults,
       seller_id: input.sellerId,
       kind: 'slot',
       link_only: true,

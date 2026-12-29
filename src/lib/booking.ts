@@ -17,9 +17,9 @@ export type SlotService = {
   duration_min: number;
   places: Place[];
   includes: string[];
-  /** Null = usa il costo del profilo del venditore (migrazione 0054). */
-  space_fee_cents: number | null;
-  travel_fee_cents: number | null;
+  /** Luogo di ricevimento e area a domicilio del servizio (migrazione 0063): da lì vengono indirizzo e costi. */
+  place_id: string | null;
+  area_id: string | null;
   cancel_tiers: Tier[] | null;
   kind: 'slot' | 'package' | 'per_minute';
   sessions: number | null;
@@ -28,19 +28,6 @@ export type SlotService = {
   pricing?: 'slot' | 'timed' | null;
   max_consecutive?: number | null;
   max_duration_min?: number | null;
-};
-
-export type SellerPlace = {
-  place_type: string | null;
-  place_address: string | null;
-  service_area: string | null;
-  travel_fee_cents: number;
-  space_fee_cents: number;
-  /** Le risposte «Sì/No» del Profilo venditore (migrazione 0058): se No, quel luogo non si può scegliere. */
-  receives_at_place: boolean;
-  does_home_visits: boolean;
-  service_city: string | null;
-  service_radius_km: number | null;
 };
 
 export type OpenSlot = { id: string; starts_at: string; ends_at: string };
@@ -53,7 +40,7 @@ export type PaymentIntentInfo = {
   withholding_cents?: number;
 };
 
-const SERVICE_COLUMNS = 'id, seller_id, title, description, price_cents, duration_min, places, includes, space_fee_cents, travel_fee_cents, cancel_tiers, kind, sessions, rate_cents_per_min, pricing, max_consecutive, max_duration_min';
+const SERVICE_COLUMNS = 'id, seller_id, title, description, price_cents, duration_min, places, includes, place_id, area_id, cancel_tiers, kind, sessions, rate_cents_per_min, pricing, max_consecutive, max_duration_min';
 
 export const isTimed = (s: { pricing?: string | null }) => s.pricing === 'timed';
 
@@ -79,15 +66,6 @@ export function minutesLeftNow(availableUntil: string | null | undefined, nowMs:
 /** Si può prenotare subito un servizio di questa durata minima: deve finire entro la disponibilità (stessa regola del server). */
 export const fitsNow = (availableUntil: string | null | undefined, nowMs: number, minutes: number): boolean =>
   minutes > 0 && minutesLeftNow(availableUntil, nowMs) >= minutes;
-
-export async function loadSellerPlace(sellerId: string): Promise<SellerPlace> {
-  const { data } = await supabase.from('profiles').select('place_type, place_address, service_area, travel_fee_cents, space_fee_cents, receives_at_place, does_home_visits, service_city, service_radius_km').eq('id', sellerId).maybeSingle();
-  return (data as SellerPlace | null) ?? { place_type: null, place_address: null, service_area: null, travel_fee_cents: 0, space_fee_cents: 0, receives_at_place: false, does_home_visits: false, service_city: null, service_radius_km: null };
-}
-
-/** Costo aggiuntivo della trasferta e della sede: quello del servizio, se c'è, altrimenti quello del profilo. */
-export const travelFeeFor = (s: Pick<SlotService, 'travel_fee_cents'>, p: Pick<SellerPlace, 'travel_fee_cents'>): number => s.travel_fee_cents ?? p.travel_fee_cents;
-export const spaceFeeFor = (s: Pick<SlotService, 'space_fee_cents'>, p: Pick<SellerPlace, 'space_fee_cents'>): number => s.space_fee_cents ?? p.space_fee_cents;
 
 /** Servizi a slot attivi di altri venditori. */
 export async function listSlotServices(userId: string): Promise<{ services: SlotService[]; errorKey: string | null }> {
@@ -141,8 +119,8 @@ export async function loadServiceStep(sellerId: string, serviceId: string | null
 export type AreaStatus = { status: 'ok' | 'out_of_area'; distance_km: number; radius_km: number } | { status: 'not_found' | 'not_offered' };
 
 /** L'indirizzo è dentro l'area a domicilio del venditore? La verifica sta sul server (OpenStreetMap); qui si chiede solo il verdetto. */
-export async function checkHomeArea(sellerId: string, address: AddressValue): Promise<AreaStatus | null> {
-  const { data, error } = await supabase.functions.invoke<AreaStatus>('check-address', { body: { seller_id: sellerId, address } });
+export async function checkHomeArea(sellerId: string, areaId: string, address: AddressValue): Promise<AreaStatus | null> {
+  const { data, error } = await supabase.functions.invoke<AreaStatus>('check-address', { body: { seller_id: sellerId, area_id: areaId, address } });
   return error || !data ? null : data;
 }
 

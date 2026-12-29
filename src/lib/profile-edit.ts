@@ -1,8 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { parseEuroToCents } from '@/lib/my-services';
 import { isReservedHandle } from '@/lib/handles';
-import { addressComplete, formatAddress } from '@/lib/address';
-import type { AddressValue } from '@/lib/geo';
 
 export type MyProfile = {
   handle: string | null;
@@ -11,31 +8,15 @@ export type MyProfile = {
   available_until: string | null;
   city: string | null;
   bio: string | null;
-  place_type: string | null;
-  place_address: string | null;
-  service_area: string | null;
-  travel_fee_cents: number;
-  space_fee_cents: number;
   avatar_path: string | null;
   logo_path: string | null;
   display_as: 'person' | 'business';
   first_name: string | null;
   last_name: string | null;
-  receives_at_place: boolean;
-  does_home_visits: boolean;
-  place_street: string | null;
-  place_number: string | null;
-  place_postal_code: string | null;
-  place_city: string | null;
-  place_province: string | null;
-  service_city: string | null;
-  service_province: string | null;
-  service_lat: number | null;
-  service_lng: number | null;
-  service_radius_km: number | null;
 };
 
-const COLUMNS = 'handle, available_until, role_title, trade_name, city, bio, place_type, place_address, service_area, travel_fee_cents, space_fee_cents, avatar_path, logo_path, display_as, first_name, last_name, receives_at_place, does_home_visits, place_street, place_number, place_postal_code, place_city, place_province, service_city, service_province, service_lat, service_lng, service_radius_km';
+// luoghi e aree non stanno più nel profilo (migrazione 0063): vedi `seller-places.ts`
+const COLUMNS = 'handle, available_until, role_title, trade_name, city, bio, avatar_path, logo_path, display_as, first_name, last_name';
 
 export const HANDLE_RE = /^[a-z0-9_.]{3,30}$/;
 
@@ -65,59 +46,24 @@ export async function saveMyProfile(userId: string, input: ProfileInput): Promis
   return null;
 }
 
-/** «Profilo venditore» (dentro l'Area venditore): nome commerciale, professione, luogo e area a domicilio con i relativi costi. */
+/** «Profilo venditore» (dentro l'Area venditore): nome commerciale e professione. Luoghi e aree a domicilio: `seller-places.ts`. */
 export type SellerProfileInput = {
   roleTitle: string;
   /** Vuoto se non ha un nome commerciale. */
   tradeName: string;
   /** Cosa vedono gli altri: la persona o l'attività (serve un nome commerciale). */
   displayAs: 'person' | 'business';
-  receivesAtPlace: boolean;
-  placeType: string;
-  place: AddressValue;
-  /** Sovrapprezzo per i servizi resi nel proprio luogo, in euro scritti dall'utente. */
-  spaceFee: string;
-  homeVisits: boolean;
-  /** Comune di riferimento dell'area a domicilio (scelto dall'elenco). */
-  serviceCity: { city: string; province: string; lat: number; lng: number } | null;
-  radiusKm: number | null;
-  travelFee: string;
 };
 
 export async function saveSellerProfile(userId: string, input: SellerProfileInput): Promise<string | null> {
   if (input.displayAs === 'business' && !input.tradeName.trim()) return 'profileEdit.errors.tradeNameNeeded';
   if (input.tradeName.trim() && (input.tradeName.trim().length < 2 || input.tradeName.trim().length > 80)) return 'profileEdit.errors.tradeName';
-  const travel = input.travelFee.trim() ? parseEuroToCents(input.travelFee) : 0;
-  if (travel === null || travel > 100_000) return 'profileEdit.errors.travel';
-  const space = input.spaceFee.trim() ? parseEuroToCents(input.spaceFee) : 0;
-  if (space === null || space > 100_000) return 'profileEdit.errors.space';
-  if (input.receivesAtPlace && !addressComplete(input.place)) return 'profileEdit.errors.placeAddress';
-  if (input.homeVisits && (!input.serviceCity || !input.radiusKm)) return 'profileEdit.errors.homeArea';
-  const p = input.place;
   const { error } = await supabase
     .from('profiles')
     .update({
       role_title: orNull(input.roleTitle),
       trade_name: orNull(input.tradeName),
       display_as: input.tradeName.trim() ? input.displayAs : 'person',
-      receives_at_place: input.receivesAtPlace,
-      place_type: input.receivesAtPlace ? orNull(input.placeType) : null,
-      place_street: input.receivesAtPlace ? p.street.trim() : null,
-      place_number: input.receivesAtPlace ? p.number.trim() : null,
-      place_postal_code: input.receivesAtPlace ? p.postal_code.trim() : null,
-      place_city: input.receivesAtPlace ? p.city.trim() : null,
-      place_province: input.receivesAtPlace ? p.province.trim().toUpperCase() : null,
-      // il testo composto lo leggono le schermate che mostrano l'indirizzo
-      place_address: input.receivesAtPlace ? formatAddress(p) : null,
-      does_home_visits: input.homeVisits,
-      service_city: input.homeVisits ? input.serviceCity?.city ?? null : null,
-      service_province: input.homeVisits ? input.serviceCity?.province ?? null : null,
-      service_lat: input.homeVisits ? input.serviceCity?.lat ?? null : null,
-      service_lng: input.homeVisits ? input.serviceCity?.lng ?? null : null,
-      service_radius_km: input.homeVisits ? input.radiusKm : null,
-      service_area: input.homeVisits && input.serviceCity ? `${input.serviceCity.city} (${input.radiusKm} km)` : null,
-      travel_fee_cents: travel,
-      space_fee_cents: space,
     })
     .eq('id', userId);
   if (error) return error.message.includes('profiles_business_needs_trade_name') ? 'profileEdit.errors.tradeNameNeeded' : 'errors.generic';

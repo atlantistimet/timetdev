@@ -12,6 +12,7 @@ import { CheckinSection } from '@/components/CheckinSection';
 import { FiscalDocRows } from '@/components/FiscalDocRows';
 import { Group, GroupRow, Section } from '@/components/settings';
 import { PaymentForm } from '@/components/PaymentForm';
+import { StaticMap } from '@/components/StaticMap';
 import { WithholdingCard } from '@/components/WithholdingCard';
 import { ReviewForm } from '@/components/ReviewForm';
 import { Body, Button, Card, Chip, ChipRow, ErrorText, LoadingView, Screen, Spacer, TextField, Title } from '@/components/ui';
@@ -302,6 +303,17 @@ export default function SessionScreen() {
         />
         {s.description && !inProgress ? <Text style={[styles.desc, { color: theme.muted }]}>{s.description}</Text> : null}
         {s.place === 'domicilio' && s.client_address ? <Text style={[styles.desc, { color: theme.muted }]}>{s.client_address}</Text> : null}
+        {s.place === 'sede' && s.paid && s.place_info?.street ? (
+          <Card>
+            <View style={styles.whereRow}>
+              {s.place_info.lat != null && s.place_info.lng != null ? <StaticMap lat={s.place_info.lat} lng={s.place_info.lng} radiusM={40} width={84} height={84} radius={16} label={s.place_info.name} /> : null}
+              <View style={styles.whereText}>
+                <Text style={[styles.whereLabel, { color: theme.muted }]}>{s.place_info.name}</Text>
+                <Text style={[styles.whereAddress, { color: theme.text }]}>{[`${s.place_info.street}${s.place_info.number ? ` ${s.place_info.number}` : ''}`, [s.place_info.postal_code, s.place_info.city, s.place_info.province ? `(${s.place_info.province})` : null].filter(Boolean).join(' ')].join(', ')}</Text>
+              </View>
+            </View>
+          </Card>
+        ) : null}
         {s.place === 'online' && s.status === 'confirmed' && s.paid && nowMs > 0 && nowMs <= new Date(s.ends_at).getTime() ? (
           nowMs >= startD.getTime() - 10 * 60_000 ? (
             <Button title={t('session.joinRoom')} onPress={() => router.push({ pathname: '/room/[id]', params: { id: s.id } })} />
@@ -418,6 +430,10 @@ export default function SessionScreen() {
 }
 
 const styles = StyleSheet.create({
+  whereRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  whereText: { flex: 1, minWidth: 0 },
+  whereLabel: { fontFamily: fonts.medium, fontSize: 12 },
+  whereAddress: { fontFamily: fonts.semibold, fontSize: 15, marginTop: 2 },
   hero: { margin: 8, padding: 18, paddingTop: 20, borderRadius: 40, gap: 22 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroBack: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },

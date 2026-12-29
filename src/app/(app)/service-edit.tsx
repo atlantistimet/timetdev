@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { requestPushPrompt } from '@/lib/push';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -16,7 +16,10 @@ import { Button, ErrorText, LoadingView, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatEuro, loadSlotStep } from '@/lib/booking';
 import { DEFAULT_SLOT_STEP, SLOT_STEPS } from '@/lib/slots';
-import { loadMyProfile } from '@/lib/profile-edit';
+import { AreaFormSheet } from '@/components/AreaFormSheet';
+import { PlaceFormSheet } from '@/components/PlaceFormSheet';
+import { PlacePicker } from '@/components/PlacePicker';
+import { loadMyAreas, loadMyPlaces, type SellerAreaRow, type SellerPlaceRow } from '@/lib/seller-places';
 import { listPolicies, STANDARD_TIERS, validateTiers, type CancelPolicy, type Tier } from '@/lib/cancel-policy';
 import { CALL_MIN_RATE_CENTS } from '@/lib/calls';
 import { PLACES, type Place, centsToEuroText, loadMyService, MIN_PRICE_CENTS, parseEuroToCents, saveService } from '@/lib/my-services';
@@ -55,14 +58,15 @@ export default function ServiceEditScreen() {
   const [maxDur, setMaxDur] = useState(120);
   const [active, setActive] = useState(true);
   const [places, setPlaces] = useState<Place[]>(['online']);
-  const [spaceFee, setSpaceFee] = useState('');
-  const [travelFee, setTravelFee] = useState('');
+  // luogo e area scelti per il servizio, e quelli del venditore (migrazione 0063)
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [areaId, setAreaId] = useState<string | null>(null);
+  const [myPlaces, setMyPlaces] = useState<SellerPlaceRow[]>([]);
+  const [myAreas, setMyAreas] = useState<SellerAreaRow[]>([]);
+  const [placeSheet, setPlaceSheet] = useState(false);
+  const [areaSheet, setAreaSheet] = useState(false);
   const [slotStep, setSlotStep] = useState<number | null>(null);
   const [generalStep, setGeneralStep] = useState(DEFAULT_SLOT_STEP);
-  // costi di partenza del profilo: si usano finché il servizio non ne ha di propri
-  const [profileFees, setProfileFees] = useState({ travel: 0, space: 0 });
-  // i luoghi disponibili dipendono dalle risposte nel Profilo venditore (migrazione 0058)
-  const [placeFlags, setPlaceFlags] = useState({ sede: false, domicilio: false });
   const [includes, setIncludes] = useState<string[]>([]);
   const [newInclude, setNewInclude] = useState('');
   const [custom, setCustom] = useState(false);
@@ -77,15 +81,30 @@ export default function ServiceEditScreen() {
   const [vatRate, setVatRate] = useState(0);
   const [done, setDone] = useState<{ id: string; note: string | null } | null>(null);
   const doneId = done?.id ?? null;
+  const reloadPlaces = useCallback(async () => {
+    if (!userId) return;
+    const [p, a] = await Promise.all([loadMyPlaces(), loadMyAreas(userId)]);
+    setMyPlaces(p);
+    setMyAreas(a);
+  }, [userId]);
   useEffect(() => {
     if (!userId) return;
     let alive = true;
     void loadSlotStep(userId).then((m) => alive && setGeneralStep(m));
-    void loadMyProfile(userId).then((p) => alive && p && (setProfileFees({ travel: p.travel_fee_cents ?? 0, space: p.space_fee_cents ?? 0 }), setPlaceFlags({ sede: p.receives_at_place, domicilio: p.does_home_visits })));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reloadPlaces();
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, reloadPlaces]);
+  // si accende un luogo: parte dal primo del venditore (si cambia dal menu)
+  const togglePlace = (p: Place) =>
+    setPlaces((c) => {
+      if (c.includes(p)) return c.filter((x) => x !== p);
+      if (p === 'sede' && !placeId && myPlaces[0]) setPlaceId(myPlaces[0].id);
+      if (p === 'domicilio' && !areaId && myAreas[0]) setAreaId(myAreas[0].id);
+      return [...c, p];
+    });
   // appena pubblicato il servizio, se serve, si propone di attivare le notifiche
   useEffect(() => {
     if (doneId) void requestPushPrompt('seller');
@@ -118,8 +137,8 @@ export default function ServiceEditScreen() {
         setMaxDur(service.max_duration_min ?? 120);
         setActive(service.active);
         setPlaces(service.places);
-        setSpaceFee(service.space_fee_cents !== null ? centsToEuroText(service.space_fee_cents) : '');
-        setTravelFee(service.travel_fee_cents !== null ? centsToEuroText(service.travel_fee_cents) : '');
+        setPlaceId(service.place_id);
+        setAreaId(service.area_id);
         setSlotStep(service.slot_step_min ?? null);
         setIncludes(service.includes);
         setCustom(service.cancel_tiers !== null);
@@ -159,8 +178,8 @@ export default function ServiceEditScreen() {
     }
     if (s === 'where') {
       if (places.length === 0) return 'myServices.errors.places';
-      if (places.includes('sede') && spaceFee.trim() && parseEuroToCents(spaceFee) === null) return 'myServices.errors.spaceFee';
-      if (places.includes('domicilio') && travelFee.trim() && parseEuroToCents(travelFee) === null) return 'myServices.errors.travelFee';
+      if (places.includes('sede') && !placeId) return 'myServices.errors.placeNeeded';
+      if (places.includes('domicilio') && !areaId) return 'myServices.errors.areaNeeded';
     }
     if (s === 'rules' && custom) {
       if (rowsIncomplete(rows)) return 'policy.errors.empty';
@@ -185,13 +204,12 @@ export default function ServiceEditScreen() {
     const lines = includes.map((x) => x.trim()).filter(Boolean);
     let result;
     if (kind === 'per_minute') {
-      result = await saveService({ id: id ?? null, sellerId: userId, title, description, priceCents: 0, durationMin: 0, active, cancelTiers: null, places: ['online'], includes: lines, spaceFeeCents: null, travelFeeCents: null, kind: 'per_minute', rateCents: parseEuroToCents(rate) ?? 0, categoryKey });
+      result = await saveService({ id: id ?? null, sellerId: userId, title, description, priceCents: 0, durationMin: 0, active, cancelTiers: null, places: ['online'], includes: lines, placeId: null, areaId: null, kind: 'per_minute', rateCents: parseEuroToCents(rate) ?? 0, categoryKey });
     } else {
       result = await saveService({
         id: id ?? null, sellerId: userId, title, description, priceCents: parseEuroToCents(price) ?? 0, durationMin: duration, active,
         cancelTiers: custom ? fromRows(rows) : null, places, includes: lines,
-        spaceFeeCents: places.includes('sede') && spaceFee.trim() ? parseEuroToCents(spaceFee) ?? 0 : null,
-        travelFeeCents: places.includes('domicilio') && travelFee.trim() ? parseEuroToCents(travelFee) ?? 0 : null,
+        placeId: places.includes('sede') ? placeId : null, areaId: places.includes('domicilio') ? areaId : null,
         slotStepMin: slotStep, kind, sessions: kind === 'package' ? sessions : null, categoryKey,
         pricing: timed ? 'timed' : 'slot', maxConsecutive: kind === 'slot' && !timed ? maxConsecutive : 1, maxDurationMin: timed ? maxDur : null,
       });
@@ -451,11 +469,11 @@ export default function ServiceEditScreen() {
         <>
           <Text style={[styles.h1, { color: theme.text }]}>{t('svc.whereTitle')}</Text>
           <View style={[styles.card, { backgroundColor: theme.surface, padding: 6 }]}>
-            {PLACES.filter((p) => p === 'online' || placeFlags[p] || places.includes(p)).map((p) => {
+            {PLACES.map((p) => {
               const on = places.includes(p);
               const sub = p === 'online' ? t('svc.placeOnlineSub') : p === 'sede' ? t('svc.placeSedeSub') : t('svc.placeHomeSub');
               return (
-                <Pressable key={p} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setPlaces((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]))} style={[styles.placeRow, on && { backgroundColor: theme.bg }]}>
+                <Pressable key={p} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => togglePlace(p)} style={[styles.placeRow, on && { backgroundColor: theme.bg }]}>
                   <View style={[styles.icon40, { backgroundColor: on ? theme.surface : theme.bg }]}><Ionicons name={PLACE_ICON[p]} size={20} color={theme.ink} /></View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.rowTitle, { color: theme.text }]}>{t(`svc.place_${p}`)}</Text>
@@ -469,18 +487,26 @@ export default function ServiceEditScreen() {
             })}
           </View>
           {places.includes('sede') ? (
-            <View style={[styles.card, { backgroundColor: theme.surface }]}>
-              <Text style={[styles.label, { color: theme.muted }]}>{t('svc.spaceFee')}</Text>
-              <TextInput value={spaceFee} onChangeText={setSpaceFee} keyboardType="decimal-pad" placeholder={centsToEuroText(profileFees.space)} placeholderTextColor={theme.muted} style={[styles.inputTitle, { color: theme.text }]} />
-              <Text style={[styles.rowSub, { color: theme.muted }]}>{t('myServices.spaceFeeHint')} {t('myServices.feeProfileHint', { amount: euro(profileFees.space) })}</Text>
-            </View>
+            <PlacePicker
+              label={t('svc.pickPlace')}
+              emptyLabel={t('svc.pickPlaceEmpty')}
+              value={placeId}
+              onChange={setPlaceId}
+              options={myPlaces.map((p) => ({ id: p.id, label: p.name, sub: `${p.street}, ${p.city}${p.fee_cents > 0 ? ` · ${euro(p.fee_cents)}` : ''}` }))}
+              createLabel={t('svc.createPlace')}
+              onCreate={() => setPlaceSheet(true)}
+            />
           ) : null}
           {places.includes('domicilio') ? (
-            <View style={[styles.card, { backgroundColor: theme.surface }]}>
-              <Text style={[styles.label, { color: theme.muted }]}>{t('svc.travelFee')}</Text>
-              <TextInput value={travelFee} onChangeText={setTravelFee} keyboardType="decimal-pad" placeholder={centsToEuroText(profileFees.travel)} placeholderTextColor={theme.muted} style={[styles.inputTitle, { color: theme.text }]} />
-              <Text style={[styles.rowSub, { color: theme.muted }]}>{t('myServices.travelFeeHint')} {t('myServices.feeProfileHint', { amount: euro(profileFees.travel) })}</Text>
-            </View>
+            <PlacePicker
+              label={t('svc.pickArea')}
+              emptyLabel={t('svc.pickAreaEmpty')}
+              value={areaId}
+              onChange={setAreaId}
+              options={myAreas.map((a) => ({ id: a.id, label: a.city, sub: `${t('places.areaSub', { km: a.radius_km })}${a.fee_cents > 0 ? ` · ${euro(a.fee_cents)}` : ''}` }))}
+              createLabel={t('svc.createArea')}
+              onCreate={() => setAreaSheet(true)}
+            />
           ) : null}
           {IncludesCard()}
         </>
@@ -582,6 +608,29 @@ export default function ServiceEditScreen() {
         </>
       ) : null}
       </View>
+      <PlaceFormSheet
+        visible={placeSheet}
+        place={null}
+        onClose={() => setPlaceSheet(false)}
+        onSaved={(newId) => {
+          setPlaceSheet(false);
+          setPlaceId(newId);
+          void reloadPlaces();
+        }}
+      />
+      {userId ? (
+        <AreaFormSheet
+          visible={areaSheet}
+          area={null}
+          sellerId={userId}
+          onClose={() => setAreaSheet(false)}
+          onSaved={(newId) => {
+            setAreaSheet(false);
+            setAreaId(newId);
+            void reloadPlaces();
+          }}
+        />
+      ) : null}
     </Screen>
   );
 

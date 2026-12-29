@@ -3,26 +3,21 @@ import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { AddressFields } from '@/components/AddressFields';
 import { Avatar } from '@/components/Avatar';
-import { CityField } from '@/components/CityField';
 import { Pressable } from '@/components/Pressable';
 import { Segmented } from '@/components/Segmented';
 import { Card, Chip, ChipRow, ErrorText, LoadingView, Screen, SectionLabel, TextField, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { loadCategories, loadMyCategories, saveMyCategories, MAX_CATEGORIES, type Category } from '@/lib/explore';
-import { EMPTY_ADDRESS, type AddressValue, type CitySuggestion } from '@/lib/geo';
 import { identityOf } from '@/lib/identity';
 import { pickAndSetLogo, removeLogo } from '@/lib/media';
 import { loadMyPrivate } from '@/lib/my-private';
-import { centsToEuroText } from '@/lib/my-services';
 import { loadMyProfile, saveSellerProfile } from '@/lib/profile-edit';
 import { fonts, useTheme } from '@/theme';
 
 type Choice = 'yes' | 'no';
-const RADII = [3, 5, 10, 15, 20, 30, 50, 100];
 
-/** «Profilo venditore», dentro l'Area venditore: utente, nome commerciale e logo, come appari, dove ricevi, ambito e categorie. */
+/** «Profilo venditore», dentro l'Area venditore: utente, nome commerciale e logo, come appari, ambito e categorie. I luoghi stanno in «Luoghi» (0063). */
 export default function SellerProfileScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -38,14 +33,6 @@ export default function SellerProfileScreen() {
   const [canTradeName, setCanTradeName] = useState(false);
   const [logoPath, setLogoPath] = useState<string | null>(null);
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
-  const [placeType, setPlaceType] = useState('');
-  const [receivesAtPlace, setReceivesAtPlace] = useState<Choice>('no');
-  const [place, setPlace] = useState<AddressValue>(EMPTY_ADDRESS);
-  const [homeVisits, setHomeVisits] = useState<Choice>('no');
-  const [serviceCity, setServiceCity] = useState<CitySuggestion | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number | null>(null);
-  const [travelFee, setTravelFee] = useState('');
-  const [spaceFee, setSpaceFee] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
 
@@ -65,14 +52,6 @@ export default function SellerProfileScreen() {
         setDisplayAs(p.trade_name ? p.display_as : 'person');
         setLogoPath(p.logo_path);
         setAvatarPath(p.avatar_path);
-        setPlaceType(p.place_type ?? '');
-        setReceivesAtPlace(p.receives_at_place ? 'yes' : 'no');
-        setPlace({ street: p.place_street ?? '', number: p.place_number ?? '', postal_code: p.place_postal_code ?? '', city: p.place_city ?? '', province: p.place_province ?? '' });
-        setHomeVisits(p.does_home_visits ? 'yes' : 'no');
-        setServiceCity(p.service_city && p.service_lat !== null && p.service_lng !== null ? { city: p.service_city, province: p.service_province ?? '', label: `${p.service_city}${p.service_province ? ` (${p.service_province})` : ''}`, lat: p.service_lat, lng: p.service_lng } : null);
-        setRadiusKm(p.service_radius_km);
-        setTravelFee(p.travel_fee_cents ? centsToEuroText(p.travel_fee_cents) : '');
-        setSpaceFee(p.space_fee_cents ? centsToEuroText(p.space_fee_cents) : '');
       }
       setReady(true);
     })();
@@ -119,7 +98,7 @@ export default function SellerProfileScreen() {
     setSaving(true);
     setErrorKey(null);
     const failure =
-      (await saveSellerProfile(userId, { roleTitle, tradeName: withBusiness ? tradeName : '', displayAs: withBusiness ? displayAs : 'person', receivesAtPlace: receivesAtPlace === 'yes', placeType, place, spaceFee, homeVisits: homeVisits === 'yes', serviceCity, radiusKm, travelFee })) ?? (await saveMyCategories(userId, picked));
+      (await saveSellerProfile(userId, { roleTitle, tradeName: withBusiness ? tradeName : '', displayAs: withBusiness ? displayAs : 'person' })) ?? (await saveMyCategories(userId, picked));
     setSaving(false);
     if (failure) setErrorKey(failure);
     else router.back();
@@ -181,39 +160,14 @@ export default function SellerProfileScreen() {
         </Card>
       ) : null}
 
-      <Card>
-        <Text style={[styles.q, { color: theme.text }]}>{t('sellerProfile.atPlace')}</Text>
-        <Segmented<Choice> onCard value={receivesAtPlace} onChange={setReceivesAtPlace} options={[{ key: 'yes', label: t('common.yes') }, { key: 'no', label: t('common.no') }]} />
-      </Card>
-      {receivesAtPlace === 'yes' ? (
-        <Card>
-          <SectionLabel>{t('sellerProfile.placeTitle')}</SectionLabel>
-          <View style={styles.sec} />
-          <TextField label={t('profileEdit.placeType')} value={placeType} onChangeText={setPlaceType} maxLength={40} hint={t('profileEdit.placeTypeHint')} />
-          <AddressFields value={place} onChange={setPlace} />
-          <TextField label={t('sellerProfile.spaceFee')} value={spaceFee} onChangeText={setSpaceFee} keyboardType="decimal-pad" placeholder="0" hint={t('profileEdit.feesHint')} />
-        </Card>
-      ) : null}
-
-      <Card>
-        <Text style={[styles.q, { color: theme.text }]}>{t('sellerProfile.homeVisits')}</Text>
-        <Segmented<Choice> onCard value={homeVisits} onChange={setHomeVisits} options={[{ key: 'yes', label: t('common.yes') }, { key: 'no', label: t('common.no') }]} />
-      </Card>
-      {homeVisits === 'yes' ? (
-        <Card>
-          <SectionLabel>{t('sellerProfile.areaTitle')}</SectionLabel>
-          <View style={styles.sec} />
-          <CityField label={t('sellerProfile.areaCity')} value={serviceCity} onChange={setServiceCity} hint={t('sellerProfile.areaCityHint')} />
-          <Text style={[styles.q, { color: theme.text }]}>{t('sellerProfile.radius')}</Text>
-          <ChipRow>
-            {RADII.map((km) => (
-              <Chip key={km} label={`${km} km`} selected={radiusKm === km} onPress={() => setRadiusKm(km)} />
-            ))}
-          </ChipRow>
-          <View style={styles.sec} />
-          <TextField label={t('sellerProfile.travelFee')} value={travelFee} onChangeText={setTravelFee} keyboardType="decimal-pad" placeholder="0" hint={t('sellerProfile.radiusHint')} />
-        </Card>
-      ) : null}
+      <Pressable accessibilityRole="button" onPress={() => router.push('/places')} style={[styles.userRow, { backgroundColor: theme.surface }]}>
+        <Ionicons name="location-outline" size={22} color={theme.text} />
+        <View style={styles.flex}>
+          <Text style={[styles.userName, { color: theme.text }]}>{t('places.title')}</Text>
+          <Text style={[styles.hint, { color: theme.muted, marginTop: 0 }]}>{t('sellerProfile.placesHint')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+      </Pressable>
 
       <Card>
         <SectionLabel>{t('sellerProfile.fieldTitle')}</SectionLabel>

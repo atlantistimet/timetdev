@@ -25,6 +25,7 @@ const MENU: MenuItem[][] = [
     { key: 'fiscal', icon: 'document-text-outline', labelKey: 'fiscal.menu', href: '/fiscal-profile' },
   ],
   [
+    { key: 'places', icon: 'location-outline', labelKey: 'places.title', href: '/places' },
     { key: 'services', icon: 'briefcase-outline', labelKey: 'myServices.hub', href: '/my-services' },
     { key: 'avail', icon: 'calendar-outline', labelKey: 'availability.link', href: '/availability' },
     { key: 'policy', icon: 'shield-checkmark-outline', labelKey: 'policy.title', href: '/policies' },

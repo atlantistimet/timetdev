@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { type MediaItem } from '@/lib/media';
 import { formatEuro } from '@/lib/booking';
 import { centsToEuroText, createLinkOnlyService, deleteService, listMyServices, MIN_PRICE_CENTS, parseEuroToCents, PLACES, type MyService, type Place } from '@/lib/my-services';
-import { loadMyProfile } from '@/lib/profile-edit';
+import { loadMyAreas, loadMyPlaces } from '@/lib/seller-places';
 import { createLink, linkUrl, shareText, type SlotLink } from '@/lib/slot-links';
 import { dayLabel, nextDays, romeToDate } from '@/lib/time';
 import { discountedCents, localParts, validateValidity, type Range } from '@/lib/validity';
@@ -33,8 +33,10 @@ export default function SlotLinkEditScreen() {
   const [days] = useState(() => nextDays(14, Date.now()));
   const [ready, setReady] = useState(false);
   const [services, setServices] = useState<MyService[]>([]);
-  const [travelFee, setTravelFee] = useState(0);
-  const [spaceDefault, setSpaceDefault] = useState(0);
+  // costi dei luoghi e delle aree del venditore (0063): quelli del servizio scelto, o del primo se lo slot si crea apposta
+  const [placeFees, setPlaceFees] = useState<Record<string, number>>({});
+  const [areaFees, setAreaFees] = useState<Record<string, number>>({});
+  const [firstFees, setFirstFees] = useState({ space: 0, travel: 0 });
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [preview, setPreview] = useState<MediaItem[]>([]);
   const [custom, setCustom] = useState(false); // B: slot creato apposta (servizio solo-link)
@@ -67,7 +69,7 @@ export default function SlotLinkEditScreen() {
     if (!userId) return;
     let alive = true;
     (async () => {
-      const [svc, profile] = await Promise.all([listMyServices(userId), loadMyProfile(userId)]);
+      const [svc, myPlaces, myAreas] = await Promise.all([listMyServices(userId), loadMyPlaces(), loadMyAreas(userId)]);
       if (!alive) return;
       const active = svc.services.filter((s) => s.active);
       setServices(active);
@@ -75,8 +77,9 @@ export default function SlotLinkEditScreen() {
         setCustom(true); // senza servizi nel catalogo si parte da uno slot creato apposta
         setPlaces(['online']);
       }
-      setTravelFee(profile?.travel_fee_cents ?? 0);
-      setSpaceDefault(profile?.space_fee_cents ?? 0);
+      setPlaceFees(Object.fromEntries(myPlaces.map((p) => [p.id, p.fee_cents])));
+      setAreaFees(Object.fromEntries(myAreas.map((a) => [a.id, a.fee_cents])));
+      setFirstFees({ space: myPlaces[0]?.fee_cents ?? 0, travel: myAreas[0]?.fee_cents ?? 0 });
       setReady(true);
     })();
     return () => {
@@ -104,8 +107,8 @@ export default function SlotLinkEditScreen() {
     setPrice('');
     setDuration('');
     setPlaces(['online']);
-    setSpaceFee('');
-    setTravel(travelFee ? centsToEuroText(travelFee) : '');
+    setSpaceFee(firstFees.space ? centsToEuroText(firstFees.space) : '');
+    setTravel(firstFees.travel ? centsToEuroText(firstFees.travel) : '');
   };
   const pickService = (s: MyService) => {
     setCustom(false);
@@ -113,8 +116,8 @@ export default function SlotLinkEditScreen() {
     setPrice(centsToEuroText(s.price_cents));
     setDuration(String(s.duration_min));
     setPlaces(s.places);
-    const space = s.space_fee_cents ?? spaceDefault;
-    const trip = s.travel_fee_cents ?? travelFee;
+    const space = s.place_id ? placeFees[s.place_id] ?? 0 : 0;
+    const trip = s.area_id ? areaFees[s.area_id] ?? 0 : 0;
     setSpaceFee(space ? centsToEuroText(space) : '');
     setTravel(trip ? centsToEuroText(trip) : '');
   };

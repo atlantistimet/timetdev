@@ -47,6 +47,9 @@ Deno.serve(async (req) => {
     .update({ full_name: 'Utente eliminato', handle: null, bio: null, avatar_path: null, role_title: null, city: null, place_address: null, service_area: null, available_until: null, is_seller: false, link: null, deleted_at: nowIso })
     .eq('id', uid);
   if (profileError) return json({ error: 'failed' }, 500);
+  // luoghi e aree del venditore (indirizzi): cancellati con l'account (0063)
+  await admin.from('seller_places').delete().eq('seller_id', uid);
+  await admin.from('seller_areas').delete().eq('seller_id', uid);
   if (before?.avatar_path) await admin.storage.from('avatars').remove([before.avatar_path as string]);
 
   // Accesso chiuso per sempre e email liberata (si potrà registrare di nuovo con la stessa).

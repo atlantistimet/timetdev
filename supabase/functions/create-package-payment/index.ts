@@ -11,7 +11,7 @@ import { STANDARD_TIERS } from '../_shared/cancel.ts';
 import { stripeRequest, StripeError } from '../_shared/stripe.ts';
 import { businessFor } from '../_shared/business.ts';
 import { cancelUnpaidAttempts } from '../_shared/retry.ts';
-import { checkHomeArea, cleanAddress, formatAddress } from '../_shared/geo.ts';
+import { checkHomeArea, loadArea, loadPlace, placeInfo, areaInfo, cleanAddress, formatAddress } from '../_shared/geo.ts';
 
 type PI = { id: string; client_secret: string };
 
@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
 
   const { data: service } = await admin
     .from('services')
-    .select('id, seller_id, kind, title, price_cents, duration_min, sessions, places, active, cancel_tiers, space_fee_cents, travel_fee_cents')
+    .select('id, seller_id, kind, title, price_cents, duration_min, sessions, places, active, cancel_tiers, place_id, area_id')
     .eq('id', body.service_id)
     .maybeSingle();
   if (!service || !service.active) return json({ error: 'service_not_found' }, 404);
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   for (let i = 1; i < sorted.length; i++) if (sorted[i].getTime() < sorted[i - 1].getTime() + durationMin * 60_000) return json({ error: 'slot_unavailable' }, 409);
 
   const [{ data: seller }, { data: account }, { data: policy }] = await Promise.all([
-    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, travel_fee_cents, space_fee_cents, place_address, receives_at_place, selling_blocked_at`).eq('id', service.seller_id).single(),
+    admin.from('profiles').select(`${SELLER_PRICING_COLUMNS}, selling_blocked_at`).eq('id', service.seller_id).single(),
     admin.from('stripe_accounts').select('stripe_account_id, charges_enabled').eq('seller_id', service.seller_id).maybeSingle(),
     admin.from('cancel_policies').select('tiers').eq('seller_id', service.seller_id).eq('is_default', true).maybeSingle(),
   ]);
@@ -77,17 +77,20 @@ Deno.serve(async (req) => {
     if (coverError) { console.error('schedule_covers', coverError); return json({ error: 'server_error' }, 500); }
     if (!covered) return json({ error: 'slot_unavailable' }, 409);
   }
-  if (place === 'sede' && !seller!.receives_at_place) return json({ error: 'place_not_offered' }, 400);
+  const sedePlace = place === 'sede' ? await loadPlace(admin, service.seller_id, service.place_id) : null;
+  if (place === 'sede' && !sedePlace) return json({ error: 'place_not_offered' }, 400);
+  const homeArea = place === 'domicilio' ? await loadArea(admin, service.seller_id, service.area_id) : null;
   let distanceKm: number | null = null;
   if (place === 'domicilio') {
-    const area = await checkHomeArea(admin, service.seller_id, clientAddress!);
+    const area = await checkHomeArea(admin, homeArea, clientAddress!);
     if (area.status === 'not_offered') return json({ error: 'place_not_offered' }, 400);
     if (area.status === 'not_found') return json({ error: 'address_not_found' }, 422);
     if (area.status === 'out_of_area') return json({ error: 'out_of_area', distance_km: area.distance_km, radius_km: area.radius_km }, 422);
     distanceKm = area.distance_km;
   }
 
-  const extraEach = place === 'domicilio' ? (service.travel_fee_cents ?? seller!.travel_fee_cents) : place === 'sede' ? (service.space_fee_cents ?? seller!.space_fee_cents) : 0; // del servizio se c'è, altrimenti del profilo (0054)
+  const extraEach = place === 'domicilio' ? homeArea!.fee_cents : place === 'sede' ? sedePlace!.fee_cents : 0; // dal luogo o dall'area scelti dal servizio (0063)
+  const info = place === 'sede' ? placeInfo(sedePlace!) : place === 'domicilio' ? areaInfo(homeArea!) : null;
   const baseTotal = service.price_cents! + extraEach * sessions;
   const business = await businessFor(admin, user.id, service.seller_id, body.as_business === true);
   if (business.error) return json({ error: business.error }, 409);
@@ -106,7 +109,7 @@ Deno.serve(async (req) => {
       client_id: user.id, seller_id: service.seller_id, service_id: service.id, service_title: service.title,
       starts_at: startsAt.toISOString(), ends_at: new Date(startsAt.getTime() + durationMin * 60_000).toISOString(), place,
       client_address: clientAddress ? formatAddress(clientAddress) : null,
-      client_distance_km: distanceKm,
+      client_distance_km: distanceKm, place_info: info,
       price_cents: priceParts[i], extra_cents: extraEach,
       client_fee_cents: clientFeeParts[i], seller_fee_cents: sellerFeeParts[i],
       cancel_tiers: tiers, source: 'app', package_id: packageId,

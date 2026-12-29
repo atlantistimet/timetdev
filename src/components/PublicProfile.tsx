@@ -24,13 +24,14 @@ import { shareText } from '@/lib/slot-links';
 import { isReservedHandle, profileUrl } from '@/lib/handles';
 import { GuestSheet, type GuestAction } from '@/components/GuestSheet';
 import { loadProfileByHandle, loadProfileLink, type PublicProfile } from '@/lib/public-profile';
+import { loadSellerPlaceNames, type PublicPlace, type SellerAreaRow } from '@/lib/seller-places';
 import { loadCategories, loadSellerStats, loadSellers, type Category, type Seller, type SellerStats } from '@/lib/explore';
 import { fonts, radius, useTheme } from '@/theme';
 
 const GREEN = '#34C759';
 
 type Follow = { following: boolean; followers: number; followingCount: number };
-type Loaded = { link: string | null; profile: PublicProfile; seller: Seller | null; stats: SellerStats | null; categories: Category[]; services: SlotService[]; covers: Record<string, MediaItem>; offers: Offer[]; posts: Post[]; reviews: Review[]; summary: ReviewSummary; follow: Follow; nowMs: number } | 'missing';
+type Loaded = { sellerPlaces: { places: PublicPlace[]; areas: SellerAreaRow[] }; link: string | null; profile: PublicProfile; seller: Seller | null; stats: SellerStats | null; categories: Category[]; services: SlotService[]; covers: Record<string, MediaItem>; offers: Offer[]; posts: Post[]; reviews: Review[]; summary: ReviewSummary; follow: Follow; nowMs: number } | 'missing';
 
 /**
  * Profilo pubblico (timeet.world/<handle>). Chi è entrato lo vede dentro l'app; chi non è entrato lo vede in sola lettura:
@@ -67,8 +68,8 @@ export default function PublicProfileScreen() {
           loadReviews(profile.id),
         ]);
         const covers = await listCovers([...services.map((x) => x.id), ...offers.map((x) => x.service_id)]);
-        const [stats, sellers, categories, link] = await Promise.all([loadSellerStats([profile.id]), loadSellers([profile.id]), loadCategories(i18n.language), loadProfileLink(profile.id)]);
-        result = { link, profile, seller: sellers[profile.id] ?? null, stats: stats[profile.id] ?? null, categories, services, covers, offers, posts: postsResult.posts, reviews: rev.reviews, summary: rev.summary, follow, nowMs: Date.now() };
+        const [stats, sellers, categories, link, sellerPlaces] = await Promise.all([loadSellerStats([profile.id]), loadSellers([profile.id]), loadCategories(i18n.language), loadProfileLink(profile.id), loadSellerPlaceNames(profile.id)]);
+        result = { sellerPlaces, link, profile, seller: sellers[profile.id] ?? null, stats: stats[profile.id] ?? null, categories, services, covers, offers, posts: postsResult.posts, reviews: rev.reviews, summary: rev.summary, follow, nowMs: Date.now() };
       }
       if (alive) setLoaded(result);
     })();
@@ -90,7 +91,7 @@ export default function PublicProfileScreen() {
     );
   }
 
-  const { link, profile, seller, stats, categories, services, covers, offers, posts, reviews, summary, follow, nowMs } = loaded;
+  const { sellerPlaces, link, profile, seller, stats, categories, services, covers, offers, posts, reviews, summary, follow, nowMs } = loaded;
   const isFollowing = following ?? follow.following;
   const mine = session?.user.id === profile.id;
   const profileEmoji = categories.find((c) => c.key === seller?.categories[0])?.emoji ?? null;
@@ -213,7 +214,7 @@ export default function PublicProfileScreen() {
             </Pressable>
           ) : null}
           {where.length > 0 ? (
-            <Text style={[styles.placesLine, { color: theme.muted }]}>{where.map((p) => (p === 'sede' && profile.place_type ? profile.place_type : t(`places.${p}`))).join(' · ')}</Text>
+            <Text style={[styles.placesLine, { color: theme.muted }]}>{where.map((p) => (p === 'sede' && sellerPlaces.places.length > 0 ? sellerPlaces.places.map((x) => x.name).join(', ') : p === 'domicilio' && sellerPlaces.areas.length > 0 ? t('book.homeIn', { city: [...new Set(sellerPlaces.areas.map((x) => x.city))].join(', ') }) : t(`places.${p}`))).join(' · ')}</Text>
           ) : null}
           <View style={styles.followLine}>
             <Pressable accessibilityRole="button" onPress={gated('other', () => router.push({ pathname: '/connections', params: { id: profile.id, tab: 'followers', name: profile.full_name } }))}>

@@ -32,18 +32,14 @@ import {
   loadLinkSlots,
   checkHomeArea,
   loadOpenSlots,
-  loadSellerPlace,
   loadLinkService,
   loadSlotService,
-  spaceFeeFor,
-  travelFeeFor,
   priceFor,
   minutesLeftNow,
   timedOptions,
   type AreaStatus,
   type OpenSlot,
   type PaymentIntentInfo,
-  type SellerPlace,
   type SlotService,
 } from '@/lib/booking';
 import { discountedCents, offerApplies, type Validity } from '@/lib/validity';
@@ -54,8 +50,10 @@ import { loadServiceTiers, type Tier } from '@/lib/cancel-policy';
 import { type MediaItem } from '@/lib/media';
 import { listPhotos } from '@/lib/service-media';
 import { type Place } from '@/lib/my-services';
+import { loadServicePlaces, type ServicePlaces } from '@/lib/seller-places';
+import { PlaceCard } from '@/components/PlaceCard';
 
-type Loaded = { service: SlotService; offer: Offer | null; link: SlotLink | null; slots: OpenSlot[]; tiers: Tier[]; sellerPlace: SellerPlace; photos: MediaItem[]; seller: Seller | null; rating: number | null; emoji: string | null; nowMs: number } | 'missing';
+type Loaded = { service: SlotService; offer: Offer | null; link: SlotLink | null; slots: OpenSlot[]; tiers: Tier[]; servicePlaces: ServicePlaces; photos: MediaItem[]; seller: Seller | null; rating: number | null; emoji: string | null; nowMs: number } | 'missing';
 
 /** Raggruppa gli orari di un giorno in fasce fisse di 3 ore (9–12, 12–15…): compaiono solo quelle con orari liberi. */
 const BAND_HOURS = 3;
@@ -113,9 +111,9 @@ export default function BookScreen() {
         const slots = validity && !exact
           ? open.filter((s) => offerApplies(validity, new Date(s.starts_at), new Date(new Date(s.starts_at).getTime() + durationMin * 60_000)))
           : open;
-        const [tiers, sellerPlace, photos, sellers, stats, categories] = await Promise.all([
+        const [tiers, servicePlaces, photos, sellers, stats, categories] = await Promise.all([
           offer?.cancel_tiers ? Promise.resolve(offer.cancel_tiers) : loadServiceTiers(service.seller_id, service.cancel_tiers),
-          loadSellerPlace(service.seller_id),
+          loadServicePlaces(service),
           listPhotos(service.id).then((list) => list.map((x) => ({ path: x.path, type: x.type }))),
           loadSellers([service.seller_id]),
           loadSellerStats([service.seller_id]),
@@ -123,7 +121,7 @@ export default function BookScreen() {
         ]);
         const seller = sellers[service.seller_id] ?? null;
         const emoji = categories.find((c) => c.key === seller?.categories[0])?.emoji ?? null;
-        result = { service, offer, link, slots, tiers, sellerPlace, photos, seller, rating: stats[service.seller_id]?.rating_avg ?? null, emoji, nowMs: Date.now() };
+        result = { service, offer, link, slots, tiers, servicePlaces, photos, seller, rating: stats[service.seller_id]?.rating_avg ?? null, emoji, nowMs: Date.now() };
       }
       if (active) setLoaded(result);
     })();
@@ -139,12 +137,13 @@ export default function BookScreen() {
 
   // indirizzo a domicilio: appena è completo se ne chiede il verdetto al server (dentro o fuori dall'area del venditore)
   const sellerForArea = loaded && loaded !== 'missing' ? loaded.service.seller_id : null;
+  const areaIdForCheck = loaded && loaded !== 'missing' ? loaded.service.area_id : null;
   useEffect(() => {
-    if (!sellerForArea || !addressComplete(address)) return;
+    if (!sellerForArea || !areaIdForCheck || !addressComplete(address)) return;
     const key = formatAddress(address);
     let active = true;
     const timer = setTimeout(() => {
-      void checkHomeArea(sellerForArea, address).then((result) => {
+      void checkHomeArea(sellerForArea, areaIdForCheck, address).then((result) => {
         if (active) setArea({ key, result });
       });
     }, 700);
@@ -152,7 +151,7 @@ export default function BookScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [sellerForArea, address]);
+  }, [sellerForArea, areaIdForCheck, address]);
 
   useEffect(() => {
     if (!loaded || loaded === 'missing' || units === null) return;
@@ -183,13 +182,16 @@ export default function BookScreen() {
     );
   }
 
-  const { service, offer, link, slots: baseSlots, tiers, sellerPlace, photos, seller, rating, emoji, nowMs } = loaded;
-  // sede solo se il venditore ha indicato l'indirizzo (stessa regola del server)
-  const places = service.places.filter((p) => (!link || link.places.includes(p)) && (p !== 'sede' || sellerPlace.receives_at_place) && (p !== 'domicilio' || sellerPlace.does_home_visits));
+  const { service, offer, link, slots: baseSlots, tiers, servicePlaces, photos, seller, rating, emoji, nowMs } = loaded;
+  // «nel luogo» e «a domicilio» solo se il servizio ha un luogo o un'area (stessa regola del server)
+  const places = service.places.filter((p) => (!link || link.places.includes(p)) && (p !== 'sede' || !!servicePlaces.place) && (p !== 'domicilio' || !!servicePlaces.area));
   const chosen: Place | null = place && places.includes(place) ? place : places.length === 1 ? places[0] : null;
   const extraCents = link
     ? chosen === 'domicilio' ? link.extra_travel_cents : chosen === 'sede' ? link.extra_space_cents : 0
-    : chosen === 'domicilio' ? travelFeeFor(service, sellerPlace) : chosen === 'sede' ? spaceFeeFor(service, sellerPlace) : 0;
+    : chosen === 'domicilio' ? servicePlaces.area?.fee_cents ?? 0 : chosen === 'sede' ? servicePlaces.place?.fee_cents ?? 0 : 0;
+  // etichetta del luogo: il nome del luogo scelto dal servizio, o la città a domicilio (non più «Nel mio luogo»)
+  const placeLabel = (p: Place | null): string | null =>
+    p === 'sede' ? servicePlaces.place?.name ?? t('places.sede') : p === 'domicilio' ? (servicePlaces.area ? t('book.homeIn', { city: servicePlaces.area.city }) : t('places.domicilio')) : p ? t(`places.${p}`) : null;
   const isPackage = service.kind === 'package';
   const timed = isTimed(service);
   const blocksMax = service.max_consecutive ?? 1;
@@ -306,13 +308,15 @@ export default function BookScreen() {
     : areaState === 'error' ? t('book.areaError')
     : t('book.areaChecking');
   const ready = !!chosen && (chosen !== 'domicilio' || areaOk) && !business.incomplete && (isInstant ? fitsInstant : isPackage ? picked.length === sessions : !!chosenSlot);
-  const caption = isInstant
+  const captionBase = isInstant
     ? t('book.instantCaption')
     : isPackage
       ? t('book.pickSlots', { picked: picked.length, count: sessions })
       : chosenSlot
         ? `${shortFmt.format(new Date(chosenSlot.starts_at))} · ${timeFmt.format(new Date(chosenSlot.starts_at))}`
         : t('book.chooseWhen');
+  // accanto al pulsante: quando e dove (il nome del luogo)
+  const caption = [captionBase, placeLabel(chosen)].filter(Boolean).join(' · ');
   const sellerId = identityOf(seller);
   const capText = t('book.instantMax', {
     name: shortName(sellerId.name, sellerId.logo),
@@ -372,7 +376,7 @@ export default function BookScreen() {
                 <Text style={[styles.tileBig, { color: theme.accent }]}>{whenDate ? timeFmt.format(whenDate) : `${durationMin}'`}</Text>
               </View>
               <View style={[styles.tileBox, { backgroundColor: 'rgba(255,255,255,0.55)' }]}>
-                <Text style={[styles.tileSmall, { color: theme.onAccent }]}>{[chosen ? t(`places.${chosen}`) : null, `${durationMin} min`].filter(Boolean).join(' · ')}</Text>
+                <Text style={[styles.tileSmall, { color: theme.onAccent }]}>{[placeLabel(chosen), `${durationMin} min`].filter(Boolean).join(' · ')}</Text>
                 <Text style={[styles.tileBig, { color: theme.onAccent }]}>{payment ? formatEuro(payment.amount_cents, i18n.language) : ''}</Text>
               </View>
             </View>
@@ -427,7 +431,7 @@ export default function BookScreen() {
             <ProfileTap userId={service.seller_id} handle={seller?.handle}><Avatar name={sellerId.name || '?'} seed={service.seller_id} size={56} round={20} logo={sellerId.logo} path={sellerId.path} /></ProfileTap>
             <View style={styles.sumHeadText}>
               <Text numberOfLines={2} style={[styles.sumTitle, { color: theme.text }]}>{cleanTitle(service.title)}</Text>
-              <Text numberOfLines={1} style={[styles.sumSub, { color: theme.muted }]}>{[t('book.withSeller', { name: sellerId.name }), chosen ? t(`places.${chosen}`) : null].filter(Boolean).join(' · ')}</Text>
+              <Text numberOfLines={1} style={[styles.sumSub, { color: theme.muted }]}>{[t('book.withSeller', { name: sellerId.name }), placeLabel(chosen)].filter(Boolean).join(' · ')}</Text>
             </View>
           </View>
           <View style={styles.tiles}>
@@ -542,16 +546,23 @@ export default function BookScreen() {
             <View style={styles.pills}>
               {places.map((p) => (
                 <Pressable key={p} accessibilityRole="button" accessibilityState={{ selected: chosen === p }} onPress={() => setPlace(p)} style={[styles.placePill, { backgroundColor: chosen === p ? theme.ink : theme.surface }]}>
-                  <Text style={[styles.includeText, { color: chosen === p ? theme.inkOn : theme.text }]}>{t(`places.${p}`)}</Text>
+                  <Text numberOfLines={1} style={[styles.includeText, { color: chosen === p ? theme.inkOn : theme.text }]}>{placeLabel(p)}</Text>
                 </Pressable>
               ))}
             </View>
           </>
         ) : null}
-        {chosen === 'sede' ? <Body muted>{t('book.sedeAt', { address: sellerPlace.place_address })}</Body> : null}
+        {chosen === 'sede' || chosen === 'domicilio' ? (
+          <PlaceCard
+            place={chosen === 'sede' ? servicePlaces.place : null}
+            area={chosen === 'domicilio' ? servicePlaces.area : null}
+            serviceLabel={timed ? t('placeCard.perHour', { amount: formatEuro(service.price_cents, i18n.language) }) : formatEuro(isPackage ? service.price_cents : priceCents, i18n.language)}
+            feeCents={extraCents}
+            perSession={isPackage}
+          />
+        ) : null}
         {chosen === 'domicilio' ? (
           <>
-            {sellerPlace.service_area ? <Body muted>{t('book.area', { area: sellerPlace.service_area })}</Body> : null}
             <Text style={[styles.addrTitle, { color: theme.text }]}>{t('book.address')}</Text>
             <AddressFields value={address} onChange={setAddress} />
             {addrComplete ? (
@@ -562,12 +573,6 @@ export default function BookScreen() {
               <Text style={[styles.areaHint, { color: theme.muted }]}>{t('book.addressHint')}</Text>
             )}
           </>
-        ) : null}
-        {extraCents > 0 ? (
-          <Body muted>
-            {t(chosen === 'domicilio' ? 'book.extraTravel' : 'book.extraSpace', { amount: formatEuro(extraCents, i18n.language) })}
-            {isPackage ? ` ${t('book.perSession')}` : ''}
-          </Body>
         ) : null}
 
         {isInstant ? (

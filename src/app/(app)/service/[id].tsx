@@ -11,13 +11,15 @@ import { ActionBar, Body, Button, ErrorText, LoadingView, Screen, Spacer, Title 
 import { loadCategories, loadSellerStats, loadSellers, type Seller } from '@/lib/explore';
 import { fonts, pastelFor, radius, useTheme } from '@/theme';
 import { useAuth } from '@/lib/auth';
-import { formatEuro, loadSellerPlace, loadSlotService, spaceFeeFor, travelFeeFor, type SellerPlace, type SlotService } from '@/lib/booking';
+import { formatEuro, loadSlotService, type SlotService } from '@/lib/booking';
+import { PlaceCard } from '@/components/PlaceCard';
+import { loadServicePlaces, type ServicePlaces } from '@/lib/seller-places';
 import { loadServiceTiers, type Tier } from '@/lib/cancel-policy';
 import { loadProfileById, type PublicProfile } from '@/lib/public-profile';
 import { type MediaItem } from '@/lib/media';
 import { listPhotos } from '@/lib/service-media';
 
-type Loaded = { service: SlotService; seller: PublicProfile | null; place: SellerPlace; photos: MediaItem[]; tiers: Tier[]; sellerCard: Seller | null; rating: number | null; emoji: string | null } | 'missing';
+type Loaded = { service: SlotService; seller: PublicProfile | null; place: ServicePlaces; photos: MediaItem[]; tiers: Tier[]; sellerCard: Seller | null; rating: number | null; emoji: string | null } | 'missing';
 
 export default function ServiceDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -35,7 +37,7 @@ export default function ServiceDetailScreen() {
       if (service) {
         const [seller, place, photos, tiers, sellers, stats, categories] = await Promise.all([
           loadProfileById(service.seller_id),
-          loadSellerPlace(service.seller_id),
+          loadServicePlaces(service),
           listPhotos(service.id).then((l) => l.map((x) => ({ path: x.path, type: x.type }))),
           loadServiceTiers(service.seller_id, service.cancel_tiers),
           loadSellers([service.seller_id]),
@@ -131,20 +133,13 @@ export default function ServiceDetailScreen() {
                   <GroupRow
                     key={p}
                     icon={p === 'sede' ? 'storefront-outline' : p === 'domicilio' ? 'home-outline' : 'videocam-outline'}
-                    label={t(`places.${p}`)}
-                    sub={
-                      [
-                        p === 'sede' && place.place_address ? place.place_address : null,
-                        p === 'sede' && spaceFeeFor(service, place) > 0 ? `+${fmt(spaceFeeFor(service, place))}` : null,
-                        p === 'domicilio' && place.service_area ? place.service_area : null,
-                        p === 'domicilio' && travelFeeFor(service, place) > 0 ? `+${fmt(travelFeeFor(service, place))}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || undefined
-                    }
+                    label={p === 'sede' ? place.place?.name ?? t('places.sede') : t(`places.${p}`)}
+                    sub={p === 'sede' && place.place ? `${place.place.street}, ${place.place.city}` : p === 'domicilio' && place.area ? t('placeCard.homeTitle', { city: place.area.city, km: place.area.radius_km }) : undefined}
                   />
                 ))}
               </Group>
+              {service.places.includes('sede') && place.place ? <PlaceCard place={place.place} area={null} serviceLabel={service.pricing === 'timed' ? t('placeCard.perHour', { amount: fmt(service.price_cents) }) : fmt(service.price_cents)} feeCents={place.place.fee_cents} /> : null}
+              {service.places.includes('domicilio') && place.area ? <PlaceCard place={null} area={place.area} serviceLabel={service.pricing === 'timed' ? t('placeCard.perHour', { amount: fmt(service.price_cents) }) : fmt(service.price_cents)} feeCents={place.area.fee_cents} /> : null}
             </Section>
             <Section label={t('policy.cancelRules')}>
               <TierRows tiers={tiers} />

@@ -263,7 +263,8 @@
     "areaOut": "Fuori area: sei a {{km}} km dal centro e il venditore arriva fino a {{radius}} km. Scegli un altro luogo o un altro indirizzo.",
     "areaNotFound": "Indirizzo non trovato. Controlla via, numero, CAP e città.",
     "areaError": "Non riesco a controllare l'indirizzo adesso. Riprova tra poco.",
-    "areaChecking": "Controllo l'indirizzo…"
+    "areaChecking": "Controllo l'indirizzo…",
+    "homeIn": "A domicilio · {{city}}"
   },
   "policy": {
     "title": "Policy di cancellazione",
@@ -431,7 +432,9 @@
       "spaceFee": "Costo dello spazio non valido.",
       "includes": "Massimo 8 voci, ognuna fino a 80 caratteri.",
       "sessions": "Le sessioni devono essere da 2 a 50.",
-      "travelFee": "Costo di trasferta non valido."
+      "travelFee": "Costo di trasferta non valido.",
+      "placeNeeded": "Scegli il luogo dove ricevi.",
+      "areaNeeded": "Scegli la città per il domicilio."
     },
     "policyCustom": "policy propria",
     "policyCustomLabel": "Personalizza per questa offerta",
@@ -620,7 +623,45 @@
   "places": {
     "online": "Online",
     "sede": "Nel mio luogo",
-    "domicilio": "A domicilio"
+    "domicilio": "A domicilio",
+    "title": "Luoghi",
+    "tabPlaces": "Dove ricevo · {{count}}",
+    "tabAreas": "A domicilio · {{count}}",
+    "placesHint": "I luoghi dove ricevi i clienti. Ogni servizio ne sceglie uno.",
+    "areasHint": "Le città dove vai dai clienti, con il raggio e il costo della trasferta. Ogni servizio ne sceglie una.",
+    "addPlace": "Aggiungi un luogo",
+    "addArea": "Aggiungi una città",
+    "feeChip": "Spazio {{amount}}",
+    "travelChip": "Trasferta {{amount}}",
+    "noFee": "Nessun costo",
+    "servicesCount_one": "{{count}} servizio",
+    "servicesCount_other": "{{count}} servizi",
+    "areaSub": "Entro {{km}} km dal centro",
+    "newPlace": "Nuovo luogo",
+    "editPlace": "Modifica il luogo",
+    "newArea": "Nuova città",
+    "editArea": "Modifica la città",
+    "name": "Nome del luogo",
+    "nameHint": "Lo vedono i clienti, ad esempio «Studio Doni».",
+    "fee": "Costo dello spazio (€, facoltativo)",
+    "feeHint": "Si aggiunge al prezzo dei servizi resi qui.",
+    "privacy": "I clienti vedono solo via e città: l'indirizzo completo si vede a prenotazione conclusa.",
+    "save": "Salva",
+    "delete": "Elimina",
+    "areaCity": "Città",
+    "areaCityHint": "Scrivi il comune e scegli dall'elenco: il raggio parte dal suo centro.",
+    "radius": "Fino a quanti chilometri vai",
+    "travelFee": "Costo della trasferta (€, facoltativo)",
+    "travelFeeHint": "Si aggiunge al prezzo dei servizi a domicilio in questa città.",
+    "errors": {
+      "name": "Scrivi il nome del luogo.",
+      "address": "Completa l'indirizzo: via, numero, CAP, città e provincia.",
+      "fee": "Il costo non è valido.",
+      "tooMany": "Puoi avere al massimo 10 luoghi.",
+      "inUse": "Questo luogo è usato da un servizio: cambialo prima nel servizio.",
+      "areaCity": "Scegli la città dall'elenco.",
+      "areaRadius": "Scegli il raggio."
+    }
   },
   "profileEdit": {
     "title": "Profilo",
@@ -1521,7 +1562,13 @@
     "skipForNow": "Salta per ora",
     "travelFee": "Costo di trasferta in euro (facoltativo)",
     "stepHint": "Ogni quanto parte un orario prenotabile per questo servizio. Il generale, impostato in Disponibilità, è: {{step}}.",
-    "stepGeneral": "Come il generale"
+    "stepGeneral": "Come il generale",
+    "pickPlace": "Luogo",
+    "pickPlaceEmpty": "Scegli un luogo",
+    "createPlace": "Crea un nuovo luogo",
+    "pickArea": "Città a domicilio",
+    "pickAreaEmpty": "Scegli una città",
+    "createArea": "Aggiungi una città"
   },
   "safety": {
     "report": "Segnala",
@@ -2182,7 +2229,8 @@
     "radius": "Raggio massimo",
     "travelFee": "Costo per servizio a domicilio in quest'area (€)",
     "radiusHint": "Il cliente deve inserire il suo indirizzo prima di prenotare: se è oltre il raggio, non può prenotare a domicilio.",
-    "fieldTitle": "Professione e ambito"
+    "fieldTitle": "Professione e ambito",
+    "placesHint": "Dove ricevi e le città dove vai a domicilio, con i loro costi."
   },
   "address": {
     "street": "Via",
@@ -2192,5 +2240,18 @@
     "province": "Prov.",
     "credit": "Suggerimenti: OpenStreetMap",
     "pickCity": "Scegli il comune dall'elenco."
+  },
+  "map": {
+    "credit": "© OpenStreetMap"
+  },
+  "placeCard": {
+    "homeTitle": "{{city}} e dintorni · {{km}} km",
+    "homeLabel": "Zona di servizio",
+    "homeNote": "Il professionista viene all'indirizzo che indichi tu.",
+    "addressNote": "Indirizzo completo dopo la prenotazione",
+    "service": "Servizio",
+    "space": "Uso dello spazio",
+    "home": "Domicilio",
+    "perHour": "{{amount}} / ora"
   }
 }

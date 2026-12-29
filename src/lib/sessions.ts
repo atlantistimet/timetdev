@@ -3,6 +3,8 @@ import { Platform, Share } from 'react-native';
 import { identityOf, shortName } from '@/lib/identity';
 import { supabase } from '@/lib/supabase';
 
+export type PlaceInfo = { kind: 'sede' | 'domicilio'; name: string; street?: string; number?: string | null; postal_code?: string | null; city: string; province: string | null; lat?: number | null; lng?: number | null; radius_km?: number; fee_cents: number };
+
 export type SessionDetail = {
   id: string;
   client_id: string;
@@ -14,6 +16,8 @@ export type SessionDetail = {
   ends_at: string;
   place: 'online' | 'sede' | 'domicilio';
   client_address: string | null;
+  /** Copia del luogo (o dell'area) al momento della prenotazione, con l'indirizzo completo (migrazione 0063). */
+  place_info: PlaceInfo | null;
   price_cents: number;
   extra_cents: number;
   client_fee_cents: number;
@@ -54,7 +58,7 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
   const { data } = await supabase
     .from('bookings')
     .select(
-      'id, client_id, seller_id, service_id, service_title, starts_at, ends_at, place, client_address, price_cents, extra_cents, client_fee_cents, seller_fee_cents, status, refund_cents, package_id, checked_in_at, checked_in_by, auto_no_show_at, clientp:profiles!bookings_client_id_fkey(full_name, handle, avatar_path), sellerp:profiles!bookings_seller_id_fkey(full_name, handle, avatar_path, trade_name, logo_path, display_as)',
+      'id, client_id, seller_id, service_id, service_title, starts_at, ends_at, place, client_address, place_info, price_cents, extra_cents, client_fee_cents, seller_fee_cents, status, refund_cents, package_id, checked_in_at, checked_in_by, auto_no_show_at, clientp:profiles!bookings_client_id_fkey(full_name, handle, avatar_path), sellerp:profiles!bookings_seller_id_fkey(full_name, handle, avatar_path, trade_name, logo_path, display_as)',
     )
     .eq('id', id)
     .maybeSingle();

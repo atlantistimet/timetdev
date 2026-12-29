@@ -81,13 +81,35 @@ export type AreaCheck =
   | { status: 'not_found' }
   | { status: 'not_offered' };
 
-/** L'indirizzo del cliente è dentro l'area a domicilio del venditore? */
-export async function checkHomeArea(admin: SupabaseClient, sellerId: string, address: AddressParts): Promise<AreaCheck> {
-  const { data: s } = await admin.from('profiles').select('does_home_visits, service_lat, service_lng, service_radius_km').eq('id', sellerId).maybeSingle();
-  if (!s?.does_home_visits || s.service_lat === null || s.service_lng === null || !s.service_radius_km) return { status: 'not_offered' };
+export type AreaRow = { id: string; seller_id: string; city: string; province: string | null; lat: number; lng: number; radius_km: number; fee_cents: number };
+export type PlaceRow = { id: string; seller_id: string; name: string; street: string; number: string | null; postal_code: string | null; city: string; province: string | null; lat: number | null; lng: number | null; fee_cents: number };
+
+/** L'area a domicilio scelta da un servizio (migrazione 0063), se è del venditore. */
+export async function loadArea(admin: SupabaseClient, sellerId: string, areaId: string | null): Promise<AreaRow | null> {
+  if (!areaId) return null;
+  const { data } = await admin.from('seller_areas').select('id, seller_id, city, province, lat, lng, radius_km, fee_cents').eq('id', areaId).eq('seller_id', sellerId).maybeSingle();
+  return (data as AreaRow | null) ?? null;
+}
+
+/** Il luogo di ricevimento scelto da un servizio (migrazione 0063), se è del venditore. */
+export async function loadPlace(admin: SupabaseClient, sellerId: string, placeId: string | null): Promise<PlaceRow | null> {
+  if (!placeId) return null;
+  const { data } = await admin.from('seller_places').select('id, seller_id, name, street, number, postal_code, city, province, lat, lng, fee_cents').eq('id', placeId).eq('seller_id', sellerId).maybeSingle();
+  return (data as PlaceRow | null) ?? null;
+}
+
+/** Copia di luogo o area nella prenotazione (`bookings.place_info`): resta uguale anche se il venditore poi modifica il luogo. */
+export const placeInfo = (p: PlaceRow) => ({
+  kind: 'sede', name: p.name, street: p.street, number: p.number, postal_code: p.postal_code, city: p.city, province: p.province, lat: p.lat, lng: p.lng, fee_cents: p.fee_cents,
+});
+export const areaInfo = (a: AreaRow) => ({ kind: 'domicilio', name: a.city, city: a.city, province: a.province, radius_km: a.radius_km, fee_cents: a.fee_cents });
+
+/** L'indirizzo del cliente è dentro l'area a domicilio scelta dal servizio? */
+export async function checkHomeArea(admin: SupabaseClient, area: AreaRow | null, address: AddressParts): Promise<AreaCheck> {
+  if (!area) return { status: 'not_offered' };
   const geo = await geocode(admin, address);
   if (!geo) return { status: 'not_found' };
-  const km = Math.round(distanceKm({ lat: s.service_lat, lng: s.service_lng }, geo) * 10) / 10;
-  const limit = s.service_radius_km + (geo.precision === 'street' ? STREET_TOLERANCE_KM : 0);
-  return km <= limit ? { status: 'ok', distance_km: km, radius_km: s.service_radius_km } : { status: 'out_of_area', distance_km: km, radius_km: s.service_radius_km };
+  const km = Math.round(distanceKm({ lat: area.lat, lng: area.lng }, geo) * 10) / 10;
+  const limit = area.radius_km + (geo.precision === 'street' ? STREET_TOLERANCE_KM : 0);
+  return km <= limit ? { status: 'ok', distance_km: km, radius_km: area.radius_km } : { status: 'out_of_area', distance_km: km, radius_km: area.radius_km };
 }

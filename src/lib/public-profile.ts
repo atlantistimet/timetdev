@@ -10,16 +10,12 @@ export type PublicProfile = {
   display_as: 'person' | 'business';
   city: string | null;
   bio: string | null;
-  place_type: string | null;
-  place_address: string | null;
-  service_area: string | null;
-  travel_fee_cents: number;
   is_verified: boolean;
   available_until: string | null;
   avatar_path: string | null;
 };
 
-const COLUMNS = 'id, handle, full_name, role_title, trade_name, logo_path, display_as, city, bio, place_type, place_address, service_area, travel_fee_cents, is_verified, available_until, avatar_path';
+const COLUMNS = 'id, handle, full_name, role_title, trade_name, logo_path, display_as, city, bio, is_verified, available_until, avatar_path';
 
 export async function loadProfileByHandle(handle: string): Promise<PublicProfile | null> {
   const { data } = await supabase.from('profiles').select(COLUMNS).eq('handle', handle.toLowerCase()).maybeSingle();
