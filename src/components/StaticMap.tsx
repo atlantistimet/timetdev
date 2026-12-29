@@ -42,7 +42,7 @@ export function StaticMap({ lat, lng, radiusM, width, height, radius = 16, label
       ))}
       <View style={[styles.circle, { width: circle, height: circle, borderRadius: circle / 2, left: width / 2 - circle / 2, top: height / 2 - circle / 2, backgroundColor: 'rgba(231,255,103,0.45)', borderColor: theme.ink }]} />
       {circle > 30 ? null : <View style={[styles.dot, { left: width / 2 - 7, top: height / 2 - 7, backgroundColor: theme.accent, borderColor: theme.ink }]} />}
-      <Text style={styles.credit}>{t('map.credit')}</Text>
+      <Text numberOfLines={1} style={styles.credit}>{t('map.credit')}</Text>
     </View>
   );
 }
@@ -51,5 +51,5 @@ const styles = StyleSheet.create({
   box: { overflow: 'hidden' },
   circle: { position: 'absolute', borderWidth: 2 },
   dot: { position: 'absolute', width: 14, height: 14, borderRadius: 7, borderWidth: 3 },
-  credit: { position: 'absolute', right: 4, bottom: 2, fontSize: 9, color: '#444444', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 3, borderRadius: 3 },
+  credit: { position: 'absolute', right: 3, bottom: 1, fontSize: 7, color: '#444444', backgroundColor: 'rgba(255,255,255,0.7)', paddingHorizontal: 2, borderRadius: 3 },
 });
