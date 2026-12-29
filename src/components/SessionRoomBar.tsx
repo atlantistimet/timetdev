@@ -6,13 +6,11 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '@/components/Pressable';
 import { useAuth } from '@/lib/auth';
-import { loadRoomOpen } from '@/lib/sessions';
+import { loadRoomOpen, type OpenSession } from '@/lib/sessions';
 import { fonts, useTheme } from '@/theme';
 
-type Open = { id: string; title: string; starts_at: string; other: string };
-
 /**
- * Fascia lime ancorata in alto, da 10 minuti prima dell'inizio di una sessione online fino alla fine: porta nella stanza video.
+ * Fascia lime ancorata in alto, da 10 minuti prima dell'inizio di una sessione online (15 per quelle di persona) fino alla fine: porta nella stanza video o, di persona, alla schermata con il QR del check-in.
  * Sta nel flusso (spinge il contenuto verso il basso, non lo copre): sotto, le schermate vedono l'area sicura in alto già occupata dalla fascia.
  */
 export function SessionRoomShell({ children }: { children: ReactNode }) {
@@ -22,7 +20,7 @@ export function SessionRoomShell({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const me = session?.user.id ?? null;
   const pathname = usePathname();
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<OpenSession | null>(null);
   const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
@@ -47,7 +45,9 @@ export function SessionRoomShell({ children }: { children: ReactNode }) {
   }, [me]);
 
   // nella stanza e nella chiamata la fascia non serve (e lo schermo è tutto del video)
-  const shown = !!open && !pathname.startsWith('/room/') && !pathname.startsWith('/call/');
+  // di persona la fascia sparisce anche sulla schermata della sessione stessa: c'è già tutto lì
+  const inPerson = !!open && open.place !== 'online';
+  const shown = !!open && !pathname.startsWith('/room/') && !pathname.startsWith('/call/') && !(inPerson && pathname === `/session/${open.id}`);
   const started = !!open && nowMs >= new Date(open.starts_at).getTime();
   const time = open ? new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(new Date(open.starts_at)) : '';
 
@@ -56,10 +56,10 @@ export function SessionRoomShell({ children }: { children: ReactNode }) {
       {shown && open ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/room/[id]', params: { id: open.id } })}
+          onPress={() => router.push(inPerson ? { pathname: '/session/[id]', params: { id: open.id } } : { pathname: '/room/[id]', params: { id: open.id } })}
           style={[styles.bar, { backgroundColor: theme.accent, paddingTop: insets.top + 4 }]}>
           <View style={[styles.icon, { backgroundColor: theme.ink }]}>
-            <Ionicons name="videocam" size={18} color={theme.accent} />
+            <Ionicons name={inPerson ? 'qr-code' : 'videocam'} size={18} color={theme.accent} />
           </View>
           <View style={styles.texts}>
             <Text style={[styles.title, { color: theme.ink }]} numberOfLines={1}>{open.title}</Text>
@@ -68,7 +68,7 @@ export function SessionRoomShell({ children }: { children: ReactNode }) {
             </Text>
           </View>
           <View style={[styles.cta, { backgroundColor: theme.ink }]}>
-            <Text style={[styles.ctaText, { color: theme.accent }]}>{t('session.banner.join')}</Text>
+            <Text style={[styles.ctaText, { color: theme.accent }]}>{t(!inPerson ? 'session.banner.join' : open.role === 'scan' ? 'session.banner.scan' : 'session.banner.show')}</Text>
           </View>
         </Pressable>
       ) : null}

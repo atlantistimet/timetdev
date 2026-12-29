@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { Platform, Share } from 'react-native';
+import { CHECKIN_OPENS_MIN, checkinRole, type CheckinRole } from '@/lib/checkin';
 import { identityOf, shortName } from '@/lib/identity';
 import { supabase } from '@/lib/supabase';
 
@@ -148,17 +149,21 @@ export async function bookingRoomToken(bookingId: string): Promise<{ data: { url
   return { data: null, errorKey: 'errors.generic' };
 }
 
-/** La prossima sessione online che si può già aprire (da 10 minuti prima dell'inizio alla fine), pagata e confermata. */
-export async function loadRoomOpen(me: string): Promise<{ id: string; title: string; starts_at: string; other: string } | null> {
+export type OpenSession = { id: string; title: string; starts_at: string; other: string; place: 'online' | 'sede' | 'domicilio'; role: CheckinRole };
+
+/** La prossima sessione che si può già aprire, pagata e confermata: online da 10 minuti prima, di persona da 15 (apre il check-in), fino alla fine. */
+export async function loadRoomOpen(me: string): Promise<OpenSession | null> {
   const now = Date.now();
   const { data } = await supabase.from('bookings')
-    .select('id, service_title, starts_at, ends_at, package_id, client_id, seller_id')
+    .select('id, service_title, starts_at, ends_at, package_id, client_id, seller_id, place')
     .or(`client_id.eq.${me},seller_id.eq.${me}`)
-    .eq('place', 'online').eq('status', 'confirmed')
-    .lte('starts_at', new Date(now + 10 * 60_000).toISOString())
+    .eq('status', 'confirmed')
+    .lte('starts_at', new Date(now + CHECKIN_OPENS_MIN * 60_000).toISOString())
     .gte('ends_at', new Date(now).toISOString())
     .order('starts_at').limit(5);
-  const rows = (data ?? []) as { id: string; service_title: string; starts_at: string; ends_at: string; package_id: string | null; client_id: string; seller_id: string }[];
+  const rows = ((data ?? []) as { id: string; service_title: string; starts_at: string; ends_at: string; package_id: string | null; client_id: string; seller_id: string; place: 'online' | 'sede' | 'domicilio' }[])
+    // l'ingresso nella stanza si apre 10 minuti prima, il check-in di persona 15
+    .filter((r) => r.place !== 'online' || new Date(r.starts_at).getTime() <= now + 10 * 60_000);
   if (rows.length === 0) return null;
   const ids = rows.map((r) => r.id);
   const pkgs = rows.map((r) => r.package_id).filter((x): x is string => !!x);
@@ -170,7 +175,7 @@ export async function loadRoomOpen(me: string): Promise<{ id: string; title: str
   const otherId = hit.client_id === me ? hit.seller_id : hit.client_id;
   const { data: prof } = await supabase.from('profiles').select('full_name, trade_name, logo_path, display_as').eq('id', otherId).maybeSingle();
   const id = identityOf(prof as { full_name: string; trade_name: string | null; logo_path: string | null; display_as: string | null } | null);
-  return { id: hit.id, title: hit.service_title, starts_at: hit.starts_at, other: shortName(id.name, id.logo) };
+  return { id: hit.id, title: hit.service_title, starts_at: hit.starts_at, other: shortName(id.name, id.logo), place: hit.place, role: checkinRole(hit, me) };
 }
 
 export type ExtendOption = { minutes: number; amount_cents: number; available: boolean };

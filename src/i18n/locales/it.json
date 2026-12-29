@@ -1195,6 +1195,8 @@
       "soon": "La sessione online sta per iniziare",
       "live": "In corso",
       "join": "Entra",
+      "show": "Mostra QR",
+      "scan": "Scansiona",
       "line": "{{title}} con {{name}}",
       "starts": "Con {{name}} · inizia alle {{time}}",
       "started": "Con {{name}} · iniziata alle {{time}}"
