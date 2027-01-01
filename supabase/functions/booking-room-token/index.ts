@@ -1,7 +1,7 @@
 // Ingresso nella stanza video di una sessione online prenotata (la stanza è LiveKit, come per le chiamate).
 // Corpo: { booking_id }. Risposta: { url, token, room }.
 // Possono entrare solo il cliente e il venditore di quella prenotazione, se la sessione è online, confermata e pagata,
-// da 10 minuti prima dell'inizio fino alla fine. L'identità nella stanza è l'id dell'utente (mai dal corpo).
+// da 10 minuti prima dell'inizio fino alla fine. La prima entrata del venditore si registra (`seller_joined_at`). L'identità nella stanza è l'id dell'utente (mai dal corpo).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { livekitConfigured, livekitToken } from '../_shared/livekit.ts';
@@ -41,6 +41,8 @@ Deno.serve(async (req) => {
   if (now > end + LATE_MS) return json({ error: 'too_late' }, 409);
 
   if (!livekitConfigured()) return json({ error: 'livekit_not_configured' }, 503);
+  // l'entrata del venditore è l'inizio del conteggio se chiedono di interrompere la sessione (migrazione 0064): si scrive la prima volta
+  if (b.seller_id === user.id) await admin.from('bookings').update({ seller_joined_at: new Date(now).toISOString() }).eq('id', b.id).is('seller_joined_at', null);
   const { data: me } = await admin.from('profiles').select('full_name').eq('id', user.id).single();
   const room = `booking-${b.id}`;
   const lk = await livekitToken({ room, identity: user.id, name: me?.full_name ?? 'Timeet', ttlSeconds: Math.max(60, Math.ceil((end + LATE_MS - now) / 1000)) });
