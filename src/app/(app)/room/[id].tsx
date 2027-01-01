@@ -6,12 +6,12 @@ import { CallChat } from '@/components/CallChat';
 import { CallRoom } from '@/components/CallRoom';
 import { ExtendSessionSheet } from '@/components/ExtendSessionSheet';
 import { ExtensionRequestSheet, type ExtensionOutcome } from '@/components/ExtensionRequestSheet';
-import { Pressable } from '@/components/Pressable';
+import { InterruptionRequestSheet, type InterruptionOutcome } from '@/components/InterruptionRequestSheet';
+import { InterruptSheet } from '@/components/InterruptSheet';
 import { RoomClock } from '@/components/RoomClock';
-import { SheetModal } from '@/components/SheetModal';
 import { Button, ErrorText, LoadingView } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { bookingRoomToken, extendOptions, loadBookingEnd, loadPendingExtensionRequest, loadSession, type ExtensionRequest } from '@/lib/sessions';
+import { bookingRoomToken, extendOptions, loadBookingEnd, loadPendingExtensionRequest, loadPendingInterruption, loadSession, type ExtensionRequest, type InterruptionRequest } from '@/lib/sessions';
 import { supabase } from '@/lib/supabase';
 import { fonts, useTheme } from '@/theme';
 
@@ -37,12 +37,13 @@ export default function BookingRoomScreen() {
   const [timed, setTimed] = useState(false); // sessione a tempo (durata scelta) o a blocchi/pacchetto (durata fissa)
   const [now, setNow] = useState(() => Date.now());
   const [tries, setTries] = useState(0);
-  const [hangupOpen, setHangupOpen] = useState(false);
+  const [hangupOpen, setHangupOpen] = useState(false); // il tasto rosso: «Esci un attimo» o «Interrompi la sessione»
   const [extendOpen, setExtendOpen] = useState(false);
   const [canExtend, setCanExtend] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [isSeller, setIsSeller] = useState(false);
   const [incoming, setIncoming] = useState<ExtensionRequest | null>(null);
+  const [incomingStop, setIncomingStop] = useState<InterruptionRequest | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -86,10 +87,11 @@ export default function BookingRoomScreen() {
     endRef.current = times?.end ?? 0;
   }, [times?.end]);
   const applyEnd = useCallback((end: number) => {
-    if (end <= endRef.current) return;
+    if (end === endRef.current) return;
+    const longer = end > endRef.current;
     endRef.current = end;
     setTimes((cur) => (cur ? { ...cur, end } : cur));
-    setNote(t('session.extend.extended'));
+    if (longer) setNote(t('session.extend.extended'));
   }, [t]);
   useEffect(() => {
     if (!id) return;
@@ -113,6 +115,25 @@ export default function BookingRoomScreen() {
       clearInterval(poll);
     };
   }, [id, isSeller]);
+  // una richiesta di interruzione dell'altra persona compare entro pochi secondi (vale 60 secondi)
+  useEffect(() => {
+    if (!id || !me) return;
+    let alive = true;
+    const look = () => void loadPendingInterruption(id).then((r) => alive && r && r.requested_by !== me && setIncomingStop((cur) => (cur?.id === r.id ? cur : r)));
+    look();
+    const poll = setInterval(look, 3000);
+    return () => {
+      alive = false;
+      clearInterval(poll);
+    };
+  }, [id, me]);
+  const stopDone = useCallback(
+    (outcome: InterruptionOutcome) => {
+      setIncomingStop(null);
+      if (outcome === 'accepted') applyEnd(Date.now());
+    },
+    [applyEnd],
+  );
   const requestDone = useCallback(
     (outcome: ExtensionOutcome) => {
       setIncoming(null);
@@ -195,21 +216,18 @@ export default function BookingRoomScreen() {
       )}
       {id && times ? <ExtendSessionSheet visible={extendOpen} bookingId={id} endMs={times.end} sellerName={other?.name ?? ''} onClose={() => setExtendOpen(false)} onExtended={applyEnd} /> : null}
       <ExtensionRequestSheet request={isSeller ? incoming : null} name={other?.name ?? ''} avatar={other?.avatar ?? null} seed={other?.id} onDone={requestDone} />
-      <SheetModal visible={hangupOpen} onRequestClose={() => setHangupOpen(false)}>
-        <View style={styles.scrim}>
-          <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
-            <View style={[styles.grabber, { backgroundColor: theme.fill }]} />
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('session.room.hangupTitle')}</Text>
-            <Text style={[styles.sheetSub, { color: theme.muted }]}>{t('session.room.hangupBody')}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { setHangupOpen(false); leave(); }} style={[styles.btn, { backgroundColor: '#D93A3F', height: 56 }]}>
-              <Text style={[styles.btnText, { color: '#FFFFFF', fontSize: 16 }]}>{t('session.room.hangupConfirm')}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setHangupOpen(false)} style={[styles.btn, { backgroundColor: theme.bg, height: 52 }]}>
-              <Text style={[styles.btnText, { color: theme.text, fontSize: 15 }]}>{t('common.cancel')}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </SheetModal>
+      {id ? (
+        <InterruptSheet
+          visible={hangupOpen}
+          bookingId={id}
+          role={isSeller ? 'seller' : 'client'}
+          otherName={other?.name ?? ''}
+          onClose={() => setHangupOpen(false)}
+          onLeave={leave}
+          onInterrupted={() => applyEnd(Date.now())}
+        />
+      ) : null}
+      <InterruptionRequestSheet request={incomingStop} role={isSeller ? 'seller' : 'client'} name={other?.name ?? ''} avatar={other?.avatar ?? null} seed={other?.id} onDone={stopDone} />
     </View>
   );
 }

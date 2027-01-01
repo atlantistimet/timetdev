@@ -232,3 +232,56 @@ export async function loadBookingEnd(bookingId: string): Promise<number | null> 
   const { data } = await supabase.from('bookings').select('ends_at').eq('id', bookingId).maybeSingle();
   return data ? new Date((data as { ends_at: string }).ends_at).getTime() : null;
 }
+
+// ---------- Interruzione consensuale (migrazione 0064) ----------
+// Chiunque dei due chiede di interrompere la sessione in corso, l'altro ha 60 secondi per rispondere (funzione `interrupt-booking`).
+// Regole e importi: specifica «Interruzione consensuale»; il conto si fissa quando si preme «Interrompi».
+export type InterruptRule = 'client_before_half' | 'client_after_half' | 'seller';
+export type InterruptQuote = {
+  rule: InterruptRule; booked_minutes: number; used_minutes: number; paid_cents: number;
+  charge_cents: number; refund_cents: number; storno_cents: number; penalty_cents: number;
+};
+export type InterruptionRequest = {
+  id: string; booking_id: string; requested_by: string; client_id: string; seller_id: string; rule: InterruptRule;
+  booked_minutes: number; used_minutes: number; paid_cents: number; charge_cents: number; refund_cents: number;
+  storno_cents: number; penalty_cents: number; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'canceled'; expires_at: string;
+};
+const INTERRUPT_COLUMNS = 'id, booking_id, requested_by, client_id, seller_id, rule, booked_minutes, used_minutes, paid_cents, charge_cents, refund_cents, storno_cents, penalty_cents, status, expires_at';
+const INTERRUPT_ERRORS = ['not_interruptible', 'not_started', 'already_ended', 'not_paid', 'request_open', 'cooldown', 'request_closed', 'stripe_error'];
+
+async function callInterrupt<T>(body: Record<string, unknown>): Promise<{ data: T | null; errorKey: string | null; retryAt?: string }> {
+  const { data, error } = await supabase.functions.invoke<T>('interrupt-booking', { body });
+  if (!error && data) return { data, errorKey: null };
+  if (error instanceof FunctionsHttpError) {
+    const res = (await error.context.json().catch(() => null)) as { error?: string; retry_at?: string } | null;
+    if (res?.error && INTERRUPT_ERRORS.includes(res.error)) return { data: null, errorKey: `session.interrupt.errors.${res.error}`, retryAt: res.retry_at };
+  }
+  return { data: null, errorKey: 'errors.generic' };
+}
+
+/** Anteprima per chi sta per chiedere: regola applicata, minuti e importi (errore se non si può interrompere). */
+export const interruptPreview = (bookingId: string) => callInterrupt<InterruptQuote>({ booking_id: bookingId, preview: true });
+
+/** Chiede di interrompere: l'altro riceve una notifica e ha 60 secondi. */
+export const interruptRequest = (bookingId: string) =>
+  callInterrupt<InterruptQuote & { request_id: string; expires_at: string }>({ booking_id: bookingId });
+
+/** L'altra parte accetta (rimborsi e fine della sessione) o rifiuta. */
+export const interruptRespond = (requestId: string, accept: boolean) =>
+  callInterrupt<{ status: 'accepted' | 'declined'; refund_cents?: number }>({ request_id: requestId, action: accept ? 'accept' : 'decline' });
+
+/** Chi ha chiesto ritira la richiesta. */
+export const interruptCancel = (requestId: string) => callInterrupt<{ status: 'canceled' }>({ request_id: requestId, action: 'cancel' });
+
+export async function loadInterruptionRequest(requestId: string): Promise<InterruptionRequest | null> {
+  const { data } = await supabase.from('booking_interruption_requests').select(INTERRUPT_COLUMNS).eq('id', requestId).maybeSingle();
+  return (data as InterruptionRequest | null) ?? null;
+}
+
+/** La richiesta di interruzione ancora aperta di una sessione (in attesa e non scaduta), se c'è: chi risponde la vede comparire, chi ha chiesto ne segue l'esito. */
+export async function loadPendingInterruption(bookingId: string): Promise<InterruptionRequest | null> {
+  const { data } = await supabase.from('booking_interruption_requests').select(INTERRUPT_COLUMNS)
+    .eq('booking_id', bookingId).eq('status', 'pending').gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return (data as InterruptionRequest | null) ?? null;
+}

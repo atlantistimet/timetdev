@@ -1258,6 +1258,67 @@
         "accepted": "{{name}} ha accettato. Ora puoi pagare.",
         "again": "Riprova"
       }
+    },
+    "interrupt": {
+      "choice": {
+        "title": "Cosa vuoi fare?",
+        "body": "Puoi uscire un attimo e rientrare, oppure chiedere a {{name}} di chiudere la sessione adesso.",
+        "leave": "Esci un attimo",
+        "leaveHint": "Il tempo continua a scorrere: rientri finché dura",
+        "interrupt": "Interrompi la sessione",
+        "interruptHint": "{{name}} deve accettare"
+      },
+      "quote": {
+        "title": "Interrompere la sessione?",
+        "body": "{{name}} dovrà accettare. Ha 60 secondi.",
+        "loading": "Calcolo il conto…",
+        "used": "Minuti usati",
+        "usedValue": "{{used}} di {{total}}",
+        "otherKeeps": "{{name}} riceve",
+        "youKeep": "Incassi",
+        "youGetBack": "Ti rimborsiamo",
+        "otherGetsBack": "Rimborso a {{name}}",
+        "send": "Invia richiesta",
+        "rule": {
+          "client_before_half": "Prima di metà sessione chi la eroga tiene il 50% dell'importo.",
+          "client_after_half": "Da metà sessione in poi chi la eroga tiene l'intero importo.",
+          "seller": "Se interrompi tu, il cliente paga il tempo usato con il 25% in meno: perdi la parte non erogata e il 25% di quella erogata."
+        }
+      },
+      "waiting": {
+        "title": "In attesa di {{name}}",
+        "body": "Ha 60 secondi per rispondere. Intanto la sessione continua.",
+        "countdown": "Ancora {{seconds}} secondi",
+        "withdraw": "Ritira la richiesta"
+      },
+      "outcome": {
+        "acceptedTitle": "Sessione interrotta",
+        "accepted": "{{name}} ha accettato. La sessione è finita e il conto è stato applicato.",
+        "declinedTitle": "Richiesta rifiutata",
+        "declined": "{{name}} ha rifiutato: la sessione continua.",
+        "expiredTitle": "Nessuna risposta",
+        "expired": "{{name}} non ha risposto: la sessione continua. Potrai riprovare tra 10 minuti."
+      },
+      "request": {
+        "from": "{{name}} chiede di interrompere la sessione",
+        "youKeep": "è quanto incassi se accetti",
+        "youGetBack": "è quanto ti torna se accetti",
+        "minutes": "Dopo {{used}} minuti su {{total}}",
+        "countdown": "Ancora {{seconds}} secondi",
+        "accept": "Accetta",
+        "decline": "Rifiuta"
+      },
+      "errors": {
+        "not_interruptible": "Questa sessione non si può interrompere.",
+        "not_started": "La sessione non è ancora iniziata: si annulla dalla prenotazione.",
+        "already_ended": "La sessione è già finita.",
+        "not_paid": "Il pagamento della sessione non è confermato.",
+        "request_open": "C'è già una richiesta di interruzione in corso.",
+        "cooldown": "Hai già chiesto da poco: puoi riprovare tra qualche minuto.",
+        "request_closed": "La richiesta non è più valida.",
+        "stripe_error": "Il rimborso non è andato a buon fine: la sessione continua. Riprova."
+      },
+      "button": "Interrompi la sessione"
     }
   },
   "calls": {
@@ -1444,7 +1505,10 @@
       "fiscal_doc_available": "{{name}} ha rilasciato il documento per {{what}}.",
       "selling_blocked": "Nuove prenotazioni sospese: hai documenti fiscali in ritardo. Rilasciali o contesta.",
       "session_starting": "Tra pochi minuti: «{{title}}» con {{name}}. Tocca per entrare nella stanza.",
-      "extension_request": "{{name}} vorrebbe aggiungere {{minutes}} minuti alla sessione «{{title}}». Hai 60 secondi: tocca per rispondere."
+      "extension_request": "{{name}} vorrebbe aggiungere {{minutes}} minuti alla sessione «{{title}}». Hai 60 secondi: tocca per rispondere.",
+      "interruption_request": "{{name}} chiede di interrompere la sessione «{{title}}». Hai 60 secondi: tocca per rispondere.",
+      "interruption_accepted": "{{name}} ha accettato di interrompere la sessione «{{title}}».",
+      "interruption_declined": "{{name}} ha rifiutato di interrompere la sessione «{{title}}»: si continua."
     },
     "markRead": "Segna lette",
     "today": "Oggi",

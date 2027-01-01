@@ -8,6 +8,8 @@ import { shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { ProfileTap } from '@/components/ProfileTap';
 import { CancelSheet } from '@/components/BookingSheets';
+import { InterruptionRequestSheet } from '@/components/InterruptionRequestSheet';
+import { InterruptSheet } from '@/components/InterruptSheet';
 import { CheckinSection } from '@/components/CheckinSection';
 import { FiscalDocRows } from '@/components/FiscalDocRows';
 import { Group, GroupRow, Section } from '@/components/settings';
@@ -23,7 +25,7 @@ import { type CancelPreview } from '@/lib/cancel-policy';
 import { fonts, pastelFor, useTheme } from '@/theme';
 import { parseEuroToCents } from '@/lib/my-services';
 import { stars } from '@/lib/reviews';
-import { createTipPayment, loadSession, printSummary, requestInvoice, type SessionDetail } from '@/lib/sessions';
+import { createTipPayment, loadPendingInterruption, loadSession, printSummary, requestInvoice, type InterruptionRequest, type SessionDetail } from '@/lib/sessions';
 
 const TIPS = [200, 500, 1000];
 
@@ -47,6 +49,8 @@ export default function SessionScreen() {
   const [showCancel, setShowCancel] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [cancelled, setCancelled] = useState<CancelPreview | null>(null);
+  const [showInterrupt, setShowInterrupt] = useState(false);
+  const [incomingStop, setIncomingStop] = useState<InterruptionRequest | null>(null);
   const theme = useTheme();
 
   useEffect(() => {
@@ -69,6 +73,19 @@ export default function SessionScreen() {
     const tick = setInterval(() => setNowMs(Date.now()), 20_000);
     return () => clearInterval(tick);
   }, []);
+
+  // se l'altra persona chiede di interrompere la sessione, la scheda compare entro pochi secondi (vale 60 secondi)
+  useEffect(() => {
+    if (!id || !me) return;
+    let alive = true;
+    const look = () => void loadPendingInterruption(id).then((r) => alive && r && r.requested_by !== me && setIncomingStop((cur) => (cur?.id === r.id ? cur : r)));
+    look();
+    const poll = setInterval(look, 3000);
+    return () => {
+      alive = false;
+      clearInterval(poll);
+    };
+  }, [id, me]);
 
   if (!data) return <LoadingView />;
   if (data === 'missing') {
@@ -221,6 +238,7 @@ export default function SessionScreen() {
   const actions: ReactNode[] = [
     row('chatbubble-ellipses-outline', t('checkin.writeTo', { name: first }), () => router.push({ pathname: '/chat/[userId]', params: { userId: other.id } })),
     row('alert-circle-outline', t('safety.support.reportProblem'), () => router.push({ pathname: '/support', params: { kind: 'session', refType: 'booking', refId: s.id } })),
+    ...(inProgress && s.paid && s.place !== 'online' ? [row('stop-circle-outline', t('session.interrupt.button'), () => setShowInterrupt(true), t('session.interrupt.choice.interruptHint', { name: first }))] : []),
     ...(inProgress
       ? !isClient && canCancel
         ? [row('close', t('checkin.cancelRefund'), () => setShowCancel(true), t('checkin.cancelRefundSub', { name: first }))]
@@ -412,6 +430,25 @@ export default function SessionScreen() {
 
       </View>
       </View>
+      <InterruptSheet
+        visible={showInterrupt}
+        bookingId={s.id}
+        role={isClient ? 'client' : 'seller'}
+        otherName={first}
+        onClose={() => setShowInterrupt(false)}
+        onInterrupted={() => setReloadKey((k) => k + 1)}
+      />
+      <InterruptionRequestSheet
+        request={incomingStop}
+        role={isClient ? 'client' : 'seller'}
+        name={first}
+        avatar={other.avatar_path}
+        seed={other.id}
+        onDone={(outcome) => {
+          setIncomingStop(null);
+          if (outcome === 'accepted') setReloadKey((k) => k + 1);
+        }}
+      />
       {showCancel ? (
         <CancelSheet
           who={{ id: s.id, title: s.service_title, startsAt: s.starts_at, otherName: other.full_name, otherAvatar: other.avatar_path, otherSeed: other.id }}

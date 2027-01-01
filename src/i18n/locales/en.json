@@ -1258,6 +1258,67 @@
         "accepted": "{{name}} accepted. You can pay now.",
         "again": "Try again"
       }
+    },
+    "interrupt": {
+      "choice": {
+        "title": "What would you like to do?",
+        "body": "You can step out for a moment and come back, or ask {{name}} to end the session now.",
+        "leave": "Step out for a moment",
+        "leaveHint": "The clock keeps running: you can rejoin while it lasts",
+        "interrupt": "End the session early",
+        "interruptHint": "{{name}} has to agree"
+      },
+      "quote": {
+        "title": "End the session early?",
+        "body": "{{name}} has to agree. They have 60 seconds.",
+        "loading": "Working out the bill…",
+        "used": "Minutes used",
+        "usedValue": "{{used}} of {{total}}",
+        "otherKeeps": "{{name}} receives",
+        "youKeep": "You receive",
+        "youGetBack": "Refunded to you",
+        "otherGetsBack": "Refund to {{name}}",
+        "send": "Send request",
+        "rule": {
+          "client_before_half": "Before the halfway point the provider keeps 50% of the amount.",
+          "client_after_half": "From the halfway point on the provider keeps the whole amount.",
+          "seller": "If you end it, the client pays for the time used minus 25%: you lose the part not delivered and 25% of the part delivered."
+        }
+      },
+      "waiting": {
+        "title": "Waiting for {{name}}",
+        "body": "They have 60 seconds to answer. The session goes on meanwhile.",
+        "countdown": "{{seconds}} seconds left",
+        "withdraw": "Withdraw the request"
+      },
+      "outcome": {
+        "acceptedTitle": "Session ended",
+        "accepted": "{{name}} agreed. The session is over and the bill has been applied.",
+        "declinedTitle": "Request declined",
+        "declined": "{{name}} declined: the session goes on.",
+        "expiredTitle": "No answer",
+        "expired": "{{name}} did not answer: the session goes on. You can try again in 10 minutes."
+      },
+      "request": {
+        "from": "{{name}} asks to end the session early",
+        "youKeep": "is what you receive if you agree",
+        "youGetBack": "is what comes back to you if you agree",
+        "minutes": "After {{used}} of {{total}} minutes",
+        "countdown": "{{seconds}} seconds left",
+        "accept": "Accept",
+        "decline": "Decline"
+      },
+      "errors": {
+        "not_interruptible": "This session cannot be ended early.",
+        "not_started": "The session has not started yet: cancel it from the booking.",
+        "already_ended": "The session is already over.",
+        "not_paid": "The payment for this session is not confirmed.",
+        "request_open": "There is already an early-end request open.",
+        "cooldown": "You asked a moment ago: try again in a few minutes.",
+        "request_closed": "The request is no longer valid.",
+        "stripe_error": "The refund did not go through: the session goes on. Try again."
+      },
+      "button": "End the session early"
     }
   },
   "calls": {
@@ -1444,7 +1505,10 @@
       "fiscal_doc_available": "{{name}} issued the document for {{what}}.",
       "selling_blocked": "New bookings paused: you have overdue tax documents. Issue them or dispute.",
       "session_starting": "Starting soon: \"{{title}}\" with {{name}}. Tap to join the room.",
-      "extension_request": "{{name}} would like to add {{minutes}} minutes to \"{{title}}\". You have 60 seconds: tap to answer."
+      "extension_request": "{{name}} would like to add {{minutes}} minutes to \"{{title}}\". You have 60 seconds: tap to answer.",
+      "interruption_request": "{{name}} asks to end the session \"{{title}}\" early. You have 60 seconds: tap to answer.",
+      "interruption_accepted": "{{name}} agreed to end the session \"{{title}}\".",
+      "interruption_declined": "{{name}} declined to end the session \"{{title}}\": it goes on."
     },
     "markRead": "Mark read",
     "today": "Today",

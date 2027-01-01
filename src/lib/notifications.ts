@@ -45,6 +45,12 @@ export async function openNotification(n: Notif): Promise<boolean> {
     case 'extension_request':
       if (n.ref_id) router.push({ pathname: '/room/[id]', params: { id: n.ref_id } });
       return true;
+    case 'interruption_request':
+    case 'interruption_accepted':
+    case 'interruption_declined':
+      // sessione online: la stanza; di persona: la schermata della sessione
+      if (n.ref_id) router.push(p.place === 'online' ? { pathname: '/room/[id]', params: { id: n.ref_id } } : { pathname: '/session/[id]', params: { id: n.ref_id } });
+      return true;
     case 'package_new':
       router.push('/bookings');
       return true;
