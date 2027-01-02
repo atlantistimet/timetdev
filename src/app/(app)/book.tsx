@@ -286,6 +286,10 @@ export default function BookScreen() {
   const tag = [`${durationMin} min`, placeTag].filter(Boolean).join(' · ');
   const totalCents = priceCents + extraCents * (isPackage ? sessions : 1);
   const fitsInstant = durationMin <= leftMin;
+  // «Sessione immediata» anche da qui: venditore Disponibile ora, slot o servizio a tempo (non pacchetti né link), tempo per almeno la durata minima
+  const minNowMin = offer?.duration_min ?? service.duration_min;
+  const canInstant = !isInstant && !link && service.kind === 'slot' && minutesLeftNow(seller?.available_until, nowMs) >= minNowMin && (!offer || offerApplies(offer.validity, new Date(nowMs), new Date(nowMs + minNowMin * 60_000)));
+  const setInstant = (on: boolean) => router.setParams({ instant: on ? '1' : '' });
   // azienda verso un venditore con ritenuta: si paga il netto (stessa formula del server)
   const withheldCents = business.withholding ? feeBreakdown({ priceCents: totalCents, vatRatePct: business.info.vat_rate, withholding: true }).withholdingCents : 0;
   const dueDay = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(f24DueDate(new Date()));
@@ -579,9 +583,16 @@ export default function BookScreen() {
           <>
             {stepper}
             {fitsInstant ? <Body muted>{t('book.instantHint', { minutes: durationMin })}</Body> : <ErrorText>{t('book.errors.not_enough_time')}</ErrorText>}
+            <Button title={t('book.pickDateInstead')} variant="ghost" onPress={() => setInstant(false)} />
           </>
         ) : (
           <>
+            {canInstant ? (
+              <View style={[styles.amount, { backgroundColor: theme.surface }]}>
+                <Text style={[styles.amountLabel, { color: theme.muted }]}>{t('book.instantOffer', { name: shortName(sellerId.name, sellerId.logo) })}</Text>
+                <Button title={t('book.bookNow')} variant="accent" onPress={() => setInstant(true)} />
+              </View>
+            ) : null}
             {stepper}
             <Text style={[styles.h2, { color: theme.text }]}>{isPackage ? t('book.pickSlots', { picked: picked.length, count: sessions }) : t('book.when')}</Text>
             {slots.length === 0 ? <Body muted>{t('book.noSlots')}</Body> : null}

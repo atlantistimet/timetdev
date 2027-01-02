@@ -264,7 +264,9 @@
     "areaNotFound": "Indirizzo non trovato. Controlla via, numero, CAP e città.",
     "areaError": "Non riesco a controllare l'indirizzo adesso. Riprova tra poco.",
     "areaChecking": "Controllo l'indirizzo…",
-    "homeIn": "A domicilio · {{city}}"
+    "homeIn": "A domicilio · {{city}}",
+    "pickDateInstead": "Oppure scegli una data",
+    "instantOffer": "{{name}} è disponibile ora: la sessione parte subito, senza scegliere un orario."
   },
   "policy": {
     "title": "Policy di cancellazione",

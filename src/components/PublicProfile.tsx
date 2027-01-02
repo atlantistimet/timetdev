@@ -250,7 +250,7 @@ export default function PublicProfileScreen() {
           ) : (
             <>
               {bookable.length > 0 ? (
-                <Pressable accessibilityRole="button" onPress={gated('book', onBook)} style={[styles.action, { backgroundColor: theme.accent, flex: 1.5 }]}>
+                <Pressable accessibilityRole="button" onPress={() => gated('book', onBook)()} style={[styles.action, { backgroundColor: theme.accent, flex: 1.5 }]}>
                   <Text style={[styles.actionText, { color: theme.onAccent }]}>{t('publicProfile.book')}</Text>
                 </Pressable>
               ) : rateService ? (

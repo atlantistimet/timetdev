@@ -264,7 +264,9 @@
     "areaNotFound": "Address not found. Check street, number, postcode and city.",
     "areaError": "I can't check the address right now. Try again shortly.",
     "areaChecking": "Checking the address…",
-    "homeIn": "At home · {{city}}"
+    "homeIn": "At home · {{city}}",
+    "pickDateInstead": "Or pick a date",
+    "instantOffer": "{{name}} is available now: the session starts right away, no need to pick a time."
   },
   "policy": {
     "title": "Cancellation policy",
