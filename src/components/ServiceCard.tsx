@@ -1,5 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTranslation } from 'react-i18next';
 import { shortName } from '@/lib/identity';
 import { Avatar } from '@/components/Avatar';
 import { Emoji } from '@/components/Emoji';
@@ -21,7 +22,7 @@ export type ServiceCardProps = {
   /** Persona che offre il servizio: se omessa (es. nel suo profilo) non compare la riga con avatar. */
   seller?: { id: string; name: string; handle: string | null; avatar: string | null; logo?: boolean } | null;
   rating?: number | null;
-  /** «Prenota subito» (venditore Disponibile ora e tempo sufficiente): bottone lime in fondo alla card. */
+  /** «Sessione immediata» (venditore Disponibile ora e tempo sufficiente): bottone lime in fondo alla card, sopra «Prenota». */
   quick?: { label: string; onPress: () => void } | null;
   /** Riga di nota sotto il prezzo, es. «Non c'è tempo per farlo subito». */
   note?: string | null;
@@ -31,6 +32,7 @@ export type ServiceCardProps = {
 /** Card del servizio a due colonne: foto in alto, titolo, persona, prezzo (grande, intero) e durata. */
 export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge, liveLabel, seller, rating, quick, note, onPress }: ServiceCardProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.card, { backgroundColor: theme.surface }]}>
       <View style={[styles.cover, { backgroundColor: pastelFor(id) }]}>
@@ -56,10 +58,16 @@ export function ServiceCard({ id, title, price, meta, cover, emoji, live, badge,
           {meta ? <Text numberOfLines={1} style={[type.small, { color: theme.muted, flexShrink: 1 }]}>{`· ${meta}`}</Text> : null}
         </View>
         {quick ? (
-          <Pressable accessibilityRole="button" onPress={quick.onPress} style={[styles.quick, { backgroundColor: theme.accent }]}>
-            <Ionicons name="flash" size={15} color={theme.onAccent} />
-            <Text numberOfLines={1} style={[styles.quickText, { color: theme.onAccent }]}>{quick.label}</Text>
-          </Pressable>
+          <>
+            <Pressable accessibilityRole="button" onPress={quick.onPress} style={[styles.quick, { backgroundColor: theme.accent }]}>
+              <Ionicons name="flash" size={15} color={theme.onAccent} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.quickText, { color: theme.onAccent }]}>{quick.label}</Text>
+            </Pressable>
+            {/* la sessione immediata parte subito; «Prenota» porta alla scheda del servizio, con le disponibilità */}
+            <Pressable accessibilityRole="button" onPress={onPress} style={[styles.quick, { backgroundColor: theme.bg }]}>
+              <Text numberOfLines={1} style={[styles.quickText, { color: theme.text }]}>{t('publicProfile.book')}</Text>
+            </Pressable>
+          </>
         ) : note ? (
           <Text numberOfLines={2} style={[type.small, { color: theme.muted }]}>{note}</Text>
         ) : null}

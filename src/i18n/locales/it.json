@@ -250,7 +250,7 @@
     "howLong": "Quanto tempo?",
     "blocksNote": "{{minutes}} minuti di fila · massimo {{max}} blocchi",
     "timedNote": "Da {{min}}' a {{max}}' · {{rate}} all'ora",
-    "bookNow": "Prenota subito",
+    "bookNow": "Sessione immediata",
     "notNowNote": "Non c'è tempo per farlo subito",
     "instantMax": "{{name}} è libero ancora {{left}}: per prenotare subito scegli al massimo {{max}}",
     "instantMaxBlocks_one": "{{count}} blocco",

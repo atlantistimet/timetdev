@@ -250,7 +250,7 @@
     "howLong": "How long?",
     "blocksNote": "{{minutes}} minutes in a row · up to {{max}} blocks",
     "timedNote": "From {{min}}' to {{max}}' · {{rate}} per hour",
-    "bookNow": "Book now",
+    "bookNow": "Instant session",
     "notNowNote": "Not enough time to do it now",
     "instantMax": "{{name}} is free for {{left}} more: to book now choose at most {{max}}",
     "instantMaxBlocks_one": "{{count}} block",
