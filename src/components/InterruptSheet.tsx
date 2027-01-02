@@ -153,6 +153,7 @@ export function InterruptSheet({
                   <Text style={[styles.optionHint, { color: '#FFFFFF', opacity: 0.8 }]}>{t('session.interrupt.choice.interruptHint', { name: otherName })}</Text>
                 </View>
               </Pressable>
+              {role === 'seller' ? <Text style={[styles.sub, { color: theme.muted }]}>{t('session.interrupt.choice.sellerAlternative', { name: otherName })}</Text> : null}
               <Pressable accessibilityRole="button" onPress={onClose} style={[styles.close, { backgroundColor: theme.bg }]}>
                 <Text style={[styles.closeText, { color: theme.text }]}>{t('common.cancel')}</Text>
               </Pressable>
