@@ -25,7 +25,7 @@ import { type CancelPreview } from '@/lib/cancel-policy';
 import { fonts, pastelFor, useTheme } from '@/theme';
 import { parseEuroToCents } from '@/lib/my-services';
 import { stars } from '@/lib/reviews';
-import { createTipPayment, loadPendingInterruption, loadSession, printSummary, requestInvoice, type InterruptionRequest, type SessionDetail } from '@/lib/sessions';
+import { createTipPayment, loadPendingInterruption, loadSession, printSummary, type InterruptionRequest, type SessionDetail } from '@/lib/sessions';
 
 const TIPS = [200, 500, 1000];
 
@@ -36,9 +36,6 @@ export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [data, setData] = useState<SessionDetail | null | 'missing'>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [invoiceKind, setInvoiceKind] = useState<'receipt' | 'invoice'>('receipt');
-  const [details, setDetails] = useState('');
-  const [showRequest, setShowRequest] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [showTip, setShowTip] = useState(false);
   const [tipChoice, setTipChoice] = useState<number | 'custom'>(500);
@@ -123,17 +120,6 @@ export default function SessionScreen() {
     ...(s.refund_cents > 0 ? [`${t('session.refunded')}: ${fmt(s.refund_cents)}`] : []),
     `ID: ${s.id}`,
   ];
-
-  const sendRequest = async () => {
-    setBusy(true);
-    setErrorKey(null);
-    const failure = await requestInvoice(s.id, me, invoiceKind, details);
-    setBusy(false);
-    if (failure) return setErrorKey(failure);
-    setShowRequest(false);
-    setNote(t('session.requestSent'));
-    setReloadKey((k) => k + 1);
-  };
 
   const startTip = async () => {
     const cents = tipChoice === 'custom' ? parseEuroToCents(customTip) : tipChoice;
@@ -376,26 +362,6 @@ export default function SessionScreen() {
 
       <View style={styles.more}>
       <Button title={t('session.print')} variant="ghost" onPress={() => void printSummary(t('session.summaryTitle'), summaryLines())} />
-
-      {isClient ? (
-        <>
-          {s.requests.length > 0 ? (
-            <Body muted>{s.requests.map((r) => `${t(`session.kind.${r.kind}`)}: ${t(`session.requestStatus.${r.status}`)}`).join(' · ')}</Body>
-          ) : null}
-          {showRequest ? (
-            <Card>
-              <ChipRow>
-                <Chip label={t('session.kind.receipt')} selected={invoiceKind === 'receipt'} onPress={() => setInvoiceKind('receipt')} />
-                <Chip label={t('session.kind.invoice')} selected={invoiceKind === 'invoice'} onPress={() => setInvoiceKind('invoice')} />
-              </ChipRow>
-              <TextField label={t('session.requestDetails')} value={details} onChangeText={setDetails} multiline maxLength={1000} hint={t('session.requestHint')} />
-              <Button title={t('session.sendRequest')} onPress={() => void sendRequest()} loading={busy} />
-            </Card>
-          ) : (
-            <Button title={t('session.requestInvoice')} variant="ghost" onPress={() => setShowRequest(true)} />
-          )}
-        </>
-      ) : null}
 
       {canTip ? (
         <>

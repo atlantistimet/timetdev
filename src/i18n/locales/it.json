@@ -1146,12 +1146,6 @@
     "rating": "Valutazione",
     "print": "Stampa riepilogo",
     "summaryTitle": "Riepilogo sessione Timeet",
-    "requestInvoice": "Richiedi fattura o ricevuta",
-    "requestDetails": "Dati per il documento",
-    "requestHint": "Intestazione, partita IVA o codice fiscale, indirizzo.",
-    "sendRequest": "Invia richiesta",
-    "requestSent": "Richiesta registrata. Il documento arriverà dal venditore o da Timeet.",
-    "requestExists": "Hai già inviato questa richiesta.",
     "kind": {
       "receipt": "Ricevuta",
       "invoice": "Fattura"

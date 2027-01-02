@@ -101,12 +101,6 @@ export async function loadSession(id: string): Promise<SessionDetail | null> {
   };
 }
 
-export async function requestInvoice(bookingId: string, requesterId: string, kind: 'receipt' | 'invoice', details: string): Promise<string | null> {
-  const { error } = await supabase.from('invoice_requests').insert({ booking_id: bookingId, requester_id: requesterId, kind, details: details.trim() || null });
-  if (!error) return null;
-  return error.code === '23505' ? 'session.requestExists' : 'errors.generic';
-}
-
 export async function createTipPayment(target: string | { callId: string }, amountCents: number): Promise<{ payment: { client_secret: string; stripe_account: string; amount_cents: number } | null; paid?: boolean; errorKey: string | null }> {
   const { data, error } = await supabase.functions.invoke<{ client_secret?: string; stripe_account?: string; amount_cents: number; paid?: boolean }>('create-tip-payment', {
     body: typeof target === 'string' ? { booking_id: target, amount_cents: amountCents } : { call_id: target.callId, amount_cents: amountCents },

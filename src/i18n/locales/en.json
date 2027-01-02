@@ -1146,12 +1146,6 @@
     "rating": "Rating",
     "print": "Print summary",
     "summaryTitle": "Timeet session summary",
-    "requestInvoice": "Request an invoice or receipt",
-    "requestDetails": "Details for the document",
-    "requestHint": "Name or company, VAT or tax code, address.",
-    "sendRequest": "Send request",
-    "requestSent": "Request recorded. The document will come from the seller or Timeet.",
-    "requestExists": "You already sent this request.",
     "kind": {
       "receipt": "Receipt",
       "invoice": "Invoice"
