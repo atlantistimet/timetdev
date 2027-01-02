@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 
 type Dimensions = { width: number; height: number };
@@ -10,13 +10,15 @@ type Dimensions = { width: number; height: number };
  */
 const MAX_RATIO = 1.3;
 
-export function useVideoFit(publication: { dimensions?: Dimensions | undefined } | null | undefined): { fit: 'cover' | 'contain'; onLayout: (e: LayoutChangeEvent) => void } {
+export function useVideoFit(publication: { dimensions?: Dimensions | undefined } | null | undefined, element?: RefObject<{ videoWidth: number; videoHeight: number } | null>): { fit: 'cover' | 'contain'; onLayout: (e: LayoutChangeEvent) => void } {
   const [box, setBox] = useState<Dimensions | null>(null);
   const [dim, setDim] = useState<Dimensions | null>(null);
   // le dimensioni arrivano con i primi fotogrammi e cambiano se l'altra persona ruota il telefono: si rileggono ogni secondo
   useEffect(() => {
     const read = () => {
-      const d = publication?.dimensions;
+      // sul web la misura più affidabile è quella del video che si sta guardando: cambia subito se l'altra persona ruota il telefono
+      const el = element?.current;
+      const d = el && el.videoWidth > 0 ? { width: el.videoWidth, height: el.videoHeight } : publication?.dimensions;
       if (!d || !d.width || !d.height) return;
       setDim((prev) => (prev && prev.width === d.width && prev.height === d.height ? prev : { width: d.width, height: d.height }));
     };
@@ -26,7 +28,7 @@ export function useVideoFit(publication: { dimensions?: Dimensions | undefined }
       clearInterval(timer);
       clearTimeout(first);
     };
-  }, [publication]);
+  }, [publication, element]);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));

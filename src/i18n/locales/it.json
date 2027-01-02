@@ -1473,7 +1473,8 @@
     "liveBarPay": "Pagamento da completare",
     "resumePay": "Riprendi",
     "cancelPay": "Annulla",
-    "otherLostSubOpen": "Aspettiamo che rientri."
+    "otherLostSubOpen": "Aspettiamo che rientri.",
+    "flipCamera": "Gira fotocamera"
   },
   "delete": {
     "yes": "Sì, elimina",

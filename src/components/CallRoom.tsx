@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
@@ -66,6 +66,23 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
   const refs = tracks.filter((x) => lib.isTrackReference(x));
   const remote = refs.find((x) => !x.participant.isLocal);
   const local = refs.find((x) => x.participant.isLocal);
+  // cambio fotocamera: frontale ↔ posteriore; l'anteprima si specchia solo con la frontale
+  const [facing, setFacing] = useState<'user' | 'environment'>('user');
+  const flipping = useRef(false);
+  const flipCamera = async () => {
+    if (flipping.current) return;
+    flipping.current = true;
+    const track = localParticipant.getTrackPublication('camera' as never)?.videoTrack as { restartTrack?: (o?: { facingMode: string }) => Promise<void> } | undefined;
+    const next = facing === 'user' ? 'environment' : 'user';
+    try {
+      await track?.restartTrack?.({ facingMode: next });
+      setFacing(next);
+    } catch (error) {
+      console.warn('Cambio fotocamera non riuscito', error);
+    } finally {
+      flipping.current = false;
+    }
+  };
   const videoFit = useVideoFit((remote as { publication?: { dimensions?: { width: number; height: number } } } | undefined)?.publication);
   const waitText = waitLeft === null ? null : `${Math.floor(waitLeft / 60)}:${String(waitLeft % 60).padStart(2, '0')}`;
   return (
@@ -75,7 +92,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
       avatarPath={avatarPath}
       myName={myName}
       remote={remote ? <View style={StyleSheet.absoluteFill} onLayout={videoFit.onLayout}><lib.VideoTrack trackRef={remote} style={StyleSheet.absoluteFill} objectFit={videoFit.fit} /></View> : null}
-      local={local && isCameraEnabled ? <lib.VideoTrack trackRef={local} mirror style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
+      local={local && isCameraEnabled ? <lib.VideoTrack trackRef={local} mirror={facing === 'user'} style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
       timer={children}
       waitCard={
         waitText ? (
@@ -92,6 +109,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
         <>
           <CallButton icon={isMicrophoneEnabled ? 'mic' : 'mic-off'} label={isMicrophoneEnabled ? t('calls.micOff') : t('calls.micOn')} tone={isMicrophoneEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)} />
           <CallButton icon={isCameraEnabled ? 'videocam' : 'videocam-off'} label={isCameraEnabled ? t('calls.camOff') : t('calls.camOn')} tone={isCameraEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setCameraEnabled(!isCameraEnabled)} />
+          {isCameraEnabled ? <CallButton icon="camera-reverse" label={t('calls.flipCamera')} tone="glass" onPress={() => void flipCamera()} /> : null}
           {ring ? <CallRing secondsLeft={ring.secondsLeft} fraction={ring.fraction} onPress={onAddMinutes} label={t('calls.addMinutes')} /> : null}
           {chat ? <CallButton icon="chatbubble" label={t('calls.chat')} tone={chatOpen ? 'light' : 'glass'} onPress={() => setChatOpen((v) => !v)} /> : null}
           <CallButton icon="call" label={t('calls.hangup')} tone="danger" wide rotate onPress={onHangup} />

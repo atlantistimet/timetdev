@@ -1473,7 +1473,8 @@
     "liveBarPay": "Payment to complete",
     "resumePay": "Resume",
     "cancelPay": "Cancel",
-    "otherLostSubOpen": "We're waiting for them to come back."
+    "otherLostSubOpen": "We're waiting for them to come back.",
+    "flipCamera": "Flip camera"
   },
   "delete": {
     "yes": "Yes, delete",
