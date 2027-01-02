@@ -60,13 +60,13 @@ function Stage({ onHangup, name, avatarPath, seed, myName, children, chat, onAdd
         ) : null
       }
       timer={children}
+      onFlipCamera={isCameraEnabled && cams > 1 ? () => void flipCamera() : undefined}
       chat={chat}
       chatOpen={chatOpen}
       controls={
         <>
           <CallButton icon={isMicrophoneEnabled ? 'mic' : 'mic-off'} label={isMicrophoneEnabled ? t('calls.micOff') : t('calls.micOn')} tone={isMicrophoneEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)} />
           <CallButton icon={isCameraEnabled ? 'videocam' : 'videocam-off'} label={isCameraEnabled ? t('calls.camOff') : t('calls.camOn')} tone={isCameraEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setCameraEnabled(!isCameraEnabled)} />
-          {isCameraEnabled && cams > 1 ? <CallButton icon="camera-reverse" label={t('calls.flipCamera')} tone="glass" onPress={() => void flipCamera()} /> : null}
           <CallButton icon="desktop-outline" label={isScreenShareEnabled ? t('calls.screenStop') : t('calls.screenShare')} tone={isScreenShareEnabled ? 'light' : 'glass'} onPress={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled).catch(() => {})} />
           {chat ? <CallButton icon="chatbubble" label={t('calls.chat')} tone={chatOpen ? 'light' : 'glass'} onPress={() => setChatOpen((v) => !v)} /> : null}
           <CallButton icon="call" label={t('calls.hangup')} tone="danger" wide rotate onPress={onHangup} />

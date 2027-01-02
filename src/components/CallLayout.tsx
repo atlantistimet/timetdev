@@ -6,6 +6,7 @@ import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
 import { fonts, pastelFor, useTheme } from '@/theme';
 
@@ -55,6 +56,8 @@ export type CallLayoutProps = {
   /** Con la tastiera aperta in chat il video si nasconde. */
   hideVideo?: boolean;
   controls: ReactNode;
+  /** Tasto «gira fotocamera» sopra il video, in alto a destra; assente = non si mostra. */
+  onFlipCamera?: () => void;
 };
 
 type Tone = 'glass' | 'light' | 'accent' | 'danger';
@@ -72,8 +75,9 @@ export function CallButton({ icon, label, onPress, tone = 'glass', wide, rotate 
   );
 }
 
-export function CallLayout({ name, seed, avatarPath, myName, remote, local, status, timer, waitCard, chat, chatOpen, hideVideo, controls }: CallLayoutProps) {
+export function CallLayout({ name, seed, avatarPath, myName, remote, local, status, timer, waitCard, chat, chatOpen, hideVideo, controls, onFlipCamera }: CallLayoutProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [corner, setCorner] = useState<Corner>('tr');
@@ -146,6 +150,11 @@ export function CallLayout({ name, seed, avatarPath, myName, remote, local, stat
             <Text numberOfLines={1} style={[styles.name, { color: remote ? '#FFFFFF' : theme.ink }]}>{name}</Text>
             {status ? <Text style={[styles.status, { color: remote ? '#FFFFFF' : theme.ink }]}>{status}</Text> : null}
           </View>
+          {onFlipCamera ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('calls.flipCamera')} onPress={onFlipCamera} style={[styles.flip, { top }]}>
+              <Ionicons name="camera-reverse" size={22} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
           <Animated.View {...pan.panHandlers} style={[styles.pip, { backgroundColor: theme.initials, transform: pos.getTranslateTransform() }]}>
             {local ?? <Text style={[styles.pipText, { color: theme.ink }]}>{initials}</Text>}
           </Animated.View>
@@ -168,6 +177,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.semibold, fontSize: 24, letterSpacing: -0.9, textAlign: 'center' },
   status: { fontFamily: fonts.medium, fontSize: 13 },
   pip: { position: 'absolute', left: 0, top: 0, width: PIP_W, height: PIP_H, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' },
+  flip: { position: 'absolute', right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   pipText: { fontFamily: fonts.semibold, fontSize: 16 },
   chatShown: { flex: 1, padding: 8 },
   chatHidden: { display: 'none' },

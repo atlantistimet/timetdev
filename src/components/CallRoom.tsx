@@ -94,6 +94,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
       remote={remote ? <View style={StyleSheet.absoluteFill} onLayout={videoFit.onLayout}><lib.VideoTrack trackRef={remote} style={StyleSheet.absoluteFill} objectFit={videoFit.fit} /></View> : null}
       local={local && isCameraEnabled ? <lib.VideoTrack trackRef={local} mirror={facing === 'user'} style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
       timer={children}
+      onFlipCamera={isCameraEnabled ? () => void flipCamera() : undefined}
       waitCard={
         waitText ? (
           <View style={[styles.waitCard, { backgroundColor: theme.ink }]}>
@@ -109,7 +110,6 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
         <>
           <CallButton icon={isMicrophoneEnabled ? 'mic' : 'mic-off'} label={isMicrophoneEnabled ? t('calls.micOff') : t('calls.micOn')} tone={isMicrophoneEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)} />
           <CallButton icon={isCameraEnabled ? 'videocam' : 'videocam-off'} label={isCameraEnabled ? t('calls.camOff') : t('calls.camOn')} tone={isCameraEnabled ? 'glass' : 'light'} onPress={() => void localParticipant.setCameraEnabled(!isCameraEnabled)} />
-          {isCameraEnabled ? <CallButton icon="camera-reverse" label={t('calls.flipCamera')} tone="glass" onPress={() => void flipCamera()} /> : null}
           {ring ? <CallRing secondsLeft={ring.secondsLeft} fraction={ring.fraction} onPress={onAddMinutes} label={t('calls.addMinutes')} /> : null}
           {chat ? <CallButton icon="chatbubble" label={t('calls.chat')} tone={chatOpen ? 'light' : 'glass'} onPress={() => setChatOpen((v) => !v)} /> : null}
           <CallButton icon="call" label={t('calls.hangup')} tone="danger" wide rotate onPress={onHangup} />
