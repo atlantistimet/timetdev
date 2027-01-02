@@ -9,6 +9,9 @@ import { formatEuro } from '@/lib/booking';
 import { interruptCancel, interruptPreview, interruptRequest, loadInterruptionRequest, type InterruptQuote } from '@/lib/sessions';
 import { fonts, useTheme } from '@/theme';
 
+// stesso rosso del tasto con la cornetta barrata
+const RED = '#D93A3F';
+
 type Step = 'choice' | 'quote' | 'waiting' | 'outcome';
 type Outcome = 'accepted' | 'declined' | 'expired';
 
@@ -143,11 +146,11 @@ export function InterruptSheet({
                   <Text style={[styles.optionHint, { color: theme.muted }]}>{t(inPerson ? 'session.interrupt.choice.leaveInPersonHint' : 'session.interrupt.choice.leaveHint')}</Text>
                 </View>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => { setStep('quote'); loadQuote(); }} style={[styles.option, { backgroundColor: theme.text }]}>
-                <Ionicons name="stop-circle-outline" size={24} color={theme.surface} />
+              <Pressable accessibilityRole="button" onPress={() => { setStep('quote'); loadQuote(); }} style={[styles.option, { backgroundColor: RED }]}>
+                <Ionicons name="stop-circle-outline" size={24} color="#FFFFFF" />
                 <View style={styles.optionText}>
-                  <Text style={[styles.optionTitle, { color: theme.surface }]}>{t('session.interrupt.choice.interrupt')}</Text>
-                  <Text style={[styles.optionHint, { color: theme.surface, opacity: 0.7 }]}>{t('session.interrupt.choice.interruptHint', { name: otherName })}</Text>
+                  <Text style={[styles.optionTitle, { color: '#FFFFFF' }]}>{t('session.interrupt.choice.interrupt')}</Text>
+                  <Text style={[styles.optionHint, { color: '#FFFFFF', opacity: 0.8 }]}>{t('session.interrupt.choice.interruptHint', { name: otherName })}</Text>
                 </View>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={onClose} style={[styles.close, { backgroundColor: theme.bg }]}>
@@ -172,8 +175,8 @@ export function InterruptSheet({
               )}
               {errorKey ? <ErrorText>{t(errorKey)}</ErrorText> : null}
               {quote ? (
-                <Pressable accessibilityRole="button" disabled={busy} onPress={() => void send()} style={[styles.primary, { backgroundColor: theme.text, opacity: busy ? 0.6 : 1 }]}>
-                  <Text style={[styles.primaryText, { color: theme.surface }]}>{t('session.interrupt.quote.send')}</Text>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={() => void send()} style={[styles.primary, { backgroundColor: RED, opacity: busy ? 0.6 : 1 }]}>
+                  <Text style={[styles.primaryText, { color: '#FFFFFF' }]}>{t('session.interrupt.quote.send')}</Text>
                 </Pressable>
               ) : null}
               <Pressable accessibilityRole="button" onPress={onClose} style={[styles.close, { backgroundColor: theme.bg }]}>

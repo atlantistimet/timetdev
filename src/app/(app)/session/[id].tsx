@@ -318,7 +318,11 @@ export default function SessionScreen() {
           placeLabel={t(`bookings.placeShort.${s.place}`)}
           onChanged={() => setReloadKey((k) => k + 1)}
         />
-        {inProgress && s.paid && s.place !== 'online' ? <Button title={t('session.interrupt.buttonInPerson')} variant="ghost" onPress={() => setShowInterrupt(true)} /> : null}
+        {inProgress && s.paid && s.place !== 'online' ? (
+          <Pressable accessibilityRole="button" onPress={() => setShowInterrupt(true)} style={styles.stopBtn}>
+            <Text style={styles.stopBtnText}>{t('session.interrupt.buttonInPerson')}</Text>
+          </Pressable>
+        ) : null}
         {s.description && !inProgress ? <Text style={[styles.desc, { color: theme.muted }]}>{s.description}</Text> : null}
         {s.place === 'domicilio' && s.client_address ? <Text style={[styles.desc, { color: theme.muted }]}>{s.client_address}</Text> : null}
         {s.place === 'sede' && s.paid && s.place_info?.street ? (
@@ -469,6 +473,9 @@ export default function SessionScreen() {
 }
 
 const styles = StyleSheet.create({
+  // stesso rosso del tasto con la cornetta barrata della stanza online
+  stopBtn: { height: 56, borderRadius: 36, backgroundColor: '#D93A3F', alignItems: 'center', justifyContent: 'center' },
+  stopBtnText: { color: '#FFFFFF', fontFamily: fonts.semibold, fontSize: 16 },
   whereRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   whereText: { flex: 1, minWidth: 0 },
   whereLabel: { fontFamily: fonts.medium, fontSize: 12 },
