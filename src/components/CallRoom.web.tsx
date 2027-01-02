@@ -6,6 +6,7 @@ import { Track } from 'livekit-client';
 import { useTranslation } from 'react-i18next';
 import { CallButton, CallLayout } from '@/components/CallLayout';
 import type { CallRoomProps } from '@/components/call-room.types';
+import { useVideoFit } from '@/lib/video-fit';
 
 function Stage({ onHangup, name, avatarPath, seed, myName, children, chat, onAddMinutes }: { onHangup: () => void } & Pick<CallRoomProps, 'name' | 'avatarPath' | 'seed' | 'myName' | 'children' | 'chat' | 'onAddMinutes'>) {
   const { t } = useTranslation();
@@ -15,7 +16,8 @@ function Stage({ onHangup, name, avatarPath, seed, myName, children, chat, onAdd
   const theirScreen = refs.find((x) => !x.participant.isLocal && x.source === Track.Source.ScreenShare);
   const remote = theirScreen ?? refs.find((x) => !x.participant.isLocal && x.source === Track.Source.Camera);
   const local = refs.find((x) => x.participant.isLocal && x.source === Track.Source.Camera);
-  const video = { width: '100%', height: '100%', objectFit: theirScreen ? 'contain' : 'cover' } as const;
+  const videoFit = useVideoFit(remote?.publication);
+  const video = { width: '100%', height: '100%', objectFit: theirScreen ? 'contain' : videoFit.fit } as const;
   const status = theirScreen ? t('calls.theirScreen', { name }) : isScreenShareEnabled ? t('calls.sharing') : undefined;
   return (
     <CallLayout
@@ -26,7 +28,7 @@ function Stage({ onHangup, name, avatarPath, seed, myName, children, chat, onAdd
       status={status}
       remote={
         remote ? (
-          <View style={StyleSheet.absoluteFill}>
+          <View style={StyleSheet.absoluteFill} onLayout={videoFit.onLayout}>
             <VideoTrack trackRef={remote} style={video} />
           </View>
         ) : null

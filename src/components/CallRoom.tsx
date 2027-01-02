@@ -7,6 +7,7 @@ import { CallRing } from '@/components/CallRing';
 import { Body } from '@/components/ui';
 import { fonts, useTheme } from '@/theme';
 import type { CallRoomProps } from '@/components/call-room.types';
+import { useVideoFit } from '@/lib/video-fit';
 
 /** Secondi di attesa prima che il server chiuda la chiamata se l'altra persona non torna (come CALL_STALE_SECONDS sul server). */
 const ABSENT_GRACE_SECONDS = 75;
@@ -65,6 +66,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
   const refs = tracks.filter((x) => lib.isTrackReference(x));
   const remote = refs.find((x) => !x.participant.isLocal);
   const local = refs.find((x) => x.participant.isLocal);
+  const videoFit = useVideoFit((remote as { publication?: { dimensions?: { width: number; height: number } } } | undefined)?.publication);
   const waitText = waitLeft === null ? null : `${Math.floor(waitLeft / 60)}:${String(waitLeft % 60).padStart(2, '0')}`;
   return (
     <CallLayout
@@ -72,7 +74,7 @@ function Stage({ lib, onHangup, name, avatarPath, seed, myName, children, chat, 
       seed={seed}
       avatarPath={avatarPath}
       myName={myName}
-      remote={remote ? <lib.VideoTrack trackRef={remote} style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
+      remote={remote ? <View style={StyleSheet.absoluteFill} onLayout={videoFit.onLayout}><lib.VideoTrack trackRef={remote} style={StyleSheet.absoluteFill} objectFit={videoFit.fit} /></View> : null}
       local={local && isCameraEnabled ? <lib.VideoTrack trackRef={local} mirror style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
       timer={children}
       waitCard={
