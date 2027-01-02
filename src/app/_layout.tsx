@@ -69,7 +69,7 @@ function RootNavigator() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } }}>
+    <Stack screenOptions={{ headerShown: false, orientation: 'portrait', scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="welcome" />
         <Stack.Screen name="login" />

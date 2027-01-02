@@ -22,9 +22,9 @@ export default function AppLayout() {
   return (
     <View style={{ flex: 1 }}>
       <SessionRoomShell>
-        <Stack screenOptions={{ headerShown: false, scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } }}>
-          <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="room/[id]" options={{ gestureEnabled: false }} />
+        <Stack screenOptions={{ headerShown: false, orientation: 'portrait', scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' } }}>
+          <Stack.Screen name="call/[id]" options={{ gestureEnabled: false, orientation: 'all' }} />
+          <Stack.Screen name="room/[id]" options={{ gestureEnabled: false, orientation: 'all' }} />
         </Stack>
       </SessionRoomShell>
       <TabBar />

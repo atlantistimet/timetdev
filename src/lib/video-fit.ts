@@ -6,9 +6,9 @@ type Dimensions = { width: number; height: number };
 /**
  * Come riempire lo schermo con il video dell'altra persona. Un telefono manda un video verticale, un computer uno orizzontale:
  * con «cover» sempre, chi guarda vede un ingrandimento che taglia i lati. Qui si confronta la forma del video con quella dello
- * spazio disponibile: se sono simili si riempie (cover), se sono molto diverse si mostra tutto il video (contain), con le bande ai lati.
+ * spazio disponibile: se sono quasi uguali si riempie (cover), altrimenti si mostra tutto il video (contain), con le bande ai lati.
  */
-const MAX_RATIO = 1.3;
+const MAX_RATIO = 1.12;
 
 export function useVideoFit(publication: { dimensions?: Dimensions | undefined } | null | undefined, element?: RefObject<{ videoWidth: number; videoHeight: number } | null>): { fit: 'cover' | 'contain'; onLayout: (e: LayoutChangeEvent) => void } {
   const [box, setBox] = useState<Dimensions | null>(null);
