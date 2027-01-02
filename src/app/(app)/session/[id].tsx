@@ -238,7 +238,6 @@ export default function SessionScreen() {
   const actions: ReactNode[] = [
     row('chatbubble-ellipses-outline', t('checkin.writeTo', { name: first }), () => router.push({ pathname: '/chat/[userId]', params: { userId: other.id } })),
     row('alert-circle-outline', t('safety.support.reportProblem'), () => router.push({ pathname: '/support', params: { kind: 'session', refType: 'booking', refId: s.id } })),
-    ...(inProgress && s.paid && s.place !== 'online' ? [row('stop-circle-outline', t('session.interrupt.button'), () => setShowInterrupt(true), t('session.interrupt.choice.interruptHint', { name: first }))] : []),
     ...(inProgress
       ? !isClient && canCancel
         ? [row('close', t('checkin.cancelRefund'), () => setShowCancel(true), t('checkin.cancelRefundSub', { name: first }))]
@@ -319,6 +318,7 @@ export default function SessionScreen() {
           placeLabel={t(`bookings.placeShort.${s.place}`)}
           onChanged={() => setReloadKey((k) => k + 1)}
         />
+        {inProgress && s.paid && s.place !== 'online' ? <Button title={t('session.interrupt.buttonInPerson')} variant="ghost" onPress={() => setShowInterrupt(true)} /> : null}
         {s.description && !inProgress ? <Text style={[styles.desc, { color: theme.muted }]}>{s.description}</Text> : null}
         {s.place === 'domicilio' && s.client_address ? <Text style={[styles.desc, { color: theme.muted }]}>{s.client_address}</Text> : null}
         {s.place === 'sede' && s.paid && s.place_info?.street ? (
@@ -435,6 +435,8 @@ export default function SessionScreen() {
         bookingId={s.id}
         role={isClient ? 'client' : 'seller'}
         otherName={first}
+        inPerson
+        onLeave={() => undefined}
         onClose={() => setShowInterrupt(false)}
         onInterrupted={() => setReloadKey((k) => k + 1)}
       />

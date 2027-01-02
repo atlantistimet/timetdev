@@ -1266,7 +1266,10 @@
         "leave": "Step out for a moment",
         "leaveHint": "The clock keeps running: you can rejoin while it lasts",
         "interrupt": "End the session early",
-        "interruptHint": "{{name}} has to agree"
+        "interruptHint": "{{name}} has to agree",
+        "leaveInPerson": "Pause for a moment",
+        "leaveInPersonHint": "The clock keeps running: pick up again whenever you like",
+        "bodyInPerson": "You can pause for a moment and carry on, or ask {{name}} to end the session now."
       },
       "quote": {
         "title": "End the session early?",
@@ -1318,7 +1321,8 @@
         "request_closed": "The request is no longer valid.",
         "stripe_error": "The refund did not go through: the session goes on. Try again."
       },
-      "button": "End the session early"
+      "button": "End the session early",
+      "buttonInPerson": "End early / pause"
     }
   },
   "calls": {

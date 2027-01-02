@@ -19,9 +19,9 @@ type Outcome = 'accepted' | 'declined' | 'expired';
  * qui si aspetta la risposta (si può ritirare). Se accetta, `onInterrupted` dice alla schermata che la sessione è finita.
  */
 export function InterruptSheet({
-  visible, bookingId, role, otherName, onClose, onLeave, onInterrupted,
+  visible, bookingId, role, otherName, inPerson, onClose, onLeave, onInterrupted,
 }: {
-  visible: boolean; bookingId: string; role: 'client' | 'seller'; otherName: string;
+  visible: boolean; bookingId: string; role: 'client' | 'seller'; otherName: string; inPerson?: boolean;
   onClose: () => void; onLeave?: () => void; onInterrupted: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -58,17 +58,18 @@ export function InterruptSheet({
   };
 
   // a ogni apertura si riparte da capo (nella stanza dalla scelta, di persona dal conto)
+  const hasLeave = !!onLeave; // solo la presenza conta: una funzione nuova a ogni disegno non deve azzerare il foglio
   useEffect(() => {
     if (!visible) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStep(onLeave ? 'choice' : 'quote');
+    setStep(hasLeave ? 'choice' : 'quote');
     setErrorKey(null);
     setBusy(false);
     setReq(null);
     setOutcome(null);
     setQuote(null);
     doneRef.current = false;
-    if (!onLeave) {
+    if (!hasLeave) {
       let alive = true;
       void interruptPreview(bookingId).then((res) => {
         if (!alive) return;
@@ -79,7 +80,7 @@ export function InterruptSheet({
         alive = false;
       };
     }
-  }, [visible, bookingId, onLeave]);
+  }, [visible, bookingId, hasLeave]);
 
   // si segue la risposta: ogni 2 secondi si rilegge la richiesta; a 60 secondi scade
   const requestId = req?.id ?? null;
@@ -134,12 +135,12 @@ export function InterruptSheet({
           {step === 'choice' ? (
             <>
               <Text style={[styles.title, { color: theme.text }]}>{t('session.interrupt.choice.title')}</Text>
-              <Text style={[styles.sub, { color: theme.muted }]}>{t('session.interrupt.choice.body', { name: otherName })}</Text>
+              <Text style={[styles.sub, { color: theme.muted }]}>{t(inPerson ? 'session.interrupt.choice.bodyInPerson' : 'session.interrupt.choice.body', { name: otherName })}</Text>
               <Pressable accessibilityRole="button" onPress={() => { onClose(); onLeave?.(); }} style={[styles.option, { backgroundColor: theme.bg }]}>
                 <Ionicons name="exit-outline" size={24} color={theme.text} />
                 <View style={styles.optionText}>
-                  <Text style={[styles.optionTitle, { color: theme.text }]}>{t('session.interrupt.choice.leave')}</Text>
-                  <Text style={[styles.optionHint, { color: theme.muted }]}>{t('session.interrupt.choice.leaveHint')}</Text>
+                  <Text style={[styles.optionTitle, { color: theme.text }]}>{t(inPerson ? 'session.interrupt.choice.leaveInPerson' : 'session.interrupt.choice.leave')}</Text>
+                  <Text style={[styles.optionHint, { color: theme.muted }]}>{t(inPerson ? 'session.interrupt.choice.leaveInPersonHint' : 'session.interrupt.choice.leaveHint')}</Text>
                 </View>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => { setStep('quote'); loadQuote(); }} style={[styles.option, { backgroundColor: theme.text }]}>

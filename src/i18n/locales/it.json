@@ -1266,7 +1266,10 @@
         "leave": "Esci un attimo",
         "leaveHint": "Il tempo continua a scorrere: rientri finché dura",
         "interrupt": "Interrompi la sessione",
-        "interruptHint": "{{name}} deve accettare"
+        "interruptHint": "{{name}} deve accettare",
+        "leaveInPerson": "Sospendi un attimo",
+        "leaveInPersonHint": "Il tempo continua a scorrere: riprendete quando volete",
+        "bodyInPerson": "Puoi sospendere un attimo e riprendere, oppure chiedere a {{name}} di chiudere la sessione adesso."
       },
       "quote": {
         "title": "Interrompere la sessione?",
@@ -1318,7 +1321,8 @@
         "request_closed": "La richiesta non è più valida.",
         "stripe_error": "Il rimborso non è andato a buon fine: la sessione continua. Riprova."
       },
-      "button": "Interrompi la sessione"
+      "button": "Interrompi la sessione",
+      "buttonInPerson": "Interrompi / sospendi"
     }
   },
   "calls": {
