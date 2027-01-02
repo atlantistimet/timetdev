@@ -127,7 +127,11 @@ export default function PublicProfileScreen() {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/services'));
   const onBook = () => {
     if (bookable.length === 1) router.push({ pathname: '/service/[id]', params: { id: bookable[0].id } });
-    else setTab('services');
+    else {
+      // più servizi: si apre l'elenco e si scorre fino a lì (se la scheda era già aperta, altrimenti non si vedrebbe nulla)
+      setTab('services');
+      scrollRef.current?.scrollTo({ y: Math.max(tabsY.current - 8, 0), animated: true });
+    }
   };
   const topOffer = offers[0];
 
